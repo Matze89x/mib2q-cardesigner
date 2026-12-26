@@ -71,6 +71,10 @@
     <button id="share" class="button quiet small" hidden>Save this view as a picture</button>
     <h2 class="pics-title">Pictures on the other screens</h2>
     <div id="pics" class="pics"></div>
+    <figure id="menusBox" class="boot" hidden>
+      <canvas id="menusCanvas" width="1024" height="480" aria-label="Main menu in the chosen design"></canvas>
+      <figcaption><span id="menusCaption"></span></figcaption>
+    </figure>
     <figure id="bootBox" class="boot" hidden>
       <canvas id="bootCanvas" width="1024" height="480" aria-label="Boot animation"></canvas>
       <figcaption><span>Boot animation</span><button id="bootPlay" class="button quiet small">Play</button></figcaption>
@@ -136,6 +140,13 @@
       </div>
       <p class="hint" id="bootHint"></p></div>
 
+    <div class="field" id="menusField"><div class="label"><span>Menus of the MMI</span><output>test version</output></div>
+      <div class="seg two" id="menus">
+        <button data-v="off">Audi's</button><button data-v="front">Front</button>
+        <button data-v="silhouette">Silhouette</button><button data-v="horizon">Horizon</button>
+      </div>
+      <p class="hint" id="menusHint"></p></div>
+
     <button id="reset" class="button quiet small">Reset to the defaults</button>
 
     <div class="package">
@@ -182,8 +193,8 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'jpeg', 'kzb', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
-  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/menus.pack', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>
 </body>

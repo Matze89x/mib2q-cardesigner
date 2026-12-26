@@ -1,0 +1,132 @@
+package de.esolutions.hmi.widgets.audi.base;
+import de.audi.atip.hmi.event.*;
+import java.io.*;
+import org.dsi.ifc.base.*;
+import org.dsi.ifc.carvehiclestates.*;
+import org.dsi.ifc.generalvehiclestates.*;
+import org.dsi.ifc.global.*;
+import org.osgi.framework.*;
+import org.osgi.util.tracker.*;
+/** The car's lamps as the MMI hears of them. Only listens, to values the MMI's own pages listen to as well; nothing is sent to the car.
+ *  Goes wrong on its own: the lamps then stay a fixed picture, the design stays on. With a file record.txt beside the pictures, what was heard is kept in HEARD (lamps only), to see what a car sends. */
+public final class OwnLights {
+    /** who shows the lamps; called in the drawing thread */
+    public interface View { /** left, right: 0 = dark to STEPS = the whole row, it fills from the inside out */ boolean lights(boolean tail, boolean brake, int left, int right); }
+    public static final int STEPS = 6; private static final int FILL = 180;
+    private static final String HEARD = System.getProperty("own.menu.lights", "/mnt/persist/var/own_lights.txt");
+    private static final int MOST = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
+    private static boolean started, waiting; private static volatile View view;
+    private static int blink; private static long since; private static boolean brake, low, dimmed, tailKnown;
+    private OwnLights() { }
+
+    public static synchronized void start() {
+        if (started) return; started = true; OwnTheme.now(); if (OwnTheme.silent) return;
+        try {
+            BundleContext c = AbstractWidget.framework.getBundleCxt();
+            new Finder(c, "org.dsi.ifc.carvehiclestates.DSICarVehicleStates", new int[] { 12, 13, 15 }, new Vehicle()); new Finder(c, "org.dsi.ifc.generalvehiclestates.DSIGeneralVehicleStates", new int[] { 5, 20 }, new General());
+            note("start"); Thread t = new Thread("OwnLights") { public void run() { try { for (;;) { sleep(10000); write(); } } catch (InterruptedException e) { } } }; t.setDaemon(true); t.start();
+        } catch (Throwable t) { OwnTheme.say("lamps: not listening, " + t); }
+    }
+    /** the service can come late and can come again after a break. (addServiceListener with a filter does nothing in this MMI.) */
+    private static final class Finder implements ServiceTrackerCustomizer {
+        private final BundleContext c; private final String name; private final int[] what; private final DSIListener to;
+        Finder(BundleContext c, String name, int[] what, DSIListener to) { this.c = c; this.name = name; this.what = what; this.to = to; new ServiceTracker(c, name, this).open(); }
+        public Object addingService(ServiceReference r) {
+            try { Object n = r.getProperty("DEVICE_INSTANCE"); if (n instanceof Integer && ((Integer) n).intValue() != 0) return null;
+                Object o = c.getService(r); if (!(o instanceof DSIBase)) return null; ((DSIBase) o).setNotification(what, to); note("listening to " + name.substring(name.lastIndexOf('.') + 1)); return o; }
+            catch (Throwable t) { OwnTheme.say("lamps: " + t); return null; }
+        }
+        public void modifiedService(ServiceReference r, Object o) { }
+        public void removedService(ServiceReference r, Object o) { note("gone " + name); lost(); try { c.ungetService(r); } catch (Throwable t) { } }
+    }
+    private static synchronized void lost() { blink = 0; brake = low = dimmed = tailKnown = false; wake(); }
+
+    private static final class Vehicle implements DSICarVehicleStatesListener {
+        private String before = "";
+        public void updateDynamicVehicleInfoMidFrequentViewOptions(DynamicVehicleInfoMidFrequentViewOptions v, int ok) { try {
+            note("can " + ok + " blink " + s(v.blinkingState) + " brake " + s(v.driverIsBraking) + " low " + s(v.lowBeamHeadlightIsActive) + " high " + s(v.highBeamHeadlightIsActive) + " fog " + s(v.fogLightFrontIsActive) + " rearfog " + s(v.fogLightRearIsActive) + " day " + s(v.daytimeRunningLightIsActive));
+            if (ok == VALID && v.lowBeamHeadlightIsActive != null && v.lowBeamHeadlightIsActive.state == AVAILABLE) { synchronized (OwnLights.class) { tailKnown = true; } wake(); } } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
+        public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
+        public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
+            count++; if (ok != VALID || v == null) { note("not valid " + ok); return; }
+            String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
+            if (now.equals(before)) return; before = now; note(now);
+            synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive || v.highBeamHeadlightIsActive; }
+            wake(); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
+        public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
+        public void updateOilLevelViewOption(CarViewOption var1, int var2) { }
+        public void updateOilLevelData(OilLevelData var1, int var2) { }
+        public void updateVINViewOption(CarViewOption var1, int var2) { }
+        public void updateVINData(String var1, int var2) { }
+        public void updateKeyViewOption(CarViewOption var1, int var2) { }
+        public void updateKeyData(KeyData var1, int var2) { }
+        public void updateDrvSchoolSystem(boolean var1, int var2) { }
+        public void updateVehicleInfoViewOptions(VehicleInfoViewOptions var1, int var2) { }
+        public void updateDynamicVehicleInfoHighFrequent(DynamicVehicleInfoHighFrequent var1, int var2) { }
+        public void updateSemiStaticVehicleDataViewOptions(SemiStaticDataViewOptions var1, int var2) { }
+        public void updateSemiStaticVehicleData(SemiStaticVehicleData var1, int var2) { }
+        public void updateDynamicVehicleInfoSCR(DynamicVehicleInfoSCR var1, int var2) { }
+    }
+    private static final class General implements DSIGeneralVehicleStatesListener {
+        public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; tailKnown = true; } wake(); } }
+        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); }
+        public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
+        public void updateAirbagData(AirbagData var1, int var2) { }
+        public void updateTankInfo(TankInfo var1, int var2) { }
+        public void updateAcousticParkingSystem(boolean var1, int var2) { }
+        public void updateVehicleStandstill(boolean var1, int var2) { }
+        public void updateCarVelocityThreshold(boolean var1, int var2) { }
+        public void updateTVVelocityThreshold(boolean var1, int var2) { }
+        public void updateHDDVelocityThreshold(boolean var1, int var2) { }
+        public void updateBrowserSlideShowVelocityThreshold(boolean var1, int var2) { }
+        public void updateBrowserBordBookVelocityThreshold(boolean var1, int var2) { }
+        public void updateBrowserTravelAgentVelocityThreshold(boolean var1, int var2) { }
+        public void updateBrowserWebVelocityThreshold(boolean var1, int var2) { }
+        public void updateBWSVelocityThreshold(boolean var1, int var2) { }
+        public void updateRadiotextVelocityThreshold(boolean var1, int var2) { }
+        public void updateDisplayDayNightDesign(boolean var1, int var2) { }
+        public void updateBTBondingVelocityThreshold(boolean var1, int var2) { }
+        public void updateMessagingVelocityThreshold(boolean var1, int var2) { }
+        public void updateDestinationInputVelocityThreshold(boolean var1, int var2) { }
+        public void updateDSSSViewOption(CarViewOption var1, int var2) { }
+        public void updateServiceKeyData(byte[] var1, int var2) { }
+        public void updateServiceKeyViewOption(CarViewOption var1, int var2) { }
+        public void updatePersonalizationStatus(boolean var1, int var2, int var3) { }
+        public void updateTLOViewOptions(TLOViewOptions var1, int var2) { }
+        public void updateEmergencyAssistVolLowering(int var1, int var2) { }
+        public void updateParkingBrake(boolean var1, int var2) { }
+        public void updateAppConnectTrigger(int var1, int var2) { }
+        public void updateSTPState(int var1, int var2) { }
+        public void updateAutomaticGearShiftTransMode(int var1, int var2) { }
+    }
+    private static String s(CarViewOption o) { return o == null ? "-" : o.state + "/" + o.reason; }
+    private static int b(boolean x) { return x ? 1 : 0; }
+
+    // ---- showing
+    public static void show(View v) { if (view != v) { view = v; wake(); } }
+    public static void hide(View v) { if (view == v) view = null; }
+    /** asks the drawing thread for one look at the lamps; one at a time */
+    private static void wake() { post(0L); }
+    private static synchronized void post(long in) {
+        if (view == null || waiting) return; EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) return;
+        RunnableEvent e = new RunnableEvent(new Runnable() { public void run() { synchronized (OwnLights.class) { waiting = false; } look(); } });
+        waiting = true; try { if (in > 0L) d.postEvent(e, in); else d.postEvent(e); } catch (RuntimeException t) { waiting = false; throw t; }
+    }
+    private static void look() {
+        View v = view; if (v == null) return; boolean t, b; int k, step; long next;
+        // a car that reports every flash and one that only says "indicating" look the same: a flash begins when the value comes and never lasts longer than ON
+        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; t = !tailKnown || low || dimmed; }
+        try { if (v.lights(t, b, (k & 1) != 0 ? step : 0, (k & 2) != 0 ? step : 0) && k != 0) post(Math.max(10L, next)); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(v); }
+    }
+
+    // ---- what was heard
+    private static final StringBuffer heard = new StringBuffer(); private static final long T0 = System.currentTimeMillis(); private static long size = -1; private static int count, told;
+    private static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
+    private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
+    /** at most every ten seconds, only if there is something new, and never more than MOST bytes in all */
+    private static void write() {
+        String s; synchronized (heard) { if (!RECORD || heard.length() == 0 || size > MOST) return; if (count != told) { heard.append(System.currentTimeMillis() - T0).append(" messages ").append(count).append('\n'); told = count; } s = heard.toString(); heard.setLength(0); }
+        FileOutputStream f = null; try { File there = new File(HEARD); size = there.length(); if (size > MOST) return; f = new FileOutputStream(HEARD, true); f.write(s.getBytes()); size += s.length(); }
+        catch (Throwable t) { size = MOST + 1; OwnTheme.say("lamps: not kept, " + t); } finally { if (f != null) try { f.close(); } catch (IOException e) { } }
+    }
+}

@@ -63,6 +63,12 @@ export function viewMaterials(from, blackOptic, full) {
 
 export const fully = (model, name) => name === 'MAINWIZARD0' && !!model.menuShine;
 
+/** a point of the scene in the picture: [x, y, depth] */
+export function project(p, eye, K, F, mx, my) {
+  const a = p[0] - eye[0], b = p[1] - eye[1], c = p[2] - eye[2], z = -(K[2] * a + K[5] * b + K[8] * c);
+  return [mx + (F * (K[0] * a + K[3] * b + K[6] * c)) / z, my - (F * (K[1] * a + K[4] * b + K[7] * c)) / z, z];
+}
+
 /**
  * What takes the pictures: {view(name, w, h, dy) -> {data: RGBA 0..1, colours multiplied with the alpha; lamps: 0..1, how
  * much of a pixel the headlights cover}, dy: how far the body is lowered}. This one works without a graphics card, for the
@@ -76,15 +82,18 @@ export function cpuCamera(car, model, look, blackOptic) {
   const materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
   const drawn = { rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
-  return { dy, small: model.small, view(name, w, h, low = dy) {
+  return { dy, small: model.small, meshes,
+    /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy}; mark: see draw.js */
+    free({ eye, C: K, F, cx: mx, cy: my }, w, h, mark, ss = 2) {
+      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: look.materials, dy }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
+        lights: car.lights('carMenu'), body: eye, glass: eye } });
+    },
+    view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, soft, lift, ...scene } = viewScene(car, model, name, h, low);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
     const drawing = drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, materials: materials[+fully(model, name)], cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
       place: (p) => { const q = turn(p); return [q[0] + t[0], q[1] + t[1], q[2] + t[2]]; },
-      project: (p) => {
-        const a = p[0] - eye[0], b = p[1] - eye[1], c = p[2] - eye[2], z = -(K[2] * a + K[5] * b + K[8] * c);
-        return [mx + (F * (K[0] * a + K[3] * b + K[6] * c)) / z, my - (F * (K[1] * a + K[4] * b + K[7] * c)) / z, z];
-      } } });
+      project: (p) => project(p, eye, K, F, mx, my) } });
     return { ...drawing, lift };
   } };
 }

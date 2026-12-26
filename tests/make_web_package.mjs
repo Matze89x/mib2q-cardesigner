@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { unzipSync } from '../web/vendor/fflate.js';
 import { BOOT } from '../web/js/boot.js';
-import { bootFile, buildAll, DEFAULTS, menuFile, optionsFor } from '../web/js/build.js';
+import { bootFile, buildAll, DEFAULTS, menuFile, optionsFor, ownMenus } from '../web/js/build.js';
+import { DESIGNS, unpackFiles } from '../web/js/menus.js';
 import { MODELS } from '../web/js/models.js';
 import { customScript, makeZip, sha256 } from '../web/js/pack.js';
 
@@ -19,14 +20,15 @@ if (BOOT[opts.boot]) {
   for (const n of model.bootFiles) originals[n] = new Uint8Array(readFileSync(`${root}files/${n}.canim`));
   boot = await bootFile(originals, model, wheels, opts);
 }
-originals.menu_background = opts.light !== 'audi' ? new Uint8Array(readFileSync(`${root}files/menu_background.png`)) : null;
+originals.menu_background = opts.light !== 'audi' || DESIGNS[opts.menus] ? new Uint8Array(readFileSync(`${root}files/menu_background.png`)) : null;
 const menu = await menuFile(originals, optionsFor(model, opts));
+const own = DESIGNS[opts.menus] ? await ownMenus(originals, model, wheels, opts, unpackFiles(new Uint8Array(readFileSync(root + 'web/data/menus.pack')))) : null;
 const shas = {};
 for (const n of model.files) shas[n] = await sha256(built[n]);
 const read = (p) => readFileSync(root + 'sd_package/mod/' + p, 'utf8');
 const zip = makeZip({
-  commandSh: read('command.sh'), customSh: customScript(read('custom.sh'), id, shas, JSON.stringify(opts), boot ? await sha256(boot) : '', menu ? await sha256(menu) : ''),
-  sha256Py: read('a4carmenu/sha256.py'), originals, built, boot, menu, optionsJson: JSON.stringify(opts, null, 1),
+  commandSh: read('command.sh'), customSh: customScript(read('custom.sh'), id, shas, JSON.stringify(opts), boot ? await sha256(boot) : '', menu ? await sha256(menu) : '', own ? await sha256(own) : ''),
+  sha256Py: read('a4carmenu/sha256.py'), originals, built, boot, menu, own, optionsJson: JSON.stringify(opts, null, 1),
 });
 for (const [path, bytes] of Object.entries(unzipSync(zip))) {
   mkdirSync(dirname(`${out}/${path}`), { recursive: true });

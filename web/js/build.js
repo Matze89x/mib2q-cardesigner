@@ -11,6 +11,7 @@ import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, s
 import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { cleanBody } from './clean.js';
+import { DESIGNS, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
 import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT } from './wheels.js';
@@ -27,6 +28,7 @@ export const DEFAULTS = {
   windowTint: 0.82,        // glass opacity, stock 0.6
   light: 'audi',           // (not offered on the page) the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
   lightStrength: 0.4,      // how much of that colour the car's reflections take: 0 (white light) to 1 (the full colour)
+  menus: 'off',            // the MMI's menus: 'off' (Audi's) | 'front' | 'silhouette' | 'horizon', the own design it starts with, see menus.js
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
 
@@ -458,6 +460,7 @@ export function buildSteps(model, opts) {
     ...(isPut(opts.wheels) || opts.wheels === 'a4' ? [['wheels', 2]] : []),
     ...Object.keys(model.fileOf).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 4.5 : 2], ['pages', 4 * high]] : [[f, time[f]]])),
     ...(opts.boot === 'off' ? [] : [['boot', 5]]),
+    ...(DESIGNS[opts.menus] ? [['menus', 40]] : []),
   ];
 }
 
@@ -641,4 +644,16 @@ export async function bootFile(originals, model, wheels, opts) {
   opts = optionsFor(model, opts);
   const { camera } = prepare(originals, model, wheels, opts);
   return packAnimation(bootLook(originals, model, opts.boot, camera, sceneLight(opts)));
+}
+
+/** the own menus in this look, packed for the card. fixed: data/menus.pack taken apart, see menus.js */
+export async function ownMenus(originals, model, wheels, opts, fixed) {
+  opts = optionsFor(model, opts);
+  if (!originals[MENU.name]) throw new Error(`the own menus need ${MENU.name}.png from the backup`);
+  return menusFile(prepare(originals, model, wheels, opts).camera, originals[MENU.name], opts.menus, fixed);
+}
+/** the pictures of one design's main menu, for the page */
+export function ownMenuPictures(originals, model, wheels, opts) {
+  opts = optionsFor(model, opts);
+  return menuPictures(prepare(originals, model, wheels, opts).camera, decodePng(originals[MENU.name]), DESIGNS[opts.menus].letter, true);
 }

@@ -50,7 +50,7 @@ CARD = LOOK + '/..'
 SHOTS = CARD + '/a4screens'
 LOGS = {'installer.txt': CARD + '/a4carmenu_log.txt', 'wifi-test.txt': CARD + '/a4wifi_log.txt', 'screenshots.txt': SHOTS + '/dmdt.txt'}
 CHUNK = 8192
-BOOT_MAX = 2000000
+BOOT_MAX = 4000000
 
 
 def say(s):
@@ -256,7 +256,7 @@ def take(c, name, rest, size):
     if name[:1] == '/':                                   # part of an update: a number
         name = name[1:]
         good = 0 < len(name) < 4 and all([x in '0123456789' for x in name]) and 0 < size <= BOOT_MAX
-    elif name in ('boot.canim', 'menu_background.mod.png'):
+    elif name in ('boot.canim', 'menu_background.mod.png', 'own_menus.pack'):
         good = 0 < size <= BOOT_MAX
     elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in KZB:
         good = size > 0 and size == size_of(BACKUP + '/' + name[:-8] + '.kzb')
@@ -310,6 +310,11 @@ def order(c, what, q):
                 reply(c, '409 Conflict', 'the menu background has not arrived')
                 return False
             lines.append('MENUSHA menu ' + got['menu_background.mod.png'])
+        if q.get('own') == '1':
+            if 'own_menus.pack' not in got:
+                reply(c, '409 Conflict', 'the own menus have not arrived')
+                return False
+            lines.append('OWNSHA own ' + got['own_menus.pack'])
     lines.append('DO ' + what + ' end')                   # last: the installer takes the order only with this line
     f = open(LOOK + '/order.txt', 'w')
     f.write('\n'.join(lines) + '\n')

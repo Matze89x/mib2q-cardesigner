@@ -45,6 +45,11 @@ screenshots from the car: they match nearly pixel for pixel.
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
+| **Menus** (test version) | three own designs with your car in them, in place of Audi's: Front, Silhouette, Horizon |
+
+**Menus.** They cover the main menu, settings, drive select, car settings, radio and media, and can be changed in the MMI under
+*MMI settings, Design*. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329) and have **not been tried in a real car yet**, only in Audi's
+own MMI software on a computer. Make the [rescue card](rescue_card/README.md) of v1.8 or newer first: older ones do not remove them.
 
 **Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
 
@@ -183,7 +188,7 @@ With a computer instead of the phone: copy the original files from your car, mak
 - **On the phone:** tap *Put Audi's originals back*.
 - **With the SD card:** leave the package you installed on the card, write `restore` into `mod/a4carmenu/MODE` and run the script again.
 
-Both bring back Audi's files, and the boot animation that was there before. A full firmware update of the MMI also restores
+Both bring back Audi's files and menus, and the boot animation that was there before. A full firmware update of the MMI also restores
 everything, but it removes your other mods too.
 
 ## If something goes wrong

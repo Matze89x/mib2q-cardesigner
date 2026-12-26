@@ -1,0 +1,58 @@
+#!/bin/sh
+# Host test of the own menus: a customizer package with them, installed, replaced, removed, restored; and problems.
+# Needs node, files/*.kzb and files/menu_background.png.  usage: tests/test_own_menus.sh [/bin/ksh]
+set -u
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SH=${1:-/bin/sh}
+T=$(mktemp -d); trap 'chmod -R u+w "$T"; rm -rf "$T"' EXIT
+mkdir -p "$T/card" "$T/unit" "$T/lsd/jars" "$T/persist" "$T/one" "$T/two" "$T/none"
+node "$ROOT/tests/make_web_package.mjs" "$T/one" '{"menus":"front"}' >/dev/null & a=$!
+node "$ROOT/tests/make_web_package.mjs" "$T/two" '{"menus":"horizon","paint":"#1f4f9a"}' >/dev/null & b=$!
+node "$ROOT/tests/make_web_package.mjs" "$T/none" '{}' >/dev/null & c=$!
+wait $a && wait $b && wait $c || exit 1
+P=$(command -v python3); sum() { "$P" "$ROOT/sd_package/mod/a4carmenu/sha256.py" "$1"; }
+export A4_TDIR=$T/unit A4_WAIT=0 A4_MP=$P A4_LSD=$T/lsd A4_OWNKEEP=$T/persist A4_JXE=$T/lsd.jxe
+J=$T/lsd/jars/own_menus.jar; PICS=$T/lsd/own_menus
+pass=0; failn=0
+check() { if [ "$2" = "$3" ]; then pass=$((pass+1)); else failn=$((failn+1)); echo "FAIL: $1 (got $2, want $3)"; fi; }
+# the script knows the MMI's own program by its checksums: here made-up files take its place
+echo program > "$T/lsd.jxe"; echo start > "$T/lsd/lsd.sh"; echo audi > "$T/lsd/jars/other.jar"
+for p in one two none; do
+    f=$T/$p/mod/custom.sh
+    sed -e "s/8cd5994945fca9d983b268baa05c6ecad597fd2f99feaa2e83e831533e16fb48/$(sum "$T/lsd.jxe")/" -e "s/48e3e5f15deec90bf2dffeb671acc1562b4a337d4a3c00403ba3849857d439b2/$(sum "$T/lsd/lsd.sh")/" "$f" > "$f.new" && mv "$f.new" "$f"
+done
+use() { chmod -R u+w "$T/card"; rm -rf "$T/card/mod"; cp -R "$1/mod" "$T/card/mod"; }
+run() { echo "$1" > "$T/card/mod/a4carmenu/MODE"; "$SH" "$T/card/mod/command.sh" > "$T/out" 2>&1; echo $?; }
+said() { grep -q "$1" "$T/out" && echo yes || echo no; }
+there() { [ -f "$J" ] && [ -f "$PICS/b_menu.png" ] && [ ! -f "$J.new" ] && [ ! -f "$PICS/own_menus.jar" ] && echo yes || echo no; }
+gone() { [ ! -e "$J" ] && [ ! -e "$J.new" ] && [ ! -e "$PICS" ] && [ "$(ls "$T/lsd/jars")" = other.jar ] && echo yes || echo no; }
+for n in MEKKA_COMPASS OPS ARA CARMENU MAINWIZARD; do cp "$ROOT/files/${n}_AU492.orig.kzb" "$T/unit/${n}_AU492.kzb"; done
+
+use "$T/one"
+check "backup rc" "$(run backup)" 0; check "backup installs nothing" "$(gone)" yes
+check "install rc" "$(run install)" 0; check "installed" "$(there)" yes; check "says how to change it" "$(said 'MMI settings, Design')" yes
+check "starts with Front" "$(cat "$PICS/own.txt")" theme=1
+check "the lamps' places" "$(grep -c '^lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 14
+missing=; for n in $(cat "$ROOT"/menus/src/de/esolutions/hmi/widgets/audi/evo/high/widgets/OwnMainWizardRendererHigh.java | grep -o 'lamp_[a-z0-9]*\.png'); do [ -f "$PICS/c_$n" ] || missing="$missing $n"; done; check "every lamp's picture" "$missing" ""
+cp "$PICS/b_menu.png" "$T/before.png"; echo theme=3 > "$T/persist/own_theme.txt"
+use "$T/two"; check "another look rc" "$(run install)" 0; check "another look is there" "$(there)" yes
+check "its pictures" "$(cmp -s "$PICS/b_menu.png" "$T/before.png" && echo old || echo new)" new
+check "starts with Horizon" "$(cat "$PICS/own.txt") $(ls "$T/persist")" "theme=3 "
+echo "1 lamp" > "$T/persist/own_lights.txt"; : > "$T/card/mod/a4carmenu/LIGHTS"
+check "install again rc" "$(run install)" 0; check "lamps' record on the card" "$(cat "$T/card/a4carmenu_lights.txt")" "1 lamp"; check "recording on" "$(ls "$PICS/record.txt" 2>/dev/null)" "$PICS/record.txt"
+use "$T/none"; check "a look without them rc" "$(run install)" 0; check "a look without them: gone" "$(gone)" yes
+use "$T/one"; run install >/dev/null; check "back again" "$(there)" yes
+check "restore rc" "$(run restore)" 0; check "restore: gone" "$(gone)" yes; check "restore twice rc" "$(run restore)" 0
+
+# problems: the look is installed all the same, the menus stay Audi's
+ok() { check "$1: rc" "$(run install)" 0; check "$1: gone" "$(gone)" yes; check "$1: says so" "$(said "own menus: not installed, the menus are Audi's")" yes; check "$1: the car is installed" "$(cmp -s "$T/unit/CARMENU_AU492.kzb" "$T/card/mod/a4carmenu/CARMENU_AU492.mod.kzb" && echo yes)" yes; }
+printf x >> "$T/card/mod/a4carmenu/own_menus.pack"; ok damaged
+use "$T/one"; rm "$T/card/mod/a4carmenu/own_menus.pack"; ok missing
+use "$T/one"; echo other > "$T/lsd.jxe"; ok "other firmware"; echo program > "$T/lsd.jxe"
+use "$T/one"; run install >/dev/null; echo other > "$T/lsd.jxe"; check "other firmware later: still removed" "$(run restore) $(gone)" "0 yes"; echo program > "$T/lsd.jxe"
+use "$T/one"; chmod a-w "$T/lsd/jars"; ok "jars folder read-only"; chmod u+w "$T/lsd/jars"
+use "$T/one"; head -c 200000 "$T/card/mod/a4carmenu/own_menus.pack" > "$T/cut"; mv "$T/cut" "$T/card/mod/a4carmenu/own_menus.pack"
+f=$T/card/mod/custom.sh; sed "s/^OWNSHA=.*/OWNSHA=$(sum "$T/card/mod/a4carmenu/own_menus.pack")/" "$f" > "$f.new" && mv "$f.new" "$f"; ok "pack ends early"
+
+echo "own menus ($SH): $pass passed, $failn failed"
+[ "$failn" = 0 ]

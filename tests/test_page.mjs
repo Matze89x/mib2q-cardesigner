@@ -115,6 +115,17 @@ async function page() {
   check('package', /a4carmenu-avant-1f4f9a.*: A4 Avant, .*chrome trim, Q7 rims, 23 inch, RS4 bumpers, 17 cm lower/.test(info), info || await p.text('log'));
   await p.ready();
 
+  // the own menus: drawn with this car in it, and in the package; the picture goes with the switch
+  const drawn = () => p.waitForFunction(() => !document.getElementById('menusBox').hidden && /follow the design/.test(document.getElementById('menusCaption').textContent));
+  await p.select('#model', 'AU492'); await p.ready();
+  const menus = {};
+  for (const d of ['front', 'silhouette', 'horizon']) { await p.$eval(`#menus [data-v=${d}]`, (e) => e.click()); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
+  check('three designs', new Set(Object.values(menus)).size === 3);
+  await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.horizon);
+  await p.click('#build'); await built(); info = await p.text('zipInfo');
+  check('own menus in the package', /own menus Horizon/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));
+  await p.tap('#menus [data-v=off]'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
+
   // the other cars have their own sizes, tints and choices
   for (const [id, size, tint] of [['AU736', '22″', '0.6'], ['AU494', '20″', '0.3'], ['AU276', '19″', '0.6'], ['AU496', '20″', '0.6']]) {
     await p.select('#model', id); await p.ready();
@@ -241,7 +252,7 @@ async function car() {
   check('its originals are in the backup', ['CARMENU', 'MAINWIZARD', 'MEKKA_COMPASS', 'OPS'].every((n) => sha(readFileSync(join(dirs.backup, n + '_AU276.kzb'))) === sha(readFileSync(`${ROOT}files/${n}_AU276.orig.kzb`))));
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
-  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]');
+  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]'); await p.tap('#menus [data-v=silhouette]');
   check('no choice of light', await p.$('#lights') === null);
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
@@ -249,6 +260,7 @@ async function car() {
   const order = readFileSync(join(dirs.look, 'order.txt'), 'utf8').trim().split('\n'), sums = order.filter((l) => l.startsWith('MSHA ')).map((l) => l.split(' ').slice(1));
   check('the order', order[0] === 'CAR AU276' && order.at(-1) === 'DO install end' && sums.length === 4, order.join(' | '));
   check('the files are those of the order', sums.every(([n, h]) => sha(readFileSync(join(dirs.look, n + '.mod.kzb'))) === h) && order.includes('BSHA boot ' + sha(readFileSync(join(dirs.look, 'boot.canim')))));
+  check('the own menus', order.includes('OWNSHA own ' + sha(readFileSync(join(dirs.look, 'own_menus.pack')))), order.join(' | '));
   check('a light kept from v1.5-beta5 is dropped', !order.some((l) => l.startsWith('MENUSHA')) && !readdirSync(dirs.look).includes('menu_background.mod.png'), order.join(' | '));
   await p.close();
 }

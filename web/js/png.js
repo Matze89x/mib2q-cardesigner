@@ -130,6 +130,13 @@ export function colourHeader(png) {
   return concat([Uint8Array.from(SIG), chunk('IHDR', body)]);
 }
 
+/** start of a PNG for a picture of our own: grey, grey and alpha, RGB or RGBA */
+export function ownHeader({ width, height, channels }) {
+  const body = new Uint8Array(13), v = new DataView(body.buffer);
+  v.setUint32(0, width); v.setUint32(4, height); body[8] = 8; body[9] = [0, 4, 2, 6][channels - 1];
+  return concat([Uint8Array.from(SIG), chunk('IHDR', body)]);
+}
+
 /** the browser's own packer: packs a few percent larger, but fast everywhere. Safari runs JavaScript on http pages (the
  *  MMI's, see wifi_card/) without its compiler, there the packer in JavaScript takes minutes. */
 export const NATIVE = typeof CompressionStream !== 'undefined';

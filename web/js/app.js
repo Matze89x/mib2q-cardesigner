@@ -4,6 +4,7 @@ import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, multiplied, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
+import { DESIGNS } from './menus.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
 import { carPages, driveModes } from './pages.js';
@@ -20,7 +21,7 @@ const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#f6f6f4'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
 const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
-  pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation' };
+  pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation', menus: 'Own menus' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
 // same for several cars (the A5's trailer assist), so a checksum can have several names
@@ -36,6 +37,7 @@ const hashes = {};                 // checksums asked for: number -> what waits 
 let hashed = 0, builder = null;
 worker.onmessage = ({ data: m }) => {
   if (m.hashed) { hashes[m.hashed](m.sha); delete hashes[m.hashed]; }
+  else if (m.designed || (m.error && m.of === 'design')) menusReady(m);
   else if (m.ready || (m.error && m.of === 'preview')) shapeReady(m);
   else builder?.(m);
 };
@@ -100,6 +102,7 @@ function showMissing(bad = {}) {
   if (rims.length) lines.push(`For the rims of the ${rims.map(([, , l]) => l).join(', ')}: ${rims.map(([, n]) => n + '.kzb').join(', ')}.`);
   const boot = model.bootFiles.filter((n) => !originals[n]);
   if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
+  if (!originals[MENU.name]) lines.push(`For the own menus: ${MENU.name}.png.`);
   $('missing').hidden = IN_CAR || !lines.length;
   $('missingText').textContent = lines.join(' ') + ' Your other files stay loaded.';
 }
@@ -164,7 +167,7 @@ let loading = null;
 async function loadFromCar() {
   if (loading === model) return;
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
-  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim'])].filter(([n]) => !originals[n]);
+  const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim']), [MENU.name, '.png']].filter(([n]) => !originals[n]);
   // sizes in MB: how much of the bar each file is
   const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.split('_')[0]] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
   const checks = [];                         // a file is checked while the next one loads
@@ -197,6 +200,7 @@ async function fromRepo() {
     const r = await fetch(`../files/${n}.orig.kzb`);
     if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
   }
+  { const r = await fetch(`../files/${MENU.name}.png`); if (r.ok) items.push([MENU.name, new Uint8Array(await r.arrayBuffer())]); }
   for (const n of all.flatMap((m) => m.bootFiles)) {
     const r = await fetch(`../files/${n}.canim`);
     if (r.ok) items.push([n, new Uint8Array(await r.arrayBuffer())]);
@@ -246,7 +250,7 @@ function repaint() {
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
   preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), driveRefl: driveShine(car, opts), lights: lamps(car, opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
-  picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => showBoot(opts), 250); }, 200);
+  picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => { showBoot(opts); showMenus(); }, 250); }, 200);
 }
 
 // ------------------------------------------------------------------ the car menu's pages
@@ -299,6 +303,47 @@ function show(canvas, img, px) {
 function drawPictures(o) {
   const camera = o && preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic);
   for (const p of picCache) show(p.canvas, p.img, o ? carPicture(camera, model, p, o.blackOptic) : p.img.data);
+}
+
+// ------------------------------------------------------------------ the own menus
+
+let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
+/** the main menu in the chosen design. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
+function showMenus() {
+  const on = !!DESIGNS[opts.menus] && !!originals[MENU.name] && !IN_CAR && !!shown;
+  $('menusBox').hidden = !on;
+  if (!on) return;
+  const there = $('menusBox').dataset.of === lookKey();
+  $('menusCaption').textContent = `Main menu, ${DESIGNS[opts.menus].label}${there ? '. The other pages follow the design.' : ': drawing …'}`;
+  if (designing) { designNext = true; return; }
+  if (there) return;
+  designing = lookKey(); designNext = false;
+  worker.postMessage({ design: { car: model.id, opts: { ...opts } } });
+}
+const lookKey = () => JSON.stringify([model.id, opts]);
+function menusReady({ pictures: made, places, error }) {
+  const key = designing, [id, look] = JSON.parse(key); designing = null;
+  if (designNext) { designNext = false; if (key !== lookKey()) { showMenus(); return; } }          // something else was chosen meanwhile: that one
+  if (error) { $('menusCaption').textContent = 'The main menu could not be drawn: ' + error; return; }
+  if (id !== model.id || look.menus !== opts.menus) return;
+  const g = $('menusCanvas').getContext('2d'), { letter } = DESIGNS[look.menus];
+  const put = (img, x = 0, y = 0) => {
+    const n = img.width * img.height, rgba = new Uint8ClampedArray(4 * n), ch = img.channels;
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) rgba[4 * i + c] = img.data[ch * i + c]; rgba[4 * i + 3] = ch === 4 ? img.data[ch * i + 3] : 255; }
+    const c = new OffscreenCanvas(img.width, img.height); c.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0); g.drawImage(c, x, y);
+  };
+  put(made[letter + '_menu']);
+  if (letter === 'c') put(made.c_lamp_tail, ...places.lamp_tail);
+  const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px Archivo, sans-serif`; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
+  g.fillStyle = '#fff';
+  const [first, ...rest] = ['Car', 'Sound', 'Radio', 'Media', 'Telephone'], red = '#f50537';
+  if (letter === 'b') { word(first, 52, 222, 46, 1); rest.slice(0, 3).forEach((s, i) => word(s, 52, [284, 321, 358][i], 24, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 177, 6, 64); }
+  else {
+    const y = letter === 'a' ? 454 : 57, size = letter === 'a' ? 40 : 30, w = word(first, 512, y, size, 1, 'center');
+    let x = 512 + w / 2 + (letter === 'a' ? 44 : 38); rest.forEach((s, i) => { x += word(s, x, y, 23, [0.75, 0.55, 0.4, 0.2][i]) + (letter === 'a' ? 44 : 38); });
+    g.fillStyle = red; g.fillRect(512 - w / 2 - 10, y + 13, w + 20, 3);
+  }
+  $('menusBox').dataset.of = key; showMenus();
 }
 
 // ------------------------------------------------------------------ the boot animation
@@ -429,6 +474,12 @@ function syncControls() {
     ? `Needs ${model.bootFiles.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/. Add them above.`
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
+  if (car && !originals[MENU.name] && !loading) opts.menus = 'off';
+  markSeg('menus', opts.menus);
+  for (const b of $('menus').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !originals[MENU.name];
+  $('menusHint').textContent = !originals[MENU.name] ? `Own designs need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
+    : opts.menus === 'off' ? 'Own designs for main menu, settings, drive select, radio and media, with your car in them.'
+    : "The design it starts with. All three and Audi's can be changed in the MMI: MENU, MMI settings, Design. They have run in an emulator, but never in a car yet. Make the rescue card of this version before you install them: older ones do not know these menus.";
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;
@@ -462,6 +513,7 @@ function controls() {
   };
   $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
+  $('menus').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.menus = e.target.dataset.v; saveOpts(); syncControls(); showMenus(); } };
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   $('model').append(...Object.values(MODELS).map((m) => new Option(m.label, m.id)));
@@ -537,7 +589,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [`own menus ${DESIGNS[o.menus].label}`] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -590,7 +642,7 @@ async function build() {
   const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
   try {
     say('Building …');
-    const { built, boot, menu, shas, bootSha, menuSha } = await new Promise((ok, no) => {
+    const { built, boot, menu, own, shas, bootSha, menuSha, ownSha } = await new Promise((ok, no) => {
       builder = (news) => {
         if (news.step) bar.step(news.step);
         else if (news.log) say('  ' + news.log);
@@ -604,8 +656,9 @@ async function build() {
     }
     if (boot) say(`${bootSha}  boot.canim`);
     if (menu) say(`${menuSha}  menu_background.mod.png`);
+    if (own) say(`${ownSha}  own_menus.pack`);
     if (IN_CAR) {
-      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : [])];
+      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : []), ...(own ? [['own_menus.pack', own, ownSha]] : [])];
       say('Sending to the MMI …');
       bar.step('send');
       await install(m.id, files, (n, all) => bar.at(n / all));
@@ -615,8 +668,8 @@ async function build() {
     }
     const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
-      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha),
-      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, menu, optionsJson: JSON.stringify(o, null, 1),
+      commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha, ownSha),
+      sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, menu, own, optionsJson: JSON.stringify(o, null, 1),
     });
     const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
     const a = $('download');
@@ -643,7 +696,7 @@ async function build() {
 (async () => {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
   const [own, sline, rs4] = await Promise.all(['wheels', 'sline', 'rs4'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
-  worker.postMessage({ wheels: { ...own, sline, rs4 } });
+  worker.postMessage({ wheels: { ...own, sline, rs4 }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) });
   opts = loadOpts();
   controls();
   syncControls();

@@ -35,6 +35,11 @@ rm "$T/card/a4carmenu/OPS_AU491.orig.kzb"; run "$T/card" >/dev/null
 check "sedan restored" "$(for n in MAINWIZARD CARMENU MEKKA_COMPASS ARA; do cmp -s "$K/${n}_AU491.kzb" "$ROOT/files/${n}_AU491.orig.kzb" || echo no; done)" ""
 check "sedan: not on the card, left alone" "$(cat "$K/OPS_AU491.kzb")" broken
 rm -f "$K"/*_AU491.kzb "$T/card/a4carmenu"/*_AU491.orig.kzb
+# the own menus: gone, whatever else is on the card; directly and on the MMX itself; the other jars stay
+O=$T/mmx/mnt/app/eso/hmi/lsd/jars; mkdir -p "$O"; echo own > "$O/own_menus.jar"; echo audi > "$O/other.jar"; run /nowhere >/dev/null
+check "own menus gone" "$(ls "$O")" other.jar
+echo own > "$O/own_menus.jar"; blk1=$blk; blk=$(echo "$blk" | sed 's/^rm -f .*A4O 2.*$/:/'); run /nowhere >/dev/null; blk=$blk1
+check "own menus gone on the MMX" "$(ls "$O")" other.jar
 # only the MMX-side copy can find the card
 blk0=$blk; blk=$(echo "$blk" | sed "s#for c in \${2} .*; do\$#for c in /nowhere; do#")
 mv "$T/card" "$T/mmx/fs/sda0"; break_all; run /nowhere >/dev/null

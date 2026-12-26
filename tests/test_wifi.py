@@ -115,7 +115,7 @@ for p in ('/web/../../../secret.txt', '/web/..%2f..%2f..%2fsecret.txt', '/origin
     st, d, _ = s.ask('GET', p)
     check('not given out: ' + p, st == 404 and b'secret' not in d, st)
 for p, b in (('/look/../evil', b'x'), ('/look/order.txt', b'x'), ('/look/custom.sh', b'x'), ('/look/OPS_AU492.mod.kzb', b'too short'), ('/look/CARMENU_AU493.mod.kzb', b'x'),
-             ('/look/OPS_AU491.mod.kzb', b''), ('/look/boot.canim', b''), ('/look/menu_background.mod.png', b''), ('/look/menu_background.png', b'x')):
+             ('/look/OPS_AU491.mod.kzb', b''), ('/look/boot.canim', b''), ('/look/menu_background.mod.png', b''), ('/look/own_menus.pack', b''), ('/look/menu_background.png', b'x')):
     check('not taken: ' + p, s.ask('PUT', p, b)[0] == 400)
 check('nothing written', os.listdir(LOOK) == [] and not os.path.exists(T + '/evil'), os.listdir(LOOK))
 check('install without files', s.ask('POST', '/install', 'car=AU492&boot=0')[0] == 409)
@@ -136,6 +136,9 @@ check('menu background missing', s.ask('POST', '/install', 'car=AU492&boot=0&men
 check('menu background: Audi\'s not on the card', s.ask('GET', '/original/menu_background.png')[0] == 404)
 pic = os.urandom(5000)
 check('menu background taken', s.ask('PUT', '/look/menu_background.mod.png', pic)[0] == 200)
+check('own menus missing', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1&own=1')[0] == 409)
+own = os.urandom(1400000)
+check('own menus taken', s.ask('PUT', '/look/own_menus.pack', own)[0] == 200)
 # spare connections that send nothing do not hold up the others
 spare = [socket.create_connection(('127.0.0.1', s.port)) for _ in range(5)]
 t = time.time()
@@ -146,10 +149,10 @@ c = socket.create_connection(('127.0.0.1', s.port))
 c.sendall(b'\xff\xfe nonsense\r\n\r\n')
 c.close()
 check('still there after nonsense', s.ask('GET', '/')[0] == 303)
-check('install', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1')[:2] == (200, b'ok'))
+check('install', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1&own=1')[:2] == (200, b'ok'))
 check('server ends', s.p.wait(5) == 0)
 order = open(LOOK + '/order.txt').read().split('\n')
-check('order', order == ['CAR AU492'] + ['MSHA %s_AU492 %s' % (f, hashlib.sha256(new[f]).hexdigest()) for f in FILES] + ['MENUSHA menu ' + hashlib.sha256(pic).hexdigest(), 'DO install end', ''], order)
+check('order', order == ['CAR AU492'] + ['MSHA %s_AU492 %s' % (f, hashlib.sha256(new[f]).hexdigest()) for f in FILES] + ['MENUSHA menu ' + hashlib.sha256(pic).hexdigest(), 'OWNSHA own ' + hashlib.sha256(own).hexdigest(), 'DO install end', ''], order)
 
 # an update: numbered files, then the list of their places
 UP = T + '/up'

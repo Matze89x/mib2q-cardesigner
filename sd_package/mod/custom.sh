@@ -69,6 +69,12 @@ BSHA=
 MENUPIC=${A4_MENU:-/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png}
 MENUO=549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee
 MENUSHA=
+# The own menus (Front, Silhouette, Horizon): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
+# by the customizer). One program file more in a folder from which Audi's start script loads every .jar, and a folder of pictures: no
+# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed.
+LSD=${A4_LSD:-/mnt/app/eso/hmi/lsd}; OWNKEEP=${A4_OWNKEEP:-/mnt/persist/var}
+FWS="${A4_JXE:-/ifs/lsd.jxe}:8cd5994945fca9d983b268baa05c6ecad597fd2f99feaa2e83e831533e16fb48 $LSD/lsd.sh:48e3e5f15deec90bf2dffeb671acc1562b4a337d4a3c00403ba3849857d439b2"
+OWNSHA=
 LOOK=              # folder of a look that came from the phone (MODE wifi)
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
 info() {
@@ -406,7 +412,7 @@ if [ "$MODE" = backup ] || [ "$MODE" = wifi ]; then
             say "note: $n.canim could not be copied (only needed for the boot animation)"
         fi
     done
-    menu_save || say "note: the menu background could not be copied (only needed for coloured light behind the menus)"
+    menu_save || say "note: the menu background could not be copied (only needed for the own menus)"
     if [ "$MODE" = backup ]; then
         if [ -n "$bad" ]; then
             say "FAILED for the $bad (see above). The original files of the $good are in $BK (nothing on the unit was changed)."
@@ -452,7 +458,7 @@ if [ "$MODE" = wifi ]; then
     rm -f "$L/shots.on" "$L/server.on"
     MODE=; new=
     [ -f "$L/order.txt" ] && while read -r k a b; do
-        case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; MENUSHA) MENUSHA=$b ;; esac
+        case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; MENUSHA) MENUSHA=$b ;; OWNSHA) OWNSHA=$b ;; esac
     done < "$L/order.txt"
     case $MODE in
         install) LOOK=$L ;;
@@ -609,6 +615,48 @@ elif [ -f "$MENUPIC" ] && menu_ours "$(sha "$MENUPIC")"; then
     if menu_change "$MENUO"; then say "menu background: Audi's is back"; else say "menu background: not changed ($ERR)"; fi
 fi
 
+# The own menus: in place if this package has them, otherwise gone. Last, and a problem here never touches the files above. The jar
+# goes first and comes last: whatever breaks off in between leaves Audi's menus.
+OWNJAR=$LSD/jars/own_menus.jar; OWNPICS=$LSD/own_menus
+own_off() {
+    rm -f "$OWNJAR" "$OWNJAR.new" 2>/dev/null
+    [ ! -f "$OWNJAR" ] || { ERR="$OWNJAR could not be deleted: run the script again, or use the rescue card"; return 1; }
+    [ -d "$OWNPICS" ] || return 0
+    rm -f "$OWNPICS"/*.png "$OWNPICS"/*.txt "$OWNPICS/own_menus.jar" 2>/dev/null; rmdir "$OWNPICS" 2>/dev/null; return 0
+}
+own_on() {
+    [ -d "$LSD/jars" ] || { ERR="$LSD/jars not found"; return 1; }
+    pack=${LOOK:-$PKG}/own_menus.pack
+    [ "$(sha "$pack")" = "$OWNSHA" ] || { ERR="own_menus.pack on the card is damaged or missing"; return 1; }
+    say "own menus: looking at the MMI's program, this takes a moment"
+    for f in $FWS; do
+        [ "$(sha "${f%%:*}")" = "${f#*:}" ] || { ERR="${f%%:*} is not the one of MHI2Q_ER_AUG22_P5092 MU1329, they are only for that firmware"; return 1; }
+    done
+    own_off || return 1
+    mkdir -p "$OWNPICS" 2>/dev/null
+    case $("$mp" "$PKG/sha256.py" unpack "$pack" "$OWNPICS" 2>/dev/null) in "ok "*) ;; *) own_off; ERR="the pictures did not verify (no space?)"; return 1 ;; esac
+    [ -f "$PKG/LIGHTS" ] && : > "$OWNPICS/record.txt"       # for a look at what the car says about its lamps
+    chmod 755 "$OWNPICS" 2>/dev/null; chmod 644 "$OWNPICS"/* 2>/dev/null; flush
+    want=$(sha "$OWNPICS/own_menus.jar")
+    cat "$OWNPICS/own_menus.jar" > "$OWNJAR.new" 2>/dev/null; chmod 644 "$OWNJAR.new" 2>/dev/null; flush
+    [ -n "$want" ] && [ "$(sha "$OWNJAR.new")" = "$want" ] || { own_off; ERR="own_menus.jar did not verify (no space?)"; return 1; }
+    rm -f "$OWNPICS/own_menus.jar" "$OWNKEEP/own_theme.txt" "$OWNKEEP/own_theme.txt.new" 2>/dev/null
+    mv -f "$OWNJAR.new" "$OWNJAR" 2>/dev/null; flush
+    [ "$(sha "$OWNJAR")" = "$want" ] || { own_off; flush; ERR="own_menus.jar did not verify in its place"; return 1; }
+}
+if [ -f "$OWNKEEP/own_lights.txt" ] && ( cat "$OWNKEEP/own_lights.txt" >> "$CARD/a4carmenu_lights.txt" ) 2>/dev/null; then
+    [ -n "${A4_LSD:-}" ] || mount -uw /mnt/persist 2>/dev/null
+    rm -f "$OWNKEEP/own_lights.txt"; say "what the car said about its lamps: a4carmenu_lights.txt on the card"
+fi
+OWN=
+if [ "$MODE" = install ] && [ -n "$OWNSHA" ]; then
+    [ -n "${A4_LSD:-}" ] || mount -uw /mnt/persist 2>/dev/null
+    if own_on; then OWN=1; say "own menus: written and checked"; else say "own menus: not installed, the menus are Audi's ($ERR)"; fi
+elif [ -f "$OWNJAR" ] || [ -d "$OWNPICS" ]; then
+    [ -n "${A4_LSD:-}" ] || mount -uw /mnt/persist 2>/dev/null
+    if own_off; then rm -f "$OWNKEEP/own_theme.txt" "$OWNKEEP/own_theme.txt.new" 2>/dev/null; say "own menus: gone, the menus are Audi's again"; else say "own menus: NOT removed ($ERR)"; fi
+fi
+
 # 5. Give the unit time to write everything to its flash memory, then restart it. Only here, after success: after FAILED the MMI must not restart.
 SAVE=${A4_WAIT:-20}
 say "Saving: please wait $SAVE seconds, do not restart yet."
@@ -618,5 +666,6 @@ if [ "$MODE" = install ]; then
 else
     say "DONE: original $LABEL in place on all screens."
 fi
+[ -z "$OWN" ] || say "Own menus: MENU, MMI settings, Design changes between them and Audi's."
 restart_mmi " to see it"
 exit 0
