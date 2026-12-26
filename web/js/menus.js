@@ -43,6 +43,27 @@ function whole(camera, cam, x, y, width, height) {
 /** the camera with the point p at x, y */
 const pinned = (cam, F, p, x, y) => { const q = project(p, cam.eye, cam.C, F, 0, 0); return { ...cam, F, cx: x - q[0], cy: y - q[1] }; };
 
+// ------------------------------------------------------------------ the light: made for the paint
+
+/** what kind of paint it is, each 0..1: {light: silver to white, white, dark: nearly black, deep: a dark, strong colour} */
+function paintOf(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), l = 0.3 * r + 0.59 * g + 0.11 * b, top = Math.max(r, g, b), low = Math.min(r, g, b), colour = top ? (top - low) / top : 0, light = smooth(clamp((l - 0.35) / 0.3));
+  return { light: light * (1 - colour), white: smooth(clamp((low - 0.72) / 0.2)), dark: 1 - smooth(clamp(top / 0.35)), deep: colour * (1 - light) * smooth(clamp(top / 0.35)) };
+}
+/**
+ * The camera with a light that suits the paint. In the car menu a white car is lit evenly and ends in plain white, which is too much on these dark pages:
+ * here light paint gets less light from everywhere and more from the lamps, so that the car's lines are seen, and colours get weaker white reflections
+ */
+function litFor(camera) {
+  const { light, white, dark, deep } = paintOf(camera.paint), m = { ...camera.materials }, p = m[MAT.PAINT], times = (v, f) => v.map((x) => x * f);
+  const shine = 1 - 0.45 * light - 0.6 * deep;
+  m[MAT.PAINT] = { ...p, ambient: p.ambient.map((x) => x + (Math.min(x, 0.25 + 0.27 * white) - x) * light), diffuse: p.diffuse.map((x) => (x + (0.42 + 0.23 * white - x) * light) * (1 - 0.25 * deep)), cube: times(p.cube, shine) };
+  const knee = 0.7;
+  return { ...camera, dark, free: (v, ...more) => camera.free({ materials: m, knee, ...v }, ...more),
+    /** for a black car from the front: its grille would be lost in the dark */
+    grille: Object.fromEntries(Object.entries(m).map(([id, x]) => [id, [MAT.ALU, MAT.PLASTIC, MAT.PLASTIC_DARK].includes(+id) || +id >= 350 ? { ...x, ...Object.fromEntries(['ambient', 'diffuse', 'spec', 'cube'].map((k) => [k, times(x[k], 1 + 0.8 * dark)])) } : x])) };
+}
+
 // ------------------------------------------------------------------ painting: Float32Array RGB, 0..1
 
 const blank = () => new Float32Array(3 * W * H);
@@ -77,13 +98,13 @@ const image = (to) => ({ width: W, height: H, channels: 3, data: Uint8Array.from
 // ------------------------------------------------------------------ the designs' pictures
 
 const NEAR = [806, 218];              // Front's settings: where the front wheel stands
-/** the car dark on the left, where the words are */
-const words = (to) => paint(to, (x) => { const t = x / W; return [0, 0, 0, t < 0.26 ? 1 : t < 0.42 ? 1 - ((t - 0.26) / 0.16) * 0.28 : t < 0.62 ? 0.72 * (1 - (t - 0.42) / 0.2) : 0]; });
+/** the car dark on the left, where the words are; most: how dark beside them */
+const words = (to, most) => paint(to, (x) => { const t = x / W; return [0, 0, 0, t < 0.26 ? 1 : t < 0.42 ? 1 - ((t - 0.26) / 0.16) * (1 - most) : t < 0.62 ? most * (1 - (t - 0.42) / 0.2) : 0]; });
 
 function front(camera, size) {
   const s = size.half / 1.54, out = blank();
-  put(out, camera.free({ ...lookAt(-66, 3, 6.2 * s, [size.front + 2.34 * s, 0.75 * s * Math.max(1, size.top / (2.2 * s)) ** 1.6, 0]), F: 1630, cx: 848, cy: 255 }, W, H).data);
-  words(out);
+  put(out, camera.free({ ...lookAt(-66, 3, 6.2 * s, [size.front + 2.34 * s, 0.75 * s * Math.max(1, size.top / (2.2 * s)) ** 1.6, 0]), F: 1630, cx: 848, cy: 255, materials: camera.grille }, W, H).data);
+  words(out, 0.72 - 0.3 * camera.dark);
   return image(out);
 }
 /** its settings: the front wheel from close by */
@@ -242,6 +263,7 @@ function cutOut(name, a, w, h, left, top, [x0, y0, x1, y1] = bounds(a, w, h)) {
 /** the pictures of these designs (letters): {pictures: {name: image}, places: {lamp: [x, y]}}. camera: from pictureCamera; floor: Audi's background, a decoded picture; only: just the main menus */
 export function menuPictures(camera, floor, designs = 'abc', only = false) {
   const size = sizeOf(camera.meshes), pictures = {}, places = {};
+  camera = litFor(camera);
   if (designs.includes('b')) { pictures.b_menu = front(camera, size); if (!only) pictures.b_page_11 = wheel(camera, size); }
   if (designs.includes('a')) { pictures.a_menu = silhouette(camera, size, floor); if (!only) pictures.a_page_11 = silhouetteSmall(camera, size); }
   if (designs.includes('c')) {

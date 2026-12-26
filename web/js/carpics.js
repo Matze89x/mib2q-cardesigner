@@ -77,15 +77,15 @@ export function project(p, eye, K, F, mx, my) {
  */
 export function cpuCamera(car, model, look, blackOptic) {
   const S = [1024, 2048].find((q) => look.atlasBW.length === q * q || look.atlasBW.length === 3 * q * q);
-  const { atlasBW, cube, cubeWindow, cubeSoft, dy } = look;
+  const { atlasBW, cube, cubeWindow, cubeSoft, dy, paint } = look;
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
   const materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
   const drawn = { rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
-  return { dy, small: model.small, meshes,
-    /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy}; mark: see draw.js */
-    free({ eye, C: K, F, cx: mx, cy: my }, w, h, mark, ss = 2) {
-      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: look.materials, dy }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
+  return { dy, small: model.small, meshes, paint, materials: look.materials,
+    /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy; materials: others than the car's; knee: see draw.js}; mark: see draw.js */
+    free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee }, w, h, mark, ss = 2) {
+      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: own, knee, dy }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
         lights: car.lights('carMenu'), body: eye, glass: eye } });
     },
     view(name, w, h, low = dy) {

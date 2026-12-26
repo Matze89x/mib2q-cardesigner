@@ -599,7 +599,7 @@ export function pictures(bytes, model, file) {
 }
 
 /** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
-export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { materials: materials(car, opts),
+export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
   atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model) }, opts.blackOptic);
 
 /** one file's pictures, drawn anew. camera: from pictureCamera */

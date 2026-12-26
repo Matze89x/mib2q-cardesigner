@@ -36,6 +36,7 @@ function sampleCube(faces, size, x, y, z, out) {
 /**
  * {data: Float32Array RGBA 0..1, colours multiplied with the alpha; lamps: 0..1, how much of a pixel the headlights cover}.
  * meshes: {Exterior, Glas, Interior, Tires}; look: {materials, atlas, rgb, cube, cubeWindow (six faces each), dy}
+ * look.knee: from this brightness on the paint gets brighter ever more slowly and keeps its colour, instead of ending in white
  * mark: the material that `lamps` stands for, if not the headlights' glass
  * scene: {place(p) -> scene, turn(n) -> scene, project(scene) -> [x, y, depth], eye, lights: [{pos, color, att}], body, glass}
  */
@@ -101,6 +102,12 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
               const vx = mix(pos, 3, 0) - ra[0], vy = mix(pos, 3, 1) - ra[1], vz = mix(pos, 3, 2) - ra[2], d = 2 * (vx * nx + vy * ny + vz * nz);
               const keep = glass ? 1 - m.blend : 0;
               sampleCube(cube, 256, vx - d * nx, vy - d * ny, vz - d * nz, shine);
+              if (look.knee && mat === MAT.PAINT) {
+                for (let q = 0; q < 3; q++) px[4 * o + q] = mix(lit, 6, 3 + q) + shine[q] * m.cube[q] + mix(lit, 6, q) * t3[q];
+                const top = Math.max(px[4 * o], px[4 * o + 1], px[4 * o + 2]), room = 1 - look.knee;
+                if (top > look.knee) { const f = (1 - room * Math.exp((look.knee - top) / room)) / top; for (let q = 0; q < 3; q++) px[4 * o + q] *= f; }
+                px[4 * o + 3] = 1; continue;
+              }
               for (let q = 0; q < 3; q++) {
                 const v = mix(lit, 6, 3 + q) + shine[q] * m.cube[q] + (glass ? 0 : mix(lit, 6, q) * t3[q]);
                 px[4 * o + q] = Math.min(1, v + px[4 * o + q] * keep);
