@@ -83,7 +83,7 @@ public class OwnPage {
     private static void size(IWrappedNode3DImage n, float w, float h) { n.setScale(w / n.getUnscaledWidth(), h / n.getUnscaledHeight(), 1f); }
     private void row(Integer at, String text, OwnRows r) {
         Row o = (Row) rows.get(at);
-        if (o == null) { o = new Row(); o.small = m.createText3D(root, "own_s", low(text), small, 4); o.big = m.createText3D(root, "own_b", high(text), big, 4); o.dot = OwnList.image(m, root, "dot.png", HMIImage.PIXEL_FORMAT_RGBA8888, 4, owner); if (o.small == null || o.big == null) throw new IllegalStateException("no text"); rows.put(at, o); }
+        if (o == null) { o = new Row(); o.small = m.createText3D(root, "own_s", low(text), small, 4); o.big = m.createText3D(root, "own_b", high(text), big, 4); o.dot = OwnList.image(m, root, "dot.png", HMIImage.PIXEL_FORMAT_RGBA8888, 4, owner); if (o.small == null || o.big == null) throw new IllegalStateException("no text"); o.small.setVisible(false); o.big.setVisible(false); o.dot.setVisible(false); rows.put(at, o); } // unseen until it has its place: else it flashes in the upper left corner
         else if (!text.equals(o.text)) { o.small.setText(low(text), small); o.big.setText(high(text), big); m.destroy(o.huge); o.huge = null; o.text = null; }
         if (o.text == null) { o.text = text; o.w = m.getTextWidth(high(text), big); o.s = m.getTextWidth(low(text), small); }
     }
