@@ -284,6 +284,15 @@ if (part('light')) {
     for (let i = 0; i < out.length; i += img.channels) if (img.data[i] > 100 && Math.abs(img.data[i] - img.data[i + 2]) < 12 && out[i + 2] > out[i] + 40) blue++;
     check(id + ' head-up display page: nothing turns blue', blue === 0, blue);
   }
+  // the A3's pages: Audi's silver trim lines go black with the black optic (and stay with it off), the red-ringed symbol stays
+  for (const [id, m] of Object.entries(MODELS)) {
+    if (m.scene !== 'A3') continue;
+    const c = open(id), silver = (d, n) => { let k = 0; for (let i = 0; i < d.length; i += n) if (d[i + 3] >= 200 && Math.max(d[i], d[i + 1], d[i + 2]) > 110 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 28) k++; return k; };
+    for (const name of Object.keys(m.doors)) {
+      const { img } = c.image(name), on = doorPicture(img, m.doors[name], { ...DEFAULTS, blackOptic: true }), off = doorPicture(img, m.doors[name], { ...DEFAULTS, blackOptic: false });
+      check(`${id} ${name.split('/')[1]}: silver trim goes black, only with the black optic`, silver(on, 4) < 0.25 * silver(img.data, 4) && silver(off, 4) === silver(img.data, 4), `${silver(img.data, 4)} ${silver(on, 4)} ${silver(off, 4)}`);
+    }
+  }
   // right-hand drive: pictures of the car's other side. The door is in the car's paint, or see-through with the 3D car's door behind it; the trims are dark with the black optic only
   for (const [id, m] of Object.entries(MODELS)) {
     if (!m.fileOf.MAINWIZARD || m.scene === 'A3') continue;      // the A3 has no right-hand drive pages
@@ -637,7 +646,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     for (const boot of Object.keys(m.boot)) {
       const wasB = readAnimation(files[m.boot[boot]]), nowB = readAnimation(await bootFile(files, m, wheels, { ...full, boot })), d = nowB.images[1].data;
       let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 20) red++;
-      check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [800, 1000].every((x) => d[4 * (300 * 1024 + x)] === wasB.images[1].data[4 * (300 * 1024 + x)]), red);
+      check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [0.78, 0.97].map((k) => Math.round(k * wasB.images[1].w)).every((x) => d[4 * (300 * wasB.images[1].w + x)] === wasB.images[1].data[4 * (300 * wasB.images[1].w + x)]), red);
     }
   }
   // Audi has packed the textures of some cars to the last byte: light and satin paints have to fit as well, and not only very coarsely

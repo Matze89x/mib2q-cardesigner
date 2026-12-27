@@ -309,7 +309,20 @@ export function doorPicture(img, outlines, opts) {
       for (let i = top * w; i < Math.min(h, bottom) * w; i++) { const t = clamp01((i % w - from) / (to - from)); if (t < 1) for (let c = 0; c < ch; c++) out[ch * i + c] = Math.round(out[ch * i + c] * t * t * (3 - 2 * t)); }
       continue;
     }
-    if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
+    if ((what === 'trim' || what === 'dark' || what === 'chrome') && !opts.blackOptic) continue;
+    if (what === 'chrome') {                                   // the A3's pictures: Audi's silver trim lines only (bright, no colour, solid), not the red-ringed symbol
+      let rx = 0, ry = 0, rn = 0;
+      for (let i = 0; i < w * h; i++) { const p = ch * i; if (alpha && out[p + 3] > 200 && out[p] > 150 && out[p + 1] < 60 && out[p + 2] < 60) { rx += i % w; ry += Math.floor(i / w); rn++; } }
+      const [cx, cy] = rn > 40 ? [rx / rn, ry / rn] : [-1e4, -1e4];
+      polyMask(w, h, [outline], 1, 0.25).forEach((m, i) => {
+        const p = ch * i;
+        if (!m || !alpha || out[p + 3] < 200) return;
+        const mx = Math.max(out[p], out[p + 1], out[p + 2]);
+        if (mx < 110 || mx - Math.min(out[p], out[p + 1], out[p + 2]) > 28 || Math.hypot(i % w - cx, Math.floor(i / w) - cy) < 28) return;
+        for (let c = 0; c < 3; c++) out[p + c] = Math.round(out[p + c] * 0.22);
+      });
+      continue;
+    }
     if (what === 'grille' && !opts.blackOptic && (opts.bumpers || 'a4') === 'a4') continue;      // Audi's own grille: a black one or another bumper's lies below
     if (what === 'solid') {                                    // see-through in Audi's picture, but the paint would shine through
       polyMask(w, h, [outline], 1, 0.6).forEach((m, i) => { if (m) out[ch * i + n] = Math.max(out[ch * i + n], Math.round(255 * m)); });

@@ -508,7 +508,11 @@ export const MODELS = {
     nodes: ['AU375_PA', 'AU375_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+      'Overlays_AU375/AU375_Belegung_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+      'Overlays_AU375/AU375_Belegung_Lenkradtaste_RHD.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+    },     // Audi's silver trim lines in the pages go black with the black optic
+    pictures: {
       MAINWIZARD: [pic('decorators/AU37x/car_ref_375.png', [287, 185], 'rear')],
       MEKKA_COMPASS: [pic('mekka_car_375.png', [138, 114], 'rear')],
       OPS: [pic('perspective/ops_car_au375.png', [118, 193], 'top'), pic('liegend/ops_car_au375.png', [324, 151], 'top'), pic('ops_car_au375.png', [104, 223], 'top')],
@@ -534,18 +538,28 @@ export const MODELS = {
       OPS_AU370: 'ac220c96e39c15f48a53bc55ab3a83717bf926a79558259cfb903aae2871a65c',
       CARMENU_AU370: '3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8',
       MAINWIZARD_AU370: '607ba8698262bb1acfd82d04fe5706924c2455e4ffaead5bbaa5fa5a8fb0161f',
-    }, boot: {}, bootSums: {},
+    }, boot: { a4: 'A3_3_Tuerer_NavigationPlus', quattro: 'A3_3_Tuerer_quattro_NavigationPlus' },
+    bootSums: { A3_3_Tuerer_NavigationPlus: '31603d70396ceb35d709fe42d013d0063eb59fc4e659d9275d76a9c924826c3b',
+      A3_3_Tuerer_quattro_NavigationPlus: '1d34bdf0febd21bbfdfe823c3a596070b8e0e6dfe0f0aae946c774f76205e162' },
+    bootLabels: { a4: 'A3', quattro: 'A3 quattro' }, bootDx: { quattro: -70 }, bootBox: { x: 85, y: 85, w: 360, h: 300 }, bootFree: 450,      // the car's place in the 800 x 480 picture, and where the floor is free of it
+    bootShadow: [[10, 262], [350, 262], [358, 292], [2, 292]], bootDown: 129,
     meshes: { Exterior: 'AU370_PA_Exterior', Glas: 'AU370_PA_Glass', Interior: 'AU370_PA_Interior', Tires: 'AU370_PA_Wheels', Reflection: 'AU370_PA_Reflection' },
     images: { ATLAS: 'Car_Tex/370/AAAAAAAAAAA_A370_PA_BW_Atlas_8bit_V1-0_2015-05-07.png', ATLAS_RGB: 'Car_Tex/370/AU370_PA_RGB_Atlas_8bit_2048_V1-0_2015-05-07.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
     nodes: ['AU370_PA', 'AU370_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+      'Overlays_AU370/AU370_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+    },     // Audi's silver trim lines in the pages go black with the black optic
+    pictures: {
       MAINWIZARD: [pic('decorators/AU37x/car_ref_370.png', [284, 188], 'rear')],
       MEKKA_COMPASS: [pic('mekka_car_370.png', [139, 117], 'rear')],
       OPS: [pic('perspective/ops_car_au370.png', [119, 185], 'top'), pic('liegend/ops_car_au370.png', [311, 154], 'top'), pic('ops_car_au370.png', [106, 216], 'top')],
     },
-    views: {                                 // the pictures' cameras, fitted to Audi's pictures (silhouette and windows)
+    views: {
+      boot: { M: [[-0.00337, 0, 0.99999, 0], [0.11559, 0.9933, 0.00039, -0.79464], [0.99329, -0.11559, 0.00334, 14.58266]],
+        F: 1474.39759, cx: 179.63164, cy: 151.03301 },
+                                    // the pictures' cameras, fitted to Audi's pictures (silhouette and windows)
       MAINWIZARD0: { M: [[-0.54335, 0, 0.83951, 0], [0.16752, 0.97989, 0.10842, -0.78391], [0.82262, -0.19954, 0.53242, 31.31006]],
         F: 1743.83441, cx: 126.60671, cy: 80.89948 },
       MEKKA_COMPASS0: { M: [[-0.00271, 0, -1.0, 0], [-0.12276, 0.99244, 0.00033, -0.79395], [-0.99243, -0.12276, 0.00269, 25.80339]],
@@ -572,7 +586,12 @@ export const MODELS = {
     nodes: ['/Prefabs/AU371_PA/Q7/Au491/AU491_Exterior', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Glass', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Interior', ...['Exterior', 'Glass', 'Interior'].map((n) => `/Prefabs/AU371_PA_RHD/Q7/AU37X/AU37X_${n}`)],
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+      'Overlays_AU371/AU371_Belegung_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+      'Overlays_AU371/AU371_Belegung_Lenkradtaste_RHD.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+      'Overlays_AU371/AU371_Pausenempfehlung.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+    },     // Audi's silver trim lines in the pages go black with the black optic
+    pictures: {
       MAINWIZARD: [pic('decorators/AU37x/car_ref_371.png', [287, 185], 'rear')],
       MEKKA_COMPASS: [pic('mekka_car_371.png', [138, 115], 'rear')],
       OPS: [pic('perspective/ops_car_au371.png', [116, 191], 'top'), pic('liegend/ops_car_au371.png', [311, 143], 'top'), pic('ops_car_au371.png', [101, 224], 'top')],
@@ -604,7 +623,10 @@ export const MODELS = {
     nodes: ['AU373_PA', 'AU373_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+      'Overlays_AU373/AU370_1_Belegung_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
+    },     // Audi's silver trim lines in the pages go black with the black optic
+    pictures: {
       MAINWIZARD: [pic('decorators/AU37x/car_ref_373.png', [284, 188], 'rear')],
       MEKKA_COMPASS: [pic('mekka_car_373.png', [138, 117], 'rear')],
       OPS: [pic('perspective/ops_car_au373.png', [119, 188], 'top'), pic('liegend/ops_car_au373.png', [323, 155], 'top'), pic('ops_car_au373.png', [108, 224], 'top')],
