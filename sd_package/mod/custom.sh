@@ -426,13 +426,18 @@ menu_save() {
     say "menu background saved: $BK/menu_background.png"
 }
 
-# The Wi-Fi card starts often: it only looks at the two A4, the four A3 and at cars that it has installed something for. The phone
-# reads another car's originals straight from the unit, and they are saved before anything is written. The A3's firmware also
-# holds the A4's files, but another version of them: they fail there, the A3's own pass, and that is enough to go on.
-START=$CARS
+# A unit holds the cars of its own firmware family: the A3's (MU1326) has the A3's files, and the A4's files in another version;
+# the A4's (MU1329) has no A3 files. Only the unit's own family is looked at, so nothing is checked that cannot be the car.
+FAMILY="AU492 AU491 AU496 AU493 AU494 AU495 AU276 AU426 AU736"; FIRST="AU492 AU491"
+for c in AU370 AU371 AU373 AU375; do
+    [ -f "$TDIR/CARMENU_$c.kzb" ] && { FAMILY="AU370 AU371 AU373 AU375"; FIRST=$FAMILY; break; }
+done
+# The Wi-Fi card starts often: it only looks at the first cars of the family and at cars that it has installed something for.
+# The phone reads another car's originals straight from the unit, and they are saved before anything is written.
+START=$FAMILY
 if [ "$MODE" = wifi ]; then
-    START="AU492 AU491 AU370 AU371 AU373 AU375"
-    [ -f "$INSTALLED" ] && for c in $CARS; do
+    START=$FIRST
+    [ -f "$INSTALLED" ] && for c in $FAMILY; do
         case " $START " in *" $c "*) continue ;; esac
         if grep "_$c " "$INSTALLED" >/dev/null 2>&1; then START="$START $c"; fi
     done

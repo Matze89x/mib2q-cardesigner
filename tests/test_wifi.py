@@ -306,7 +306,12 @@ for n in ('MEKKA_COMPASS', 'OPS', 'CARMENU', 'MAINWIZARD'):
 open(T + '/custom3.sh', 'w').write(src)
 shutil.copy(T + '/custom3.sh', T + '/card/mod/custom3.sh')
 r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
-check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
+check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and 'FAILED' not in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
+# the same unit in backup mode: only the A3's are looked at, so it ends well and does not call the A4's a failure
+open(T + '/card/mod/a4carmenu/MODE', 'w').write('backup\n')
+r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
+check('installer: backup on an A3', r.returncode == 0 and 'DONE' in r.stdout and 'FAILED' not in r.stdout and 'A3 3-door' in r.stdout, r.stdout[-600:] + r.stderr)
+open(T + '/card/mod/a4carmenu/MODE', 'w').write('wifi\n')
 os.remove(T + '/card/mod/custom3.sh')
 # the whole script: status for the Tools page, the helper beside the server, and a restart from the phone
 AUDI = ROOT + '/files/'
