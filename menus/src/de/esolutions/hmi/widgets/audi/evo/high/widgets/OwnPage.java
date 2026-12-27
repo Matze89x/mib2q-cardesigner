@@ -16,7 +16,7 @@ public class OwnPage {
     private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f }, SEEN_LINE = { 1f, .65f, .5f, .4f, .3f, .2f }, SEEN_ROAD = { 1f, .8f, .55f, .33f, 0f, 0f };
     private static final float[] ROAD_Y = { 352, 254, 196, 152, 120, 96 }, ROAD_Z = { 62, 38, 29, 24, 21, 19 };
     public final int made = OwnTheme.now();
-    private final int kind = made == OwnTheme.NIGHT ? FRONT : made, full; private final boolean settings; private final boolean car; private final float line, words, roadX;
+    private final int kind = made == OwnTheme.NIGHT ? FRONT : made, full; private final boolean settings; private final boolean car; private final float line, words, roadX, mid;
     private final EALManager m; private final IWrappedNode3D root; private final Object owner; private IWrappedNode3DImage back, dark, bar, rule, track, fill; private IWrappedNode3DText more; private String said; private final boolean radio; private float moreW;
     private final IWrappedFont small, big; private final Map rows = new HashMap(); private int color;
     private static class Row { IWrappedNode3DText small, big; IWrappedNode3DImage dot, gap; IWrappedNode3DText huge; float hugeW; int hugeZ; String text; float w, s, x, z; }
@@ -24,7 +24,7 @@ public class OwnPage {
     public OwnPage(EALManager m, IWrappedNode3D parent, IWrappedFont font, int screen, Object owner) {
         this.m = m; this.owner = owner; root = m.createNode3D(parent, "own_big", 1024f, 480f, 40); if (root == null) throw new IllegalStateException("no page node");
         full = kind == LINE ? 46 : kind == ROAD ? 62 : kind == WHEEL ? 48 : kind == STRIPS ? 50 : kind == STAGE ? 46 : 60; small = new WrappedFont(SMALL, font.getFontGroup()); big = new WrappedFont(full, font.getFontGroup());
-        settings = screen / 100000 == 11; radio = screen / 100000 == 1 || screen / 100000 == 2; line = settings ? 280f : 366f; words = settings ? 356f : 414f; car = screen == 600044; roadX = settings ? 512f : car ? 212f : 290f;
+        settings = screen / 100000 == 11; radio = screen / 100000 == 1 || screen / 100000 == 2; line = settings ? 280f : 366f; words = settings ? 356f : 414f; car = screen == 600044; mid = kind == LINE && car ? 392f : 512f; roadX = settings ? 512f : car ? 212f : 290f;
         String p = "page_" + screen / 100000 + ".png";
         String own = part(settings, radio); if (own != null) p = own; else if (made >= OwnTheme.WHEEL) p = "none"; upright = kind == STRIPS && radio;
         if (new File(OwnTheme.file(p)).exists()) back = OwnList.image(m, root, p, HMIImage.PIXEL_FORMAT_RGB888, 0, owner);
@@ -32,8 +32,8 @@ public class OwnPage {
         if (kind != FRONT) { rule = OwnList.image(m, root, "rule.png", HMIImage.PIXEL_FORMAT_RGBA8888, 1, owner); }
         track = OwnList.image(m, root, "white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2, owner); fill = OwnList.image(m, root, "white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3, owner);
         if (kind == FRONT) { bar.setPosition(0f, 198f, 0f); }
-        if (kind == LINE) { rule.setScale(1024f / rule.getUnscaledWidth(), 2f / rule.getUnscaledHeight(), 1f); rule.setPosition(0f, line, 0f); rule.setOpacity(.4f); }
-        if (kind == LINE && !settings) { dark = OwnList.image(m, root, "dark.png", HMIImage.PIXEL_FORMAT_RGBA8888, 0, owner); dark.setScale(1024f / dark.getUnscaledWidth(), 130f / dark.getUnscaledHeight(), 1f); dark.setPosition(0f, 326f, 0f); }
+        if (kind == LINE) { rule.setScale(2f * mid / rule.getUnscaledWidth(), 2f / rule.getUnscaledHeight(), 1f); rule.setPosition(0f, line, 0f); rule.setOpacity(.4f); }
+        if (kind == LINE && !settings) { dark = OwnList.image(m, root, "dark.png", HMIImage.PIXEL_FORMAT_RGBA8888, 0, owner); dark.setScale(2f * mid / dark.getUnscaledWidth(), 130f / dark.getUnscaledHeight(), 1f); dark.setPosition(0f, 326f, 0f); }
         if (kind == ROAD) { float wide = car ? 340f : 420f; rule.setScale(wide / rule.getUnscaledWidth(), 4f / rule.getUnscaledHeight(), 1f); rule.setPosition(roadX - wide / 2f, 374f, 0f); }
         if (kind != FRONT) bar.setVisible(false);
         if (kind >= WHEEL) later();
@@ -57,7 +57,7 @@ public class OwnPage {
         if (kind == STAGE) { boolean set = value(r, still); if (back != null) back.setOpacity(set ? 0f : still); if (set) { s = null; slide = false; } under = (s != null || slide ? 40f : 0f) * still; for (Iterator i = r.text.keySet().iterator(); i.hasNext();) stage((Integer) i.next(), r); }
         if (kind == FRONT) { float h = 84f + 28f * two; bar.setScale(1f, h / bar.getUnscaledHeight(), 1f); bar.setPosition(0f, 240f - h / 2f, 0f); }
         slider(r, slide, still);
-        if (s != null && !s.equals(said)) { said = s; s = OwnPlayer.cut(m, s, small, kind == LINE ? 760f : kind == LETTERS ? 320f : kind == WHEEL || upright ? 330f : kind == STAGE ? 350f : 440f); if (more == null) more = m.createText3D(root, "own_more", s, small, 4); else more.setText(s, small); moreW = m.getTextWidth(s, small); }
+        if (s != null && !s.equals(said)) { said = s; s = OwnPlayer.cut(m, s, small, kind == LINE ? Math.min(760f, 2f * mid - 140f) : kind == LETTERS ? 320f : kind == WHEEL || upright ? 330f : kind == STAGE ? 350f : 440f); if (more == null) more = m.createText3D(root, "own_more", s, small, 4); else more.setText(s, small); moreW = m.getTextWidth(s, small); }
         if (key == null && r.options) key = image(root.getParent(), "more.png", HMIImage.PIXEL_FORMAT_RGBA8888, 42); options = r.options; if (key != null) { key.setPosition(1004f - key.getUnscaledWidth() - x, 240f - key.getUnscaledHeight() / 2f - y, 0f); key.setOpacity(1f); key.setVisible(options); key.setModulateColor(EALManager.createColorCode(color)); }
         if (more == null) return;
         more.setVisible(s != null); more.setOpacity(.75f * still); more.setColor(EALManager.createColorCode(-1)); more.setScale(1f, 1f, 1f);
@@ -67,17 +67,17 @@ public class OwnPage {
         else if (kind == LETTERS) more.setPosition(512f - moreW / 2f, slide ? 408f : 418f, 0f);
         else if (upright) more.setPosition(512f - moreW / 2f, 414f, 0f);
         else if (kind == STRIPS) more.setPosition(slide && r.slider >= 0f ? LEFT + 356f : LEFT, slide ? 278f : 280f, 0f);
-        else if (kind == LINE) { if (settings) more.setPosition(512f - moreW / 2f, words + 42f, 0f); else more.setPosition(512f - moreW / 2f, line - 18f, 0f); }
+        else if (kind == LINE) { if (settings) more.setPosition(mid - moreW / 2f, words + 42f, 0f); else more.setPosition(mid - moreW / 2f, line - 18f, 0f); }
         else if (radio) more.setPosition(roadX - moreW / 2f, ROAD_Y[0] + 54f, 0f);
         else more.setPosition(roadX + Math.max(mine / 2f + 26f, 0f), ROAD_Y[0], 0f);
     }
     /** Front: below the name. Silhouette: the line. Horizon: the light on the road. */
     private void slider(OwnRows r, boolean on, float still) {
-        track.setVisible(on); fill.setVisible(on); if (kind == ROAD) rule.setVisible(!on); if (kind == LINE) { bar.setVisible(!on && r.active != Math.round(r.here)); size(bar, 120f, 4f); bar.setPosition(452f, line - 1f, 0f); }
+        track.setVisible(on); fill.setVisible(on); if (kind == ROAD) rule.setVisible(!on); if (kind == LINE) { bar.setVisible(!on && r.active != Math.round(r.here)); size(bar, 120f, 4f); bar.setPosition(mid - 60f, line - 1f, 0f); }
         if (!on) return;
         float w = r.check >= 0 ? 72f : kind == FRONT ? 340f : kind == LINE ? 700f : 400f, f = r.check >= 0 ? r.check : r.slider;
         if ((kind == WHEEL || kind == LETTERS) && r.check < 0) w = 260f; if ((kind == STRIPS || kind == STAGE) && r.check < 0) w = 340f;
-        float x = kind == WHEEL ? ARC_X - (car ? ASIDE : 0f) - w : kind == FRONT || kind == STRIPS || kind == STAGE ? LEFT : (kind == LINE || kind == LETTERS ? 512f : roadX) - w / 2f, y = kind == WHEEL ? 272f : kind == LETTERS ? 420f : kind == STRIPS || kind == STAGE ? 270f : kind == FRONT ? 270f : kind == LINE ? line - 2f : 374f;
+        float x = kind == WHEEL ? ARC_X - (car ? ASIDE : 0f) - w : kind == FRONT || kind == STRIPS || kind == STAGE ? LEFT : (kind == LINE ? mid : kind == LETTERS ? 512f : roadX) - w / 2f, y = kind == WHEEL ? 272f : kind == LETTERS ? 420f : kind == STRIPS || kind == STAGE ? 270f : kind == FRONT ? 270f : kind == LINE ? line - 2f : 374f;
         size(track, w, 5f); size(fill, Math.max(1f, w * f), 5f); track.setPosition(x, y, 0f); fill.setPosition(x, y, 0f); track.setOpacity(.25f * still); fill.setOpacity(still);
     }
     private static void size(IWrappedNode3DImage n, float w, float h) { n.setScale(w / n.getUnscaledWidth(), h / n.getUnscaledHeight(), 1f); }
@@ -88,7 +88,7 @@ public class OwnPage {
         if (o.text == null) { o.text = text; o.w = m.getTextWidth(high(text), big); o.s = m.getTextWidth(low(text), small); }
     }
     /** words that would become too small to read are cut: small beside the chosen one, large as the chosen one */
-    private String low(String s) { return OwnPlayer.cut(m, s, small, kind == WHEEL ? 330f : kind == LETTERS ? 290f : upright ? 300f : kind == STAGE ? (radio ? 340f : 380f) : 440f); }
+    private String low(String s) { return OwnPlayer.cut(m, s, small, kind == WHEEL ? 330f : kind == LETTERS ? 290f : upright ? 372f : kind == STAGE ? (radio ? 480f : 380f) : 440f); }
     private String high(String s) { return OwnPlayer.cut(m, s, big, 440f * full / 32f); }
     private static float between(float[] v, float a) { if (a >= v.length - 1) return v[v.length - 1]; int k = (int) a; return v[k] + (v[k + 1] - v[k]) * (a - k); }
     /** the chosen line's size, smaller if the words would be wider than that */
@@ -112,13 +112,13 @@ public class OwnPage {
     private void across(OwnRows r) {
         int k = (int) Math.floor(r.here); float p = r.here - k;
         for (Iterator i = r.text.keySet().iterator(); i.hasNext();) { Integer at = (Integer) i.next(); Row o = (Row) rows.get(at); o.z = 24f + (Math.min(settings ? full : 40f, fit(o, 440f)) - 24f) * Math.max(0f, 1f - Math.abs(at.intValue() - r.here)); }
-        float x = 512f - p * apart(k), first = x; place(k, x); for (int i = k; i < k + 7; i++) { x += apart(i); place(i + 1, x); } x = first; for (int i = k - 1; i > k - 7; i--) { x -= apart(i); place(i, x); }
+        float x = mid - p * apart(k), first = x; place(k, x); for (int i = k; i < k + 7; i++) { x += apart(i); place(i + 1, x); } x = first; for (int i = k - 1; i > k - 7; i--) { x -= apart(i); place(i, x); }
     }
     private void place(int i, float x) { Row o = (Row) rows.get(new Integer(i)); if (o != null) o.x = x; }
     private float half(int i) { Row o = (Row) rows.get(new Integer(i)); return o == null ? 40f : wide(o, o.z) / 2f; }
     private float apart(int i) { return half(i) + half(i + 1) + 46f; }
     private void along(Integer at, OwnRows r, boolean slide) {
-        Row o = (Row) rows.get(at); float cx = o.x, a = Math.abs(at.intValue() - r.here), wide = wide(o, o.z), edge = Math.min(cx - wide / 2f, 1024f - cx - wide / 2f);
+        Row o = (Row) rows.get(at); float cx = o.x, a = Math.abs(at.intValue() - r.here), wide = wide(o, o.z), edge = Math.min(cx - wide / 2f, 2f * mid - cx - wide / 2f);
         float seen = between(SEEN_LINE, a) * Math.max(0f, Math.min(1f, (edge + 30f) / 60f)); if (seen <= .01f) return;
         put(o, cx - wide / 2f, words, o.z, seen, at, r, false); boolean on = at.intValue() == r.active; float near = Math.max(0f, 1f - a);
         if (!slide) point(o, cx, line + 1f, (on ? 14f : 8f) + (on ? 4f : 0f) * near, on ? color : 0xffaab0b8, on ? Math.max(seen, .7f) : seen * (1f - near));
