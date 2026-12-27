@@ -5,11 +5,14 @@ import { unzlibSync, zlibSync } from '../vendor/fflate.js';
 import { NATIVE, zlibNative } from './png.js';
 import { clamp01, polyMask } from './raster.js';
 
-/** the two letterings; model.boot has the names of the car's animations (some cars only have the quattro's), model.bootLabels
+/** the letterings; model.boot has the names of the car's animations (some cars only have the quattro's), model.bootLabels
  *  what they are called on other cars. The quattro's is always needed: it shows the floor that the car hides in the other. */
 export const BOOT = {
   a4: { label: 'A4', dx: 0 },
   quattro: { label: 'A4 quattro', dx: -71 },     // the same car, further left
+  s3: { label: 'S3 quattro', dx: -50 },          // the A3's: the MMI chooses by the lettering, whatever the body
+  rs3: { label: 'RS 3 quattro', dx: -26 },
+  gtron: { label: 'A3 g-tron', dx: -40 },
 };
 
 const HORIZON = 66, SHADE = 0, CAR = 1, GLOW = 5;      // picture numbers: the dark car at the start, car with floor, light around the lamps
@@ -50,8 +53,7 @@ function parse(raw) {
   }
   // some pictures have no alpha (three bytes a pixel): these are read into a copy, and written back by store()
   const rgba = (m) => { const o = new Uint8Array(4 * m.w * m.h).fill(255); for (let p = 0; p < m.w * m.h; p++) for (let c = 0; c < 3; c++) o[4 * p + c] = raw[m.off + 3 * p + c]; return o; };
-  const copy = () => ({ images: [null, { data: Uint8Array.from(raw.subarray(images[1].off, images[1].off + 4 * images[1].w * images[1].h)) }] });      // the car's picture as it is
-  return { raw, dv, cmds, copy, images: images.map((m) => ({ ...m, data: m.ch === 3 ? rgba(m) : raw.subarray(m.off, m.off + 4 * m.w * m.h) })) };
+  return { raw, dv, cmds, images: images.map((m) => ({ ...m, data: m.ch === 3 ? rgba(m) : raw.subarray(m.off, m.off + 4 * m.w * m.h) })) };
 }
 
 const BOX = { x: 88, y: 56, w: 492, h: 366 };                // the part of the picture with the car as Audi has it (model.views.boot); the Q models are higher (model.bootBox)
@@ -60,11 +62,10 @@ const SHADOW = [[60, 318], [432, 318], [440, 352], [52, 352]];         // on the
 const night = (v, y) => (0.3 + 0.65 * Math.exp(-(((y - 0.58) / (y < 0.58 ? 0.2 : 0.62)) ** 2))) * Math.pow(v, 0.94);
 const DOWN = 161;                                           // rows per mesh unit that the front moves down when lowered
 
-/** the floor without a car, 0..1: right of the quattro's car it is free, the left side is its mirror image. A3 (free: from where the floor is free): its own picture */
-function emptyFloor(picture, W, free) {
-  const q = picture.images[CAR].data, at = (x, y) => q[4 * (y * W + x)] / 255;
-  if (free) return (x, y) => at(x >= free ? x : x <= W - 1 - free ? W - 1 - x : 2 * free - x, y);
-  return (x, y) => { const m = clamp01((x - 470) / 42); return at(W - 1 - x, y) * (1 - m) + at(x, y) * m; };
+/** the floor without a car, 0..1: right of the quattro's car it is free (from there to there: fading over), the left side is its mirror image */
+function emptyFloor(quattro, [from, to]) {
+  const { data: q, w: W } = quattro.images[CAR], at = (x, y) => q[4 * (y * W + x)] / 255;
+  return (x, y) => { const m = clamp01((x - from) / (to - from)); return at(W - 1 - x, y) * (1 - m) + at(x, y) * m; };
 }
 
 /** the animation in this look. files: {name: bytes} with both of Audi's; camera: see carpics.js; light: coloured light on
@@ -72,8 +73,8 @@ function emptyFloor(picture, W, free) {
 export function bootLook(files, model, which, camera, light = null) {
   const dx = model.bootDx?.[which] ?? BOOT[which].dx, { x: X0, y: Y0, w: CW, h: HIGH } = model.bootBox || BOX, anim = readAnimation(files[model.boot[which]]);
   const a3 = anim.images.length === 5, { w: W, h: H } = anim.images[CAR];                // the A3's has five pictures (the two lamps in one), 800 x 480
-  if (!(a3 ? model.bootFree : anim.images.length === 6 && W === 1024) || H !== 480) throw new Error('unexpected boot animation');
-  const CH = H - Y0, floor = a3 ? emptyFloor(readAnimation(files[model.boot.a4]).copy(), W, model.bootFree) : emptyFloor(readAnimation(files[model.boot.quattro]), W), px = anim.images[CAR].data;
+  if (!(a3 ? model.bootFree && W === 800 : anim.images.length === 6 && W === 1024) || H !== 480) throw new Error('unexpected boot animation');
+  const CH = H - Y0, floor = emptyFloor(readAnimation(files[model.boot.quattro]), model.bootFree || [470, 512]), px = anim.images[CAR].data;
   const lit = Array.from({ length: H }, (_, y) => (light ? light(y - HORIZON) : [1, 1, 1]));
   if (light) for (let o = 0; o < px.length; o++) if (o % 4 < 3) px[o] = Math.min(255, Math.round(px[o] * lit[Math.floor(o / (4 * W))][o % 4]));
   // drawn down to the picture's edge: a very low car reaches below the box

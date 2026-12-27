@@ -377,13 +377,14 @@ function showBoot(o, play = false) {
   if (!on) return;
   if (o && !shown) return;         // not ready yet
   const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
-  const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
+  const { order, duration, alpha } = bootFrames(anim), { w: W, h: H } = anim.images[0], g = $('bootCanvas').getContext('2d');
+  Object.assign($('bootCanvas'), { width: W, height: H });        // the A3's screen is narrower
   for (const l of order) {
     l.canvas = new OffscreenCanvas(l.img.w, l.img.h);
     l.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(l.img.data), l.img.w, l.img.h), 0, 0);
   }
   const draw = (t) => {
-    g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480);
+    g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     for (const l of order) { g.globalAlpha = alpha(l, t); g.drawImage(l.canvas, l.x - l.img.w / 2, l.y - l.img.h / 2); }
   };
   if (!play) { draw(duration); return; }
@@ -473,7 +474,7 @@ function syncControls() {
   Object.assign($('rimSize'), { min: (model.rims || SIZES).min, max: (model.rims || SIZES).max });
   $('bumpersField').hidden = !model.bumpers;
   for (const b of $('boot').querySelectorAll('button')) { b.hidden = b.dataset.v !== 'off' && !model.boot[b.dataset.v]; if (b.dataset.v !== 'off') b.textContent = model.bootLabels?.[b.dataset.v] || BOOT[b.dataset.v].label; }
-  $('bootField').hidden = !model.bootFiles.length;
+  $('bootField').hidden = !model.bootFiles.length; $('boot').classList.toggle('two', Object.keys(model.boot).length > 2);
   if (car && !haveDonor) opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels); markSeg('otherRims', opts.wheels);
   $('wheelsHint').textContent = OWN[opts.wheels]

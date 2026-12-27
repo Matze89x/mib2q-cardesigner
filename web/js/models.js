@@ -23,6 +23,24 @@ const MAIN = [[-0.5928, -0.02307, 0.80502, -0.21373], [0.12562, 0.98471, 0.12072
 const TRAILER = { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.07155], [-0.62764, -0.77851, 0, 8.51785]], F: 1037.25, cx: 510, cy: 75 };
 const BOOT = { M: [[0, 0, 1, 0], [0.11909, 0.99288, 0, -0.86839], [0.99288, -0.11909, 0, 13.60033]], F: 1643.02, cx: 246, cy: 183 };
 
+// the A3's boot animations. The MMI chooses by the lettering (StartupImageConfig.txt), so all bodies play the same ones, whatever their names say; Audi's picture is
+// always the same car, further left with a longer lettering (bootDx). bootFree: from where to where the floor right of the quattro's car comes in
+// keep in the A3s: the headlights (the windscreen's pillar lies beside them), the grille, and in two of them the mirrors' glass, which has the paint's material
+const A3_BOOT = {
+  boot: { a4: 'A3_3_Tuerer_NavigationPlus', quattro: 'A3_3_Tuerer_quattro_NavigationPlus', s3: 'S3_3_Tuerer_quattro_NavigationPlus', rs3: 'RS3_5_Tuerer_quattro_NavigationPlus', gtron: 'A3_5_Tuerer_gtron_NavigationPlus' },
+  bootSums: {
+    S3_3_Tuerer_quattro_NavigationPlus: '684a4a07484e4e1e61950f4d50f5582a9259e5932540e122ee6136f6a2773b08',
+    RS3_5_Tuerer_quattro_NavigationPlus: 'a016a864cfe3c52dc1b57189a8a8cdbdebbc2cb697ef2cc17d9f0fa91c848214',
+    A3_5_Tuerer_gtron_NavigationPlus: '4f0512db00609da00253710dc519ae9b414dff2de78a6c4a230b28ac4debc34e',
+    A3_3_Tuerer_NavigationPlus: '31603d70396ceb35d709fe42d013d0063eb59fc4e659d9275d76a9c924826c3b',
+    A3_3_Tuerer_quattro_NavigationPlus: '1d34bdf0febd21bbfdfe823c3a596070b8e0e6dfe0f0aae946c774f76205e162',
+  },
+  bootLabels: { a4: 'A3', quattro: 'A3 quattro' }, bootDx: { quattro: -70 }, bootBox: { x: 85, y: 85, w: 360, h: 300 }, bootFree: [385, 414],
+  bootShadow: [[10, 262], [350, 262], [358, 292], [2, 292]], bootDown: 129,
+};
+const A3_BOOT_VIEW = { M: [[-0.00337, 0, 0.99999, 0], [0.11559, 0.9933, 0.00039, -0.79464], [0.99329, -0.11559, 0.00334, 14.58266]],
+        F: 1474.39759, cx: 179.63164, cy: 151.03301 };
+
 // what the other cars have in common. CUBE: the studio lights' and the scene's pictures by the names that the A4's have
 const nodes = (places, parts) => places.flatMap((p) => parts.map((n) => `/Prefabs/${p}${n}`));
 const CUBE = { 'Cubemap/minus_z.png': 'Cubemap/Mo_2/carCube_minus_z.png', 'Cubemap/plus_y.png': 'Cubemap/Mo_2/carCube_plus_y.png', 'Cubemap/minus_y.png': 'Cubemap/Mo_2/carCube_minus_y.png',
@@ -494,152 +512,150 @@ export const MODELS = {
     },
   },
 
-  // A3 / S3 (8V): the same files sit in the Harman MHI2 firmware (AU37x) and in the Delphi MHS2 one. Only the 3D car so far, no page pictures. Folder there: HMISystemEvoHighScale
+  // A3 / S3 (8V): the same files sit in the Harman MHI2 firmware (AU37x) and in the Delphi MHS2 one. Folder there: HMISystemEvoHighScale
   AU375: {
-    id: 'AU375', key: 'a3-cabrio', label: 'A3 Cabriolet', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU375', key: 'a3-cabrio', label: 'A3 Cabriolet', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, softTop: true, darkGrille: true, front: { x: 347.4, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU375: '693dc8928e5547e3818f603cdde1363a8ac7bcd6e6493ba0cc59aaac5e7dc2b0',
       OPS_AU375: 'c4bc19d2f53bfff89a3d95ab2ed190ba9c6fb5712b64223b5c9481ce9d1c959b',
       CARMENU_AU375: '3e83b326b2055e2936f95ad33a884af93296ad2f4dc95ca36ec618e33579b596',
       MAINWIZARD_AU375: '94858ead60e3b1f963ba016baaa838608f730b02495fba513481fecb85407b6e',
-    }, boot: {}, bootSums: {},
+    }, ...A3_BOOT,
     meshes: { Exterior: 'AU375_PA_Exterior', Glas: 'AU375_PA_Glass', Interior: 'AU375_PA_Interior', Tires: 'AU375_PA_Tires', Reflection: 'AU375_PA_Reflektion' },
     images: { ATLAS: 'Car_Tex/375/AU375_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/375/AU375_Atlas_RGB.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
     nodes: ['AU375_PA', 'AU375_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1165], [490, 1165, 600, 1215], [700, 870, 975, 1140], [849, 1207, 870, 1224]], rails: [], frame: [0, 0, 0, 0], doors: {
       'Overlays_AU375/AU375_Belegung_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
       'Overlays_AU375/AU375_Belegung_Lenkradtaste_RHD.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
     },     // Audi's silver trim lines in the pages go black with the black optic
     pictures: {
-      MAINWIZARD: [pic('decorators/AU37x/car_ref_375.png', [287, 185], 'rear')],
+      MAINWIZARD: [pic('decorators/AU37x/car_ref_375.png', [287, 185], 'ground')],
       MEKKA_COMPASS: [pic('mekka_car_375.png', [138, 114], 'rear')],
       OPS: [pic('perspective/ops_car_au375.png', [118, 193], 'top'), pic('liegend/ops_car_au375.png', [324, 151], 'top'), pic('ops_car_au375.png', [104, 223], 'top')],
     },
     views: {                                 // the pictures' cameras, fitted to Audi's pictures (silhouette and windows)
-      MAINWIZARD0: { M: [[-0.50376, 0, 0.86384, 0.0], [0.15372, 0.98404, 0.08965, -0.78723], [0.85005, -0.17795, 0.49572, 26.94111]],
-        F: 1521.97354, cx: 127.37564, cy: 78.74374 },
+      MAINWIZARD0: { M: [[-0.55405, -0.0588, 0.8304, 0.04704], [0.12255, 0.98087, 0.15123, -0.7847], [0.8234, -0.18556, 0.53625, 28.37191]],
+        F: 1533.29996, cx: 126.30568, cy: 74.06798 },
       MEKKA_COMPASS0: { M: [[-0.00172, 0, -1.0, 0], [-0.11673, 0.99316, 0.0002, -0.79453], [-0.99316, -0.11673, 0.00171, 24.91144]],
         F: 1175.22309, cx: 69.26238, cy: 62.17005 },
       OPS0: { M: [[0.00133, 0, -1.0, 0], [-0.68667, 0.72697, -0.00091, -0.58158], [-0.72697, -0.68667, -0.00097, 25.08216]],
         F: 975.95692, cx: 59.28227, cy: 93.17121 },
       OPS1: { M: [[0.99994, 0.0105, -0.00172, -0.0084], [-0.00192, 0.01844, -0.99983, -0.01475], [0.01047, -0.99977, -0.01846, 22.42699]],
         F: 1058.09143, cx: 174.04577, cy: 75.53414, side: true },
+      boot: A3_BOOT_VIEW,
       OPS2: { M: [[-0.00114, -0.00586, -0.99998, 0.00469], [-0.99999, 0.00348, 0.00112, -0.00278], [-0.00347, -0.99998, 0.00586, 31.49534]],
         F: 1032.20062, cx: 51.86538, cy: 119.45221 },
     }, menu: { scale: 1, dx: 0, dy: 0 },
   },
 
   AU370: {
-    id: 'AU370', key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU370', key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.4, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU370: 'd19b344d6ec3afd707775afc6dac19f8a33c43356b8c8b7090732e25eecff6ba',
       OPS_AU370: 'ac220c96e39c15f48a53bc55ab3a83717bf926a79558259cfb903aae2871a65c',
       CARMENU_AU370: '3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8',
       MAINWIZARD_AU370: '607ba8698262bb1acfd82d04fe5706924c2455e4ffaead5bbaa5fa5a8fb0161f',
-    }, boot: { a4: 'A3_3_Tuerer_NavigationPlus', quattro: 'A3_3_Tuerer_quattro_NavigationPlus' },
-    bootSums: { A3_3_Tuerer_NavigationPlus: '31603d70396ceb35d709fe42d013d0063eb59fc4e659d9275d76a9c924826c3b',
-      A3_3_Tuerer_quattro_NavigationPlus: '1d34bdf0febd21bbfdfe823c3a596070b8e0e6dfe0f0aae946c774f76205e162' },
-    bootLabels: { a4: 'A3', quattro: 'A3 quattro' }, bootDx: { quattro: -70 }, bootBox: { x: 85, y: 85, w: 360, h: 300 }, bootFree: 450,      // the car's place in the 800 x 480 picture, and where the floor is free of it
-    bootShadow: [[10, 262], [350, 262], [358, 292], [2, 292]], bootDown: 129,
+    }, ...A3_BOOT,
     meshes: { Exterior: 'AU370_PA_Exterior', Glas: 'AU370_PA_Glass', Interior: 'AU370_PA_Interior', Tires: 'AU370_PA_Wheels', Reflection: 'AU370_PA_Reflection' },
     images: { ATLAS: 'Car_Tex/370/AAAAAAAAAAA_A370_PA_BW_Atlas_8bit_V1-0_2015-05-07.png', ATLAS_RGB: 'Car_Tex/370/AU370_PA_RGB_Atlas_8bit_2048_V1-0_2015-05-07.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
     nodes: ['AU370_PA', 'AU370_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1165], [490, 1165, 600, 1215], [700, 870, 975, 1140], [1053, 1433, 1085, 1465]], rails: [], frame: [0, 0, 0, 0], doors: {
       'Overlays_AU370/AU370_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
     },     // Audi's silver trim lines in the pages go black with the black optic
     pictures: {
-      MAINWIZARD: [pic('decorators/AU37x/car_ref_370.png', [284, 188], 'rear')],
+      MAINWIZARD: [pic('decorators/AU37x/car_ref_370.png', [284, 188], 'ground')],
       MEKKA_COMPASS: [pic('mekka_car_370.png', [139, 117], 'rear')],
       OPS: [pic('perspective/ops_car_au370.png', [119, 185], 'top'), pic('liegend/ops_car_au370.png', [311, 154], 'top'), pic('ops_car_au370.png', [106, 216], 'top')],
     },
     views: {
-      boot: { M: [[-0.00337, 0, 0.99999, 0], [0.11559, 0.9933, 0.00039, -0.79464], [0.99329, -0.11559, 0.00334, 14.58266]],
-        F: 1474.39759, cx: 179.63164, cy: 151.03301 },
                                     // the pictures' cameras, fitted to Audi's pictures (silhouette and windows)
-      MAINWIZARD0: { M: [[-0.54335, 0, 0.83951, 0], [0.16752, 0.97989, 0.10842, -0.78391], [0.82262, -0.19954, 0.53242, 31.31006]],
-        F: 1743.83441, cx: 126.60671, cy: 80.89948 },
+      MAINWIZARD0: { M: [[-0.55591, -0.05058, 0.82971, 0.04046], [0.12633, 0.98141, 0.14447, -0.78513], [0.82159, -0.18513, 0.53918, 28.12214]],
+        F: 1521.81922, cx: 122.98476, cy: 75.91153 },
       MEKKA_COMPASS0: { M: [[-0.00271, 0, -1.0, 0], [-0.12276, 0.99244, 0.00033, -0.79395], [-0.99243, -0.12276, 0.00269, 25.80339]],
         F: 1231.46831, cx: 69.52204, cy: 63.90798 },
       OPS0: { M: [[-0.00138, 0, -1.0, 0], [-0.68471, 0.72881, 0.00094, -0.58305], [-0.72881, -0.68471, 0.001, 25.29022]],
         F: 990.80943, cx: 59.05922, cy: 93.39448 },
       OPS1: { M: [[0.99962, 0.02742, -0.0006, -0.02194], [-0.00058, -0.00069, -1.0, 0.00055], [0.02742, -0.99962, 0.00067, 22.40328]],
         F: 1076.98966, cx: 171.54389, cy: 77.12912, side: true },
+      boot: A3_BOOT_VIEW,
       OPS2: { M: [[-0.00057, 0.00387, -0.99999, -0.0031], [-1.0, 0.00015, 0.00057, -0.00012], [-0.00015, -0.99999, -0.00387, 31.18724]],
         F: 1056.43467, cx: 52.94021, cy: 120.53483 },
     }, menu: { scale: 1, dx: 0, dy: 0 },
   },
 
   AU371: {
-    id: 'AU371', key: 'a3-sedan', label: 'A3 sedan', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU371', key: 'a3-sedan', label: 'A3 sedan', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.7, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU371: 'd63857db302584bd565c1d26aa2a525dd7cb14fe7a19ae1d95e5bc15cf4851bf',
       OPS_AU371: '06381929fb432dafaa84aa52172a80df64210c1dad58f708180c7eed59b7dad4',
       CARMENU_AU371: '9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27',
       MAINWIZARD_AU371: 'd21eb45129d75b9c1844aa34b71056f652adaf8629b60bcea195f75d828f691d',
-    }, boot: {}, bootSums: {},
+    }, ...A3_BOOT,
     meshes: { Exterior: 'AU371_Exterieur', Glas: 'AU371_Glass', Interior: 'AU371_Interieur', Tires: 'AU371_Tires', Reflection: 'AU371_Reflection' },
     images: { ATLAS: 'Car_Tex/371/AU371_A3_Limo_BW_Atlas_8bit_2048.png', ATLAS_RGB: 'Car_Tex/371/AU371_A3_Limo_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
     nodes: ['/Prefabs/AU371_PA/Q7/Au491/AU491_Exterior', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Glass', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Interior', ...['Exterior', 'Glass', 'Interior'].map((n) => `/Prefabs/AU371_PA_RHD/Q7/AU37X/AU37X_${n}`)],
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1165], [490, 1165, 600, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
       'Overlays_AU371/AU371_Belegung_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
       'Overlays_AU371/AU371_Belegung_Lenkradtaste_RHD.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
       'Overlays_AU371/AU371_Pausenempfehlung.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
     },     // Audi's silver trim lines in the pages go black with the black optic
     pictures: {
-      MAINWIZARD: [pic('decorators/AU37x/car_ref_371.png', [287, 185], 'rear')],
+      MAINWIZARD: [pic('decorators/AU37x/car_ref_371.png', [287, 185], 'ground')],
       MEKKA_COMPASS: [pic('mekka_car_371.png', [138, 115], 'rear')],
       OPS: [pic('perspective/ops_car_au371.png', [116, 191], 'top'), pic('liegend/ops_car_au371.png', [311, 143], 'top'), pic('ops_car_au371.png', [101, 224], 'top')],
     },
     views: {                                 // the pictures' cameras, fitted to Audi's pictures (silhouette and windows)
-      MAINWIZARD0: { M: [[-0.56242, 0, 0.82685, 0], [0.16799, 0.97914, 0.11427, -0.78331], [0.8096, -0.20317, 0.55069, 30.62942]],
-        F: 1670.593, cx: 130.95852, cy: 78.99473 },
+      MAINWIZARD0: { M: [[-0.55853, -0.05488, 0.82767, 0.0439], [0.12127, 0.98168, 0.14693, -0.78534], [0.82057, -0.18243, 0.54164, 25.58592]],
+        F: 1364.23405, cx: 125.88832, cy: 74.11831 },
       MEKKA_COMPASS0: { M: [[0.00169, 0, -1.0, 0], [-0.11789, 0.99303, -0.0002, -0.79442], [-0.99302, -0.11789, -0.00168, 27.47731]],
         F: 1301.02471, cx: 68.87696, cy: 62.22679 },
       OPS0: { M: [[-0.00121, 0, -1.0, -0.0], [-0.68677, 0.72687, 0.00083, -0.5815], [-0.72687, -0.68677, 0.00088, 27.22533]],
         F: 1044.45112, cx: 57.75262, cy: 92.08054 },
       OPS1: { M: [[1.0, 0.00042, 1e-05, -0.00034], [0.0, 0.00065, -1.0, -0.00052], [0.00042, -1.0, -0.00065, 23.17682]],
         F: 1037.64578, cx: 165.37994, cy: 71.52141, side: true },
+      boot: A3_BOOT_VIEW,
       OPS2: { M: [[-0.00029, -0.0019, -1.0, 0.00152], [-0.99999, 0.00405, 0.00028, -0.00324], [-0.00405, -0.99999, 0.0019, 31.55238]],
         F: 1026.36148, cx: 50.03739, cy: 119.0514 },
     }, menu: { scale: 1, dx: 0, dy: 0 },
   },
 
   AU373: {
-    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.8, y: 1448.8 },
     sums: {
       MEKKA_COMPASS_AU373: '6fdfd89ddaff4dbd77df2d15c5b7de723511e8eaa4893e633dfffcba290bb9c6',
       OPS_AU373: 'a070f73d5d080424ff048b31d28e9e306f0fe83842e96a047bb139b20452009a',
       CARMENU_AU373: '2aa53aa0c6a7670a9fab5196a458bd277b2797b9100ab804288372f05785cddd',
       MAINWIZARD_AU373: 'a4edb38773d018dec856f4cb349ad8ac3ae391e71fdf173b673199a6ee558ac0',
-    }, boot: {}, bootSums: {},
+    }, ...A3_BOOT,
     meshes: { Exterior: 'AU_373_Exterior', Glas: 'AU_373_Glass', Interior: 'AU_373_Interior', Tires: 'AU_373_Tires', Reflection: 'AU_373_Reflection' },
     images: { ATLAS: 'Car_Tex/373/A370_1_PA_BW_Atlas_8bit_V1-0_2015-05-11.png', ATLAS_RGB: 'Car_Tex/373/A3_SB_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
     nodes: ['AU373_PA', 'AU373_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
     mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
       344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
-    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
+    trims: [335, 350], windows: [344], keep: [[490, 780, 690, 1165], [490, 1165, 600, 1215], [700, 870, 975, 1140]], rails: [], frame: [0, 0, 0, 0], doors: {
       'Overlays_AU373/AU370_1_Belegung_Lenkradtaste.png': [['chrome', [[-1, -1], [1200, -1], [1200, 900], [-1, 900]]]],
     },     // Audi's silver trim lines in the pages go black with the black optic
     pictures: {
-      MAINWIZARD: [pic('decorators/AU37x/car_ref_373.png', [284, 188], 'rear')],
+      MAINWIZARD: [pic('decorators/AU37x/car_ref_373.png', [284, 188], 'ground')],
       MEKKA_COMPASS: [pic('mekka_car_373.png', [138, 117], 'rear')],
       OPS: [pic('perspective/ops_car_au373.png', [119, 188], 'top'), pic('liegend/ops_car_au373.png', [323, 155], 'top'), pic('ops_car_au373.png', [108, 224], 'top')],
     },
     views: {                                 // the pictures' cameras, fitted to Audi's pictures (silhouette and windows)
-      MAINWIZARD0: { M: [[-0.55401, 0, 0.83251, -0.0], [0.16081, 0.98117, 0.10702, -0.78493], [0.81683, -0.19317, 0.54357, 27.04886]],
-        F: 1482.58889, cx: 125.19566, cy: 82.28588 },
+      MAINWIZARD0: { M: [[-0.55369, -0.05629, 0.83082, 0.04504], [0.12159, 0.98156, 0.14755, -0.78524], [0.8238, -0.18272, 0.53663, 29.45145]],
+        F: 1593.0891, cx: 123.34798, cy: 77.57192 },
       MEKKA_COMPASS0: { M: [[-0.00346, 0, -0.99999, -0.0], [-0.13483, 0.99087, 0.00047, -0.7927], [-0.99086, -0.13483, 0.00343, 24.78486]],
         F: 1170.97689, cx: 68.84483, cy: 64.85604 },
       OPS0: { M: [[0.00013, 0, -1.0, 0], [-0.6851, 0.72845, -9e-05, -0.58276], [-0.72845, -0.6851, -0.0001, 24.3265]],
         F: 953.98757, cx: 59.11077, cy: 94.16887 },
       OPS1: { M: [[1.0, -0.00024, -0.0026, 0.00019], [-0.0026, 0.00665, -0.99997, -0.00532], [-0.00026, -0.99998, -0.00665, 21.93293]],
         F: 1063.99826, cx: 176.74048, cy: 77.87332, side: true },
+      boot: A3_BOOT_VIEW,
       OPS2: { M: [[-0.00082, 0.00129, -1.0, -0.00103], [-1.0, -0.00218, 0.00082, 0.00175], [0.00218, -1.0, -0.00129, 30.37722]],
         F: 1043.47617, cx: 53.7366, cy: 122.55073 },
     }, menu: { scale: 1, dx: 0, dy: 0 },

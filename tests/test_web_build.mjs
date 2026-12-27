@@ -585,6 +585,15 @@ if (part('cars')) {
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
 
+// the A3s: next to what keeps Audi's colours the windscreen's pillar is painted to its end, and the mirrors' glass is not
+for (const [id, pillar, mirror] of [['AU370', [905, 1631], [1460, 1980]], ['AU373', [901, 1626]], ['AU375', null, [1175, 1658]]]) if (part('car-' + id)) {
+  try {
+    const m = MODELS[id], region = atlasMasks(new CarFile(new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`)), m)), at = ([x, y]) => region[y * 2048 + x];
+    if (pillar) check(`${m.label}: windscreen pillar painted`, at(pillar) === 1, at(pillar));
+    if (mirror) check(`${m.label}: mirror glass not painted`, at(mirror) === 0, at(mirror));
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+}
+
 // the cars that came later: their files, places and pictures
 const PAGE_COUNT = { AU496: 35, AU493: 36, AU494: 36, AU495: 36, AU276: 27, AU426: 40, AU736: 43, AU370: 29, AU371: 29, AU373: 29, AU375: 29 };
 for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-' + m.id)) {

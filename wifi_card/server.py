@@ -44,7 +44,8 @@ ORIGINALS = KZB + [
                            'A4_quattro_NavigationPlus', 'A4_allroad_quattro_NavigationPlus', 'A5_NavigationPlus',
                            'A5_quattro_NavigationPlus', 'Q2_NavigationPlus', 'Q2_quattro_NavigationPlus',
                            'Q5_NavigationPlus', 'Q5_quattro_NavigationPlus', 'Q7_quattro_NavigationPlus',
-                           'A3_3_Tuerer_NavigationPlus', 'A3_3_Tuerer_quattro_NavigationPlus')] + ['menu_background.png']      # this one: saved by custom.sh
+                           'A3_3_Tuerer_NavigationPlus', 'A3_3_Tuerer_quattro_NavigationPlus',
+                           'S3_3_Tuerer_quattro_NavigationPlus', 'RS3_5_Tuerer_quattro_NavigationPlus', 'A3_5_Tuerer_gtron_NavigationPlus')] + ['menu_background.png']      # this one: saved by custom.sh
 TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8',
          'json': 'application/json', 'woff2': 'font/woff2'}
 CARD = LOOK + '/..'

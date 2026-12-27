@@ -94,7 +94,7 @@ function materialEdits(opts, model) {
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube], [MAT.PAINT, P.SPECULAR, p.lamps],
     ...(model.cladding ? [] : [      // cars with cladding keep its matt grey
       ...(model.softTop ? [] : [[MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, Array(3).fill(model.front ? 0.04 : 0.2)]]),      // the A5s' grille bars are flat: more, and they are full of light patches; the Cabriolet's roof is of it
-      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches: matt
+      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front && !model.darkGrille ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches: matt; the A3's grille is of it
     ...(model.mats?.[362] ? [[362, P.AMBIENT, p.ambient], [362, P.DIFFUSE, p.diffuse], [362, P.CUBEMAP, p.cube], [362, P.SPECULAR, p.lamps]] : []),      // the Q5's edge below the rear window
     ...(model.windows || [MAT.GLASS]).map((id) => [id, P.GLASS_OPACITY, [opts.windowTint]]),
     // the Q models' windows have much stronger lights on them, which look like fog: the A4's values
