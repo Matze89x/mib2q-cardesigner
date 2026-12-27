@@ -183,7 +183,7 @@ async function restart() {
   $('restart').disabled = true; $('no').hidden = true;
   try {
     await ask('POST', '/restart'); clearTimeout(timer);
-    $('restartState').textContent = 'The MMI restarts now. If its screen has not gone dark after a minute, hold the volume knob until it does.';
+    $('restartState').textContent = 'The MMI restarts now. Its screen goes dark for a moment.';
   } catch (e) { $('restartState').textContent = e.message; $('restart').disabled = false; calm(); }
 }
 const calm = () => { sure = false; $('restart').textContent = 'Restart the MMI'; $('no').hidden = true; };

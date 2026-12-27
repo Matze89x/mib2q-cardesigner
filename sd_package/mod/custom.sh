@@ -332,11 +332,10 @@ restart_mmi() {
         RESTART="on -f rcc /usr/apps/mib2_ioc_flash reboot"
     fi
     if [ -n "$RESTART" ]; then
-        say "The MMI restarts by itself now. If it does not within a minute: hold the volume knob until it does."
         flush; sleep "${A4_WAIT:-3}"
-        $RESTART >/dev/null 2>&1 || say "It could not be restarted from here: hold the volume knob until it restarts."
+        $RESTART >/dev/null 2>&1 || say "It could not be restarted from here. Please restart the MMI."
     else
-        say "Restart the MMI${1:-}: hold the volume knob until it restarts."
+        say "Please restart the MMI${1:-}."
     fi
 }
 
@@ -729,6 +728,6 @@ if [ "$MODE" = install ]; then
 else
     say "DONE: original $LABEL in place on all screens."
 fi
-[ -z "$OWN" ] || say "Own menus: MENU, MMI settings, Design changes between them and Audi's."
+[ -z "$OWN" ] || say "Own menus: choose one in MENU, MMI settings, Design."
 restart_mmi " to see it"
 exit 0

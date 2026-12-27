@@ -199,7 +199,7 @@ everything, but it removes your other mods too.
 | `FAILED` on the MMI | **Do not restart.** Read the line before it. Either nothing was changed, or the file it was writing was put back. Run it again, or restore. |
 | `… is not the file this package was made for` | Your firmware is different, or another mod changed that file. Nothing was changed. |
 | The phone does not find the page | Is it in the car's Wi-Fi? Type the address with `http://` and the number at the end. |
-| The MMI does not restart by itself | Hold the volume knob until it does. |
+| The MMI does not restart by itself | Run the script again and tap *Restart the MMI* on the Tools page. |
 | The Audi logo comes over and over | Use the [rescue card](rescue_card/README.md). |
 
 Still stuck? Make a report on the Tools page, or take `a4carmenu_log.txt` from the card, and

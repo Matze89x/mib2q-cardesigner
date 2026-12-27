@@ -70,7 +70,7 @@ You can also run the page from a copy of this repository: open a terminal in its
    Run Custom Script.
 4. Expected: one line per file (`… written and checked`), 20 seconds in which it saves (do not restart yet), then
    `DONE: modified A4 Avant installed on all screens.`, with your car's name.
-5. The MMI restarts by itself. If it does not within a minute: press and hold the volume knob (on/off) until it does.
+5. The MMI restarts by itself.
 6. Open the car menu (CAR button), the main menu and drive select.
 
 **If it says `FAILED`:** do not restart the MMI. Read the message. The script stops before it changes
@@ -83,7 +83,7 @@ needed in between.
 ## 6. Undo
 
 - **Normal way:** leave the package you installed on the card, set `mod/a4carmenu/MODE` to `restore`, Run Custom Script. The MMI
-  restarts by itself, or hold the volume knob.
+  restarts by itself.
   It uses the originals in the package or the card's `a4carmenu_backup/`. A boot animation from the customizer is
   replaced by the one that was there before (saved on the card as `a4carmenu_backup/boot_before_….canim`), a coloured
   background of the menus (v1.5-beta5) by Audi's (`a4carmenu_backup/menu_background.png`).
