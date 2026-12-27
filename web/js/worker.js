@@ -1,9 +1,8 @@
 // What takes long, off the page's thread, so that the page answers while it is calculated: checksums, the chosen wheels for
 // the preview (which the graphics card paints), and building the files. (On the MMI's page Safari runs JavaScript without
 // its compiler, many times slower than elsewhere.)
-import { BOOT } from './boot.js';
-import { atlasMasks, baseCar, bodyTexture, bootFile, buildAll, menuFile, ownMenuPictures, ownMenus } from './build.js';
-import { DESIGNS, unpackFiles } from './menus.js';
+import { atlasMasks, baseCar, bodyTexture, bootFile, buildFile, menuFile, ownMenuPart, ownMenuPictures } from './build.js';
+import { LETTERS, menusPack, unpackFiles } from './menus.js';
 import { MODELS } from './models.js';
 import { sha256 } from './pack.js';
 
@@ -16,19 +15,17 @@ function prepare({ car, opts }) {
   self.postMessage({ ready: car, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: bodyTexture(base.car, base.atlas || undefined), region: atlasMasks(base.car) });
 }
 
-async function build({ car, opts }) {
-  const model = MODELS[car];
-  const built = await buildAll(originals, model, wheels, opts, (log) => self.postMessage({ log }), (step) => self.postMessage({ step }));
-  let boot = null;
-  if (BOOT[opts.boot]) { self.postMessage({ log: 'boot animation' }); self.postMessage({ step: 'boot' }); boot = await bootFile(originals, model, wheels, opts); }
-  const menu = await menuFile(originals, opts);
-  if (menu) self.postMessage({ log: 'background of the menus' });
-  let own = null;
-  if (DESIGNS[opts.menus]) { self.postMessage({ log: 'own menus' }); self.postMessage({ step: 'menus' }); own = await ownMenus(originals, model, wheels, opts, unpackFiles(fixed)); }
-  const shas = {};
-  for (const [n, b] of Object.entries(built)) shas[n] = await sha256(b);
-  self.postMessage({ built, boot, menu, own, shas, bootSha: boot ? await sha256(boot) : '', menuSha: menu ? await sha256(menu) : '', ownSha: own ? await sha256(own) : '' }, [...Object.values(built), ...(boot ? [boot] : []), ...(menu ? [menu] : []), ...(own ? [own] : [])].map((b) => b.buffer));
+/** one of buildParts: a file of the car, 'boot', 'background' (of Audi's menus) or a letter: one design of the own menus */
+async function task({ car, opts, name }) {
+  const model = MODELS[car], log = (text) => self.postMessage({ log: text });
+  if (LETTERS.includes(name)) return ownMenuPart(originals, model, wheels, opts, name);
+  if (name === 'boot') { log('boot animation'); return bootFile(originals, model, wheels, opts); }
+  if (name === 'background') return menuFile(originals, opts);
+  return buildFile(originals, model, wheels, opts, name, log);
 }
+
+/** the finished parts of the own menus as one file */
+const pack = ({ parts, design }) => menusPack(parts, design, unpackFiles(fixed));
 
 self.onmessage = async ({ data: m }) => {
   try {
@@ -38,8 +35,9 @@ self.onmessage = async ({ data: m }) => {
     if (m.hash) self.postMessage({ hashed: m.id, sha: await sha256(m.hash) });
     if (m.prepare) prepare(m.prepare);
     if (m.design) self.postMessage({ designed: m.design, ...ownMenuPictures(originals, MODELS[m.design.car], wheels, m.design.opts) });
-    if (m.build) await build(m.build);
+    if (m.task) self.postMessage({ done: m.task.name, result: await task(m.task) });
+    if (m.pack) self.postMessage({ done: 'pack', result: pack(m.pack) });
   } catch (err) {
-    self.postMessage({ error: String(err && err.message ? err.message : err), of: m.build ? 'build' : m.design ? 'design' : 'preview' });
+    self.postMessage({ error: String(err && err.message ? err.message : err), of: m.task || m.pack ? 'build' : m.design ? 'design' : 'preview' });
   }
 };

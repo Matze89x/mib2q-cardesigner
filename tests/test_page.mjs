@@ -176,7 +176,7 @@ async function exact() {
       await p.reload(); await p.ready();
       // the first time the browser may not have stored all files yet, and the page takes a car that it has whole: then once more
       if (await p.$eval('#model', (e) => e.value) !== id && again < 3) { console.log(`${id}: not stored yet, once more`); continue; }
-      const { points, ...r } = await p.evaluate(async (car, small) => {
+      const { points, ...r } = await p.evaluate(async (car, small, k0) => {
         const T = await import('../tests/exact_view.js'), B = await import('./js/build.js'), { viewsFor } = await import('./js/carpics.js'), { MODELS } = await import('./js/models.js');
         const q = window.a4.preview, m = MODELS[car], get = async (n) => new Uint8Array(await (await fetch(`../files/${n}.orig.kzb`)).arrayBuffer());
         const json = async (n) => (await fetch(`data/${n}.json`)).json(), out = {}, W = 1024, H = 480, views = ['driveSelect', 'carMenu'];
@@ -190,12 +190,18 @@ async function exact() {
         if (small) {                                           // the other screens' pictures: the page draws them on the graphics card, the build without one
           const cameras = [q.photographer(base.car, viewsFor(m, o.bumpers), o.blackOptic), B.pictureCamera(base, m, o)];
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));
+          if (!m.noMenus) {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
+            const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
+            // (in the Q2 and the A5 Coupé the front indicator is not found reliably yet, in either way: single pixels decide which line of the lamp it is)
+            const odd = ['AU276', 'AU493'].includes(car) && /_(left|right)(2|_off)?$/;
+            for (const l of car === 'AU492' ? LETTERS : [LETTERS[k0 % 8], LETTERS[(k0 + 4) % 8]]) out['menus ' + l] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, floor, l)), odd) : { mean: 99, over: 1 };
+          }
         }
         const show = T.fileView(q, await B.buildCarmenu(bytes, m, o, base), car, at);
         out['file driveSelect'] = T.compare(before, shot('driveSelect'), 6);
         for (const [n, was] of Object.entries(turned)) { show(n); out['file page ' + n] = T.compare(was, shot('carMenu', k), 6); }
         return out;
-      }, id, look === looks[0]);
+      }, id, look === looks[0], k);
       lost = await p.evaluate(() => window.lost > 0 || window.a4.preview.gl.isContextLost());
       if (lost && again < 3) { console.log(`${id}: the graphics memory was taken away, once more`); continue; }
       check(`${id}: all of it drawn`, !lost); lost = false;
@@ -203,11 +209,11 @@ async function exact() {
       // seen in what the MMI hands to its graphics chip for these two cars
       const want = { AU492: { body: '18.2 -6.4 134.5', glass: '-20 9 26' }, AU736: { body: '34.2 23.1 41', glass: '0 0 80' } }[id];
       if (want) check(`${id}: drive select's reflections are looked up from where the MMI does`, points.body === want.body && points.glass === want.glass, JSON.stringify(points));
-      for (const [what, { mean, over }] of Object.entries(r)) {
+      for (const [what, { mean, over, what: part = '' }] of Object.entries(r)) {
         // a page: the body's colours have coarser steps in the file, which shows where the car is large (the Q5's AdBlue page: 1.2 %)
-        const [most, share] = what.startsWith('Audi') ? [0.01, 0.0005] : what.startsWith('picture') ? [4, 0.025] : what.startsWith('file page') ? [0.6, 0.03] : [0.6, 0.01];
-        if (process.env.VERBOSE) console.log(id, look.paint, what, mean.toFixed(4), (100 * over).toFixed(3) + ' %');
-        check(`${id} ${JSON.stringify(look)}: ${what.startsWith('Audi') ? "the preview's program draws what Audi's own draws" : what.startsWith('picture') ? 'the built picture looks like the one on the page' : 'the finished file looks like the preview'} (${what})`, mean < most && over < share, `mean ${mean.toFixed(3)}, ${(100 * over).toFixed(2)} % differ`);
+        const [most, share] = what.startsWith('Audi') ? [0.01, 0.0005] : what.startsWith('menus') ? [5, 0.03] : what.startsWith('picture') ? [4, 0.025] : what.startsWith('file page') ? [0.6, 0.03] : [0.6, 0.01];
+        if (process.env.VERBOSE) console.log(id, look.paint, what, mean.toFixed(4), (100 * over).toFixed(3) + ' %', part);
+        check(`${id} ${JSON.stringify(look)}: ${what.startsWith('Audi') ? "the preview's program draws what Audi's own draws" : what.startsWith('menus') ? 'the graphics chip draws the own menus as the build does without it' : what.startsWith('picture') ? 'the built picture looks like the one on the page' : 'the finished file looks like the preview'} (${what})`, mean < most && over < share, `mean ${mean.toFixed(3)}, ${(100 * over).toFixed(2)} % differ`);
       }
     }
   };

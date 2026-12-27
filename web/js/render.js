@@ -138,6 +138,7 @@ uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 un
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
 uniform vec3 uCubeCol; uniform float uBlend; uniform bool uWindow;
 uniform vec3 uRA;
+uniform float uKnee;                // from this brightness on the paint gets brighter ever more slowly (draw.js); 0: ends in white
 out vec4 o;
 void main() {
   if (uMode == 5) { o = vec4(1.0); return; }
@@ -145,7 +146,10 @@ void main() {
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
   if (uMode == 4) { o = vec4(vSp + (uWindow ? texture(uCubeWin, R).rgb : texture(uCube, R).rgb) * uCubeCol, uBlend); return; }
-  o = vec4(vAd * tex + vSp + texture(uCube, R).rgb * uCubeCol, 1.0);
+  vec3 c = vAd * tex + vSp + texture(uCube, R).rgb * uCubeCol;
+  float top = max(c.r, max(c.g, c.b));
+  if (uKnee > 0.0 && top > uKnee) c *= (1.0 - (1.0 - uKnee) * exp((uKnee - top) / (1.0 - uKnee))) / top;
+  o = vec4(c, 1.0);
 }`;
 const BG_VS = `#version 300 es
 in vec2 aP; out float vY;
@@ -464,11 +468,18 @@ export class Preview {
     return { dy: low, small: model.small, view: (name, w, h, dy = low) => {
       this.look = { ...look, materials: materials[+fully(model, name)], dy: dy + rise };
       const scene = viewScene(car, model, name, h, dy);
-      try { return { ...this.photo(scene, w, h, name === 'MAINWIZARD0'), lift: scene.lift }; } finally { this.look = look; }
+      try { return { ...this.photo(scene, w, h, name === 'MAINWIZARD0' && MAT.HEADLIGHT_GLASS), lift: scene.lift }; } finally { this.look = look; }
     } };
   }
 
-  photo({ R, t, C, eye, F, cx, cy, lights, body, glass, soft }, w, h, wantLamps) {
+  /** a free view, as cpuCamera's */
+  free({ eye, C, F, cx, cy, materials, knee }, w, h, mark = MAT.HEADLIGHT_GLASS) {
+    const { look } = this;
+    this.look = { ...look, knee, materials: materials || look.materials };
+    try { return this.photo({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], C, eye, F, cx, cy, lights: look.lights.carMenu, body: eye, glass: eye }, w, h, mark); } finally { this.look = look; }
+  }
+
+  photo({ R, t, C, eye, F, cx, cy, lights, body, glass, soft }, w, h, mark) {
     const gl = this.gl, W = 2 * w, H = 2 * h, n = 0.5;            // twice as large and with multisampling, then made smaller
     const target = (format, samples, width, height, depth) => {
       const fb = gl.createFramebuffer(), made = [];
@@ -501,13 +512,14 @@ export class Preview {
     this.drawCar(cam, vp, this.parts);
     const px = read(), data = new Float32Array(px.length), lamps = new Float32Array(w * h);
     for (let i = 0; i < px.length; i++) data[i] = px[i] / 255;
-    if (wantLamps) {
+    if (mark) {
       clear();
-      this.drawCar(cam, vp, this.parts, MAT.HEADLIGHT_GLASS);
+      this.drawCar(cam, vp, this.parts, [].concat(mark));
       const m = read();
       for (let i = 0; i < lamps.length; i++) lamps[i] = m[4 * i + 3] / 255;
     }
     for (const x of [many, one, small]) x.drop();
+    if (gl.isContextLost() || gl.getError()) throw new Error('the graphics chip did not draw');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return { data, lamps };
   }
@@ -662,7 +674,8 @@ export class Preview {
   }
 
   /** only: a glass material, drawn white where it is seen (over what is there already) */
-  drawCar(cam, vp, parts, only = 0) {
+  /** only: just where these materials are seen, in white (after the whole car, whose depth is still there) */
+  drawCar(cam, vp, parts, only = null) {
     const gl = this.gl, L = this.look;
     const P = this.car;
     gl.useProgram(P.p);
@@ -685,7 +698,7 @@ export class Preview {
         const dy = part.lowered ? L.dy : 0;
         gl.uniformMatrix4fv(P.u.uModel, false, model(cam.R, cam.s, apply(cam.R, [0, dy * cam.s, 0], cam.t || [0, 0, 0])));
         for (const s of part.subs) {
-          if (only ? s.mat !== only : isGlass(s.mat) !== glass) continue;
+          if (only ? !only.includes(s.mat) : isGlass(s.mat) !== glass) continue;
           const m = L.materials[s.mat];
           const mode = only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
@@ -694,7 +707,8 @@ export class Preview {
             gl.uniform3fv(P.u.uAmb, m.ambient); gl.uniform3fv(P.u.uDif, m.diffuse); gl.uniform3fv(P.u.uSpec, m.spec);
             gl.uniform3fv(P.u.uCubeCol, m.cube); gl.uniform1f(P.u.uExp, m.exp);
             gl.uniform1f(P.u.uBlend, m.blend ?? 1); gl.uniform1i(P.u.uWindow, m.window);
-            gl.uniform1fv(P.u.uLAtt, glass ? m.lc : lights.map((l) => l.att));
+            gl.uniform1fv(P.u.uLAtt, (glass && m.lc) || lights.map((l) => l.att));
+            gl.uniform1f(P.u.uKnee, (s.mat === MAT.PAINT && L.knee) || 0);
           }
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
           gl.drawElements(gl.TRIANGLES, s.count, gl.UNSIGNED_INT, 0);
@@ -706,7 +720,9 @@ export class Preview {
     // are upside down, and the ones the build draws have both sides (draw.js)
     if (!cam.photo) gl.enable(gl.CULL_FACE);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (only) gl.depthFunc(gl.LEQUAL);
     pass(true);
+    gl.depthFunc(gl.LESS);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(null);
   }

@@ -408,7 +408,8 @@ function cutOut(name, a, w, h, left, top, [x0, y0, x1, y1] = bounds(a, w, h)) {
  */
 function lit(name, { data, lamps }, w, h, rear, left) {
   const out = [], sides = [[], []], level = (i) => (rear ? data[4 * i] - 0.5 * (data[4 * i + 1] + data[4 * i + 2]) : (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3);
-  for (const p of components(lamps, w, h)) if (p.n > 60) sides[left((p.x0 + p.x1) / 2) ? 0 : 1].push(p);
+  // (behind also the small ones: the third brake light is a thin line)
+  for (const p of components(lamps, w, h)) if (rear || p.n > 60) sides[left((p.x0 + p.x1) / 2) ? 0 : 1].push(p);
   /** part(p, full) -> how much of pixel i is lit */
   const layer = (of, which, part, core, glow, more) => {
     if (!of.length) return;
@@ -477,8 +478,20 @@ const text = (s) => new TextEncoder().encode(s);
  * takes it apart). design: a key of DESIGNS, the one it starts with; fixed: {name: bytes}, the jar and the pictures that are the same for every car
  */
 export async function menusFile(camera, floor, design, fixed) {
-  const { pictures, places } = menuPictures(camera, decodePng(floor)), files = { ...fixed };
+  const parts = [], picture = decodePng(floor);
+  for (const l of LETTERS) parts.push(await menuPart(camera, picture, l));
+  return menusPack(parts, design, fixed);
+}
+export const LETTERS = 'bacdefgh';
+/** one design: {files: {name: PNG}, places} */
+export async function menuPart(camera, floor, letter) {
+  const { pictures, places } = menuPictures(camera, floor, letter), files = {};
   for (const [name, img] of Object.entries(pictures)) files[name + '.png'] = await encodePng(img, ownHeader(img), Infinity, NATIVE);
+  return { files, places };
+}
+/** the parts, in the order of LETTERS, as the file for the card */
+export function menusPack(parts, design, fixed) {
+  const files = Object.assign({ ...fixed }, ...parts.map((p) => p.files)), places = Object.assign({}, ...parts.map((p) => p.places));
   files['lamps.txt'] = text(Object.entries(places).map(([n, at]) => `${n}=${at.join(' ')}\n`).join(''));
   files['own.txt'] = text(`theme=${DESIGNS[design].no}\n`);
   return packFiles(files);

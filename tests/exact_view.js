@@ -96,3 +96,23 @@ export function compare(a, b, much) {
   for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); sum += d; if (d > much) over++; }
   return { mean: (4 * sum) / a.length, over: (4 * over) / a.length };
 }
+
+/** the pictures of the own menus, drawn in two ways: the worst of them. A lamp's picture is cut out where its light ends, which can be a little
+ *  further or nearer: what is seen counts, and past a picture's edge (or where one has no such lamp) there is nothing. without: names that do not count */
+export function menus(a, b, without) {
+  let worst = { mean: 0, over: 0 };
+  for (const n of new Set([...Object.keys(a.pictures), ...Object.keys(b.pictures)])) {
+    if (without && without.test(n)) continue;
+    const [p, q] = [a, b].map((s) => { const img = s.pictures[n], [x, y] = s.places[n] || [0, 0]; return img ? { ...img, x, y } : { width: 0, height: 0, channels: 4, x: 1e4, y: 1e4 }; });
+    const at = (o, x, y, out) => {
+      x -= o.x; y -= o.y; out.fill(0); if (x < 0 || y < 0 || x >= o.width || y >= o.height) return;
+      const i = o.channels * (y * o.width + x), al = o.channels === 4 ? o.data[i + 3] / 255 : 1; for (let c = 0; c < 3; c++) out[c] = o.data[i + c] * al; out[3] = 255 * al;
+    };
+    const x0 = Math.min(p.x, q.x), y0 = Math.min(p.y, q.y), x1 = Math.max(p.width && p.x + p.width, q.width && q.x + q.width), y1 = Math.max(p.width && p.y + p.height, q.width && q.y + q.height), u = [0, 0, 0, 0], v = [0, 0, 0, 0];
+    let sum = 0, over = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { at(p, x, y, u); at(q, x, y, v); const most = Math.max(...u.map((c, k) => Math.abs(c - v[k]))); sum += most; if (most > 40) over++; }
+    const count = Math.max(4096, (x1 - x0) * (y1 - y0));          // a few pixels at the edge of a tiny lamp are not much
+    if (sum / count > worst.mean) worst = { mean: sum / count, over: over / count, what: n };
+  }
+  return worst;
+}

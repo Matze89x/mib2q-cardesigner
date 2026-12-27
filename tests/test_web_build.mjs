@@ -16,6 +16,7 @@ import { readCard, readLook } from '../web/js/car.js';
 import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
+import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { RIMS } from '../web/js/rims.js';
 import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
 
@@ -853,6 +854,36 @@ if (part('kept')) for (const id of ['AU492', 'AU493']) {
       check(`${id} ${bumpers}, ${o.lowerCm} cm lower: ${view} is whole at the bottom`, lowerCm ? last === 0 && lift < 9 : lift === 0, `${last} pixels in the last row, lift ${lift}`);
     }
   }
+}
+
+// building with several workers (pool.js): each part once, a crash and a build that broke off cost only the part itself
+if (part('basics')) {
+  const setup = (dies = () => false, fails = () => false) => {
+    const all = [], did = [];
+    const make = () => {
+      const heard = { message: new Set(), error: new Set() }, w = { ended: false, nr: all.length, terminate() { w.ended = true; }, addEventListener: (k, f) => heard[k].add(f), removeEventListener: (k, f) => heard[k].delete(f), heard,
+        postMessage(name) { did.push(name); setTimeout(() => { if (w.ended) return; const tell = (k, e) => [...heard[k]].forEach((f) => f(e)); if (dies(w.nr, name)) tell('error', { message: 'out of memory' }); else if (fails(name)) tell('message', { data: { error: 'no ' + name, of: 'build' } }); else tell('message', { data: { done: name, result: name + '!' } }); }, 1); } };
+      all.push(w); return w;
+    };
+    const kept = new Map(), first = make();
+    return { all, did, kept, first, go: (count = 4, files = [['OPS', 3], ['ARA', 2]], designs = [['e', 9], ['h', 8], ['c', 1]]) => makeParts({ files, designs, first, more: make, count, kept, order: (n) => n }) };
+  };
+  const whole = '{"OPS":"OPS!","ARA":"ARA!","e":"e!","h":"h!","c":"c!"}', quiet = (s) => !s.first.heard.message.size && !s.first.heard.error.size && s.all.slice(1).every((w) => w.ended) && !s.first.ended;
+  let s = setup(), got = await s.go();
+  check('several workers: every part once', JSON.stringify(got) === whole && s.did.length === 5 && s.all.length === 4 && quiet(s), s.did.join());
+  s = setup(); got = await s.go(1); check('one worker does all of it', JSON.stringify(got) === whole && s.all.length === 1);
+  s = setup((nr) => nr > 0); got = await s.go(); check('the others die: the page\'s own worker does their parts', JSON.stringify(got) === whole && quiet(s), JSON.stringify(got));
+  s = setup((nr, n) => nr === 0); got = await s.go(); check('the page\'s own worker dies: the others go on', JSON.stringify(got) === whole);
+  s = setup(() => true); check('all die: it says so', await s.go().then(() => '', (e) => e.message) === 'out of memory' && quiet(s));
+  let broken = true; s = setup(undefined, (n) => broken && n === 'ARA');
+  const said = await s.go(1).then(() => '', (e) => e.message), before = s.did.length; broken = false; got = await s.go();
+  check('broken off and once more: only what is missing', said === 'no ARA' && JSON.stringify(got) === whole && s.did.length - before === 4 && !s.did.slice(before).includes('OPS'), s.did.join());
+  const count = s.did.length; got = await s.go(); check('the same look again: nothing to do', JSON.stringify(got) === whole && s.did.length === count);
+  check('how many workers', [1, 2, 4, 6, 10].map((n) => workers(n)).join() === '1,1,3,4,4');
+  const pace = new Pace([['a', 10], ['b', 10], ['c', 20]], new Map(), 2, 0); pace.began('a', 0); pace.began('b', 0);
+  check('no time is promised before a part is finished', pace.at(1000).left === null);
+  pace.finished('a', 20000); pace.began('c', 20000); const at = pace.at(20000);
+  check('the time that is left follows the real pace', at.left > 19 && at.left < 22 && at.part > 0.45 && at.part < 0.5, JSON.stringify(at));
 }
 
 if (!pass) { console.log('nothing was tested'); fail++; }

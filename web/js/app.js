@@ -1,10 +1,11 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildSteps, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildParts, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
-import { DESIGNS } from './menus.js';
+import { DESIGNS, LETTERS } from './menus.js';
+import { makeParts, Pace, workers } from './pool.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
 import { carPages, driveModes } from './pages.js';
@@ -20,8 +21,6 @@ import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#f6f6f4'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
-const STEP_NAMES = { wheels: 'Wheels', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist', body: 'Body of the 3D car',
-  pages: 'Pages of the car menu', MAINWIZARD: 'Main menu', boot: 'Boot animation', menus: 'Own menus' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
 // same for several cars (the A5's trailer assist), so a checksum can have several names
@@ -34,14 +33,20 @@ let model, opts, originals = {}, car, pages, drive, preview, hasStock = false, p
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 const hashes = {};                 // checksums asked for: number -> what waits for it
-let hashed = 0, builder = null;
+let hashed = 0, common = null;                   // common: what every worker gets at the start: wheels, bumpers, the own menus' fixed files
 worker.onmessage = ({ data: m }) => {
   if (m.hashed) { hashes[m.hashed](m.sha); delete hashes[m.hashed]; }
   else if (m.designed || (m.error && m.of === 'design')) menusReady(m);
   else if (m.ready || (m.error && m.of === 'preview')) shapeReady(m);
-  else builder?.(m);
 };
-worker.onerror = (e) => builder?.({ error: e.message || 'worker failed' });
+/** one more worker, for building only */
+function helper(m, o) {
+  const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  const names = [...m.files, ...m.bootFiles, 'CARMENU_' + m.id, DONOR.name, MENU.name, 'CARMENU_' + RIMS[o.wheels]?.car];          // some rims come from another car's file
+  w.postMessage({ ...common, add: Object.fromEntries(names.filter((n) => originals[n]).map((n) => [n, originals[n]])) });
+  return w;
+}
+const made = { of: '', parts: new Map() };        // the finished parts of this look: a build that broke off goes on from there
 const checksum = (bytes) => new Promise((ok) => { const id = ++hashed; hashes[id] = ok; worker.postMessage({ hash: bytes, id }); });
 
 const carmenu = () => originals['CARMENU_' + model.id];
@@ -508,7 +513,7 @@ function syncControls() {
   for (const b of $('menus').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && (!originals[MENU.name] || !!model.noMenus);
   $('menusHint').textContent = model.noMenus ? `Not for the ${model.label}: its screen is smaller (800 x 480).` : !originals[MENU.name] ? `Own designs need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : opts.menus === 'off' ? 'Own designs for main menu, settings, drive select, radio and media, with your car in them.'
-    : "The design it starts with. All eight and Audi's can be changed in the MMI: MENU, MMI settings, Design. They have run in an emulator, but never in a car yet. Make the rescue card of this version before you install them: older ones do not know these menus.";
+    : "The design it starts with. All eight and Audi's can be changed in the MMI: MENU, MMI settings, Design. So far they have been seen in one car, an A4 Avant. Make the rescue card of this version before you install them: older ones do not know these menus.";
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;
@@ -659,6 +664,12 @@ async function lookForUpdate() {
   };
 }
 
+/** the finished designs as one file */
+const packed = (what) => new Promise((ok, no) => {
+  const heard = ({ data: m }) => { if (m.done !== 'pack' && m.of !== 'build') return; worker.removeEventListener('message', heard); if (m.error) no(new Error(m.error)); else ok(m.result); };
+  worker.addEventListener('message', heard); worker.postMessage({ pack: what });
+});
+
 async function build() {
   if (IN_CAR && !confirm(`Install this look for the ${model.label}? Leave the ignition on until the MMI has restarted.`)) return;
   const log = $('log');
@@ -667,18 +678,21 @@ async function build() {
   $('done').hidden = true;
   $('build').disabled = true;
   const say = (s) => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
-  const m = model, o = { ...opts }, steps = buildSteps(m, o), work = steps.reduce((n, [, t]) => n + t, 0);      // another car may be chosen while this one is built
-  const bar = new Progress($('buildBar'), [...steps, ...(IN_CAR ? [['send', 0.6 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : `Building: ${STEP_NAMES[s]}`));
+  const m = model, o = { ...opts }, { files: screens, designs } = buildParts(m, o, (n) => !!originals[n]);      // another car may be chosen while this one is built
+  const all = [...screens, ...designs], work = all.reduce((n, [, t]) => n + t, 0), count = Math.min(all.length, workers());
+  const bar = new Progress($('buildBar'), [['build', work], ...(IN_CAR ? [['send', 0.25 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : 'Building'));
   try {
     say('Building …');
-    const { built, boot, menu, own, shas, bootSha, menuSha, ownSha } = await new Promise((ok, no) => {
-      builder = (news) => {
-        if (news.step) bar.step(news.step);
-        else if (news.log) say('  ' + news.log);
-        else if (news.error) no(new Error(news.error)); else ok(news);
-      };
-      worker.postMessage({ build: { car: m.id, opts: o } });
-    });
+    if (made.of !== lookKey()) { made.of = lookKey(); made.parts = new Map(); }
+    const pace = new Pace(all, made.parts, count), kept = made.parts;
+    bar.step('build'); bar.follow(() => pace.at());
+    const got = await makeParts({ files: screens, designs, first: worker, more: () => helper(m, o), count, kept, order: (name) => ({ task: { car: m.id, opts: o, name } }),
+      news({ log: text, began, ended }) { if (text) say('  ' + text); if (began) pace.began(began); if (ended) pace.finished(ended); } });
+    const built = Object.fromEntries(Object.entries(m.fileOf).filter(([f]) => got[f]).map(([f, n]) => [n, got[f]])), boot = got.boot || null, menu = got.background || null;
+    const own = designs.length ? await packed({ parts: [...LETTERS].map((l) => got[l]), design: o.menus }) : null, sum = async (b) => (b ? checksum(b) : '');
+    const shas = {};
+    for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
+    const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);
     const names = m.files.filter((n) => built[n]);
     for (const n of names) {
       if (built[n].length !== originals[n].length) throw new Error(n + ': size changed');
@@ -714,7 +728,6 @@ async function build() {
     say('FAILED: ' + e.message);
     $('logBox').open = true;
   } finally {
-    builder = null;
     bar.stop();
     $('build').disabled = false;
     $('build').textContent = IN_CAR ? 'Install on the MMI' : 'Build package again';
@@ -726,7 +739,8 @@ async function build() {
 (async () => {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
   const [own, sline, rs4] = await Promise.all(['wheels', 'sline', 'rs4'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
-  worker.postMessage({ wheels: { ...own, sline, rs4 }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) });
+  common = { wheels: { ...own, sline, rs4 }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) };
+  worker.postMessage(common);
   opts = loadOpts();
   controls();
   syncControls();

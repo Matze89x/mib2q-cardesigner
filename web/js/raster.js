@@ -78,15 +78,19 @@ export function gaussianBlur(src, w, h, sigma) {
   for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma)); sum += k[i + r]; }
   for (let i = 0; i < k.length; i++) k[i] /= sum;
   const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  // only where there is something and as far as the blur reaches: most of what is blurred here is nearly empty
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (src[i] !== 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  const left = Math.max(0, x0 - r), right = Math.min(w - 1, x1 + r), top = Math.max(0, y0 - r), bottom = Math.min(h - 1, y1 + r);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = left; x <= right; x++) {
       let a = 0;
       for (let i = -r; i <= r; i++) a += k[i + r] * src[y * w + Math.min(w - 1, Math.max(0, x + i))];
       tmp[y * w + x] = a;
     }
   }
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
       let a = 0;
       for (let i = -r; i <= r; i++) a += k[i + r] * tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x];
       out[y * w + x] = a;

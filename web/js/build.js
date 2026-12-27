@@ -4,14 +4,14 @@
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, P } from './kzb.js';
 import { colourHeader, decodePng, encodePng, encodePngExact, NATIVE } from './png.js';
-import { inScene, PAGE } from './render.js';
+import { inScene, PAGE, Preview } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, smooth, uvMask } from './raster.js';
 import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { cleanBody } from './clean.js';
-import { DESIGNS, menuPictures, menusFile } from './menus.js';
+import { DESIGNS, menuPart, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
 import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT } from './wheels.js';
@@ -466,21 +466,20 @@ export function baseCar(audis, model, opts, donor, own) {
 }
 const withBumpers = new WeakMap();              // Audi's file -> what the texels are with other bumpers
 
-/** what building consists of, for the progress bar: [[what, time it takes (measured in seconds without the browser's compiler, as on the phone in the car, where one watches the bar)]] */
-export function buildSteps(model, opts) {
+/** what building consists of: [[part (see worker.js), seconds it takes on a phone in the car (without the browser's compiler)]], the longest first.
+ *  there: is this original here? Another mod's file stays as it is, see app.js */
+export function buildParts(model, opts, there) {
   opts = optionsFor(model, opts);
-  const colour = paintModel(opts).rgb, high = model.cladding ? 1.7 : 1, time = { ARA: 5 * high, OPS: 10, MEKKA_COMPASS: 3 * high, MAINWIZARD: 6 };
-  return [
-    ...(isPut(opts.wheels) || opts.wheels === 'a4' ? [['wheels', 2]] : []),
-    ...Object.keys(model.fileOf).flatMap((f) => (f === 'CARMENU' ? [['body', colour ? 4.5 : 2], ['pages', 4 * high]] : [[f, time[f]]])),
-    ...(opts.boot === 'off' ? [] : [['boot', 5]]),
-    ...(DESIGNS[opts.menus] ? [['menus', 40]] : []),
-  ];
+  const high = model.cladding ? 1.7 : 1, time = { CARMENU: 6 * high, OPS: 12, MAINWIZARD: 9, MEKKA_COMPASS: 7 * high, ARA: 4 * high };
+  const files = Object.keys(model.fileOf).filter((f) => f === 'CARMENU' || there(model.fileOf[f])).map((f) => [f, time[f]]);
+  if (opts.boot !== 'off') files.push(['boot', 6]);
+  if (there(MENU.name) && lightTint(opts)) files.push(['background', 1]);
+  const designs = DESIGNS[opts.menus] ? Object.entries({ e: 22, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2 }) : [];
+  return { files: files.sort((x, y) => y[1] - x[1]), designs };
 }
 
-/** the car menu file, modified (a new Uint8Array). base: from baseCar; step: told when the next of buildSteps begins */
-export async function buildCarmenu(orig, model, opts, base, log = () => {}, step = () => {}) {
-  step('body');
+/** the car menu file, modified (a new Uint8Array). base: from baseCar */
+export async function buildCarmenu(orig, model, opts, base, log = () => {}) {
   log(`${OWN[opts.wheels] || RIMS[opts.wheels]?.label || opts.wheels.toUpperCase()} wheels, ${rimSize(opts, model.rims)} inch, in the 3D model`);
   if (opts.bumpers !== 'a4') log(`${BUMPERS[opts.bumpers]} bumpers in the 3D model`);
   const out = Uint8Array.from(base.bytes);
@@ -563,7 +562,6 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
   const { at: sides, faces } = car.cube(MAT.PAINT), black = [0, 3, 4, 5];
   if (black.some((i) => faces[i] !== faces[0]) || new Set(faces).size !== 3) throw new Error('unexpected reflections');
   for (const i of black) if (i !== BELOW || lightTint(opts)) car.dv.setUint32(sides[i], car.dv.getUint32(sides[1], true), true);
-  step('pages');
   for (const [name, outlines] of Object.entries(model.doors)) {
     const im = src.image(name), { png, step } = await doorPng(im, name, outlines, opts);
     out.set(png, im.off);
@@ -616,6 +614,23 @@ export function pictures(bytes, model, file) {
 export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
   atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model) }, opts.blackOptic);
 
+/**
+ * The same for the own menus' free views, but on the graphics chip: 28 drawings in 7 seconds instead of 5 minutes on a phone in the car
+ * (measured on a page without https, where Safari runs JavaScript without its compiler). null: this browser has none for a worker
+ */
+export function chipCamera({ car, atlas: px }, model, opts) {
+  if (typeof OffscreenCanvas === 'undefined') return null;
+  let p;
+  try { p = new Preview(new OffscreenCanvas(16, 16)); } catch { return null; }
+  const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)])), own = materials(car, opts), rgb = car.image('ATLAS_RGB').img, dy = -lowerUnits(opts, model);
+  p.setMeshes(meshes);
+  p.setLook({ ...reflections(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, dy: dy + car.rideHeight(), lights: lamps(car, opts) });
+  p.setBody('look', bodyTexture(car, px || undefined), atlasMasks(car));
+  p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
+  p.look.materials = own;                    // last: nothing is drawn before the paint is there
+  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, free: (...view) => p.free(...view) };
+}
+
 /** one file's pictures, drawn anew. camera: from pictureCamera */
 export async function buildPictures(orig, model, file, opts, camera, log = () => {}) {
   const out = Uint8Array.from(orig);
@@ -638,18 +653,19 @@ function prepare(originals, model, wheels, opts) {
   return last;
 }
 
-/** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
-export async function buildAll(originals, model, wheels, opts, log = () => {}, step = () => {}) {
+/** one file ('CARMENU', 'OPS' ...) with this look */
+export async function buildFile(originals, model, wheels, opts, file, log = () => {}) {
   opts = optionsFor(model, opts);
-  if (opts.wheels !== 'a5') step('wheels');
-  const out = {}, carmenu = originals['CARMENU_' + model.id];
-  const { base, camera } = prepare(originals, model, wheels, opts);
+  const { base, camera } = prepare(originals, model, wheels, opts), name = model.fileOf[file];
+  log(name);
+  return file === 'CARMENU' ? buildCarmenu(originals[name], model, opts, base, log) : buildPictures(originals[name], model, file, opts, camera, log);
+}
+/** all five files; originals: {NAME: Uint8Array}, wheels: data/wheels.json */
+export async function buildAll(originals, model, wheels, opts, log = () => {}) {
+  const out = {};
   for (const [file, name] of Object.entries(model.fileOf)) {
-    if (file !== 'CARMENU' && !originals[name]) { log(name + ': left as it is'); continue; }          // another mod's, see app.js
-    log(name);
-    if (file !== 'CARMENU') step(file);
-    out[name] = file === 'CARMENU' ? await buildCarmenu(carmenu, model, opts, base, log, step)
-      : await buildPictures(originals[name], model, file, opts, camera, log);
+    if (file !== 'CARMENU' && !originals[name]) log(name + ': left as it is');          // another mod's, see app.js
+    else out[name] = await buildFile(originals, model, wheels, opts, file, log);
   }
   return out;
 }
@@ -666,6 +682,15 @@ export async function ownMenus(originals, model, wheels, opts, fixed) {
   opts = optionsFor(model, opts);
   if (!originals[MENU.name]) throw new Error(`the own menus need ${MENU.name}.png from the backup`);
   return menusFile(prepare(originals, model, wheels, opts).camera, originals[MENU.name], opts.menus, fixed);
+}
+let chip = {};
+/** the files of one design (its letter), see menuPart: drawn on the graphics chip, or without it if that does not work. A worker for each makes them all at the same time */
+export async function ownMenuPart(originals, model, wheels, opts, letter) {
+  opts = optionsFor(model, opts);
+  const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts), floor = decodePng(originals[MENU.name]);
+  if (chip.from !== from || chip.key !== key) chip = { from, key, camera: chipCamera(baseCar(from, model, opts, (id) => originals['CARMENU_' + id], wheels), model, opts) };
+  if (chip.camera) try { return await menuPart(chip.camera, floor, letter); } catch { chip.camera = null; }
+  return menuPart(prepare(originals, model, wheels, opts).camera, floor, letter);
 }
 /** the pictures of one design's main menu, for the page */
 export function ownMenuPictures(originals, model, wheels, opts) {

@@ -25,7 +25,7 @@ export class Progress {
     if (this.size && this.exact === null) this.worked += now - this.since;          // for the pace
     this.done = this.steps.slice(0, i).reduce((n, [, size]) => n + size, 0);
     this.size = this.steps[i][1];
-    this.since = now; this.exact = null;
+    this.since = now; this.exact = this.ask = null;
     this.text.textContent = this.label(name);
     this.draw();
   }
@@ -33,8 +33,12 @@ export class Progress {
   /** how far the present step is, 0..1 */
   at(x) { this.exact = x; this.draw(); }
 
+  /** f() -> {part: 0..1, left: seconds or null}: how far the present step is, asked for again and again */
+  follow(f) { this.ask = f; }
+
   draw() {
-    let part = this.exact;
+    let part = this.exact, left = null;
+    if (this.ask && part === null) ({ part, left } = this.ask());
     if (part === null) {
       const pace = this.worked && this.done ? this.worked / this.done : 2500;       // milliseconds per unit of size
       const x = (performance.now() - (this.since || 0)) / (pace * (this.size || 1));
@@ -43,7 +47,7 @@ export class Progress {
     this.shown = Math.max(this.shown, Math.min(1, (this.done + part * this.size) / this.all));
     const p = Math.round(100 * this.shown);
     this.fill.style.transform = `scaleX(${this.shown})`;
-    this.percent.textContent = `${p} %`;
+    this.percent.textContent = left > 8 ? `about ${left > 90 ? Math.round(left / 60) + ' min' : Math.ceil(left / 10) * 10 + ' s'} left · ${p} %` : `${p} %`;
     this.box.setAttribute('aria-valuenow', p);
   }
 
