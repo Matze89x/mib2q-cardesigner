@@ -286,7 +286,7 @@ if (part('light')) {
   }
   // right-hand drive: pictures of the car's other side. The door is in the car's paint, or see-through with the 3D car's door behind it; the trims are dark with the black optic only
   for (const [id, m] of Object.entries(MODELS)) {
-    if (!m.fileOf.MAINWIZARD) continue;                 // the A3: only the car menu file so far
+    if (!m.fileOf.MAINWIZARD || m.scene === 'A3') continue;      // the A3 has no right-hand drive pages
     const c = open(id), hud = carPages(c).find((p) => p.id === 'HUD'), layers = Object.keys(c.entries).filter((n) => /\/overlays\/(HUD|Belegung_Lenkradtaste)[^/]*RHD[^/]*$/.test(n));
     if (m.cladding && id !== 'AU496') check(id + ' head-up display page: a lowered car is raised, also with right-hand drive', hud.at?.every(Number.isFinite) && hud.rhd?.at.every(Number.isFinite));
     let grey = '', trims = 0, late = 0;

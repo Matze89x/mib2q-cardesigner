@@ -42,7 +42,7 @@ car() {
     case $1 in
         AU496) NAMES="MEKKA_COMPASS_$1 OPS_AU492 ARA_$1 CARMENU_$1 MAINWIZARD_$1" ;;      # the allroad has no parking aid file of its own
         AU276) NAMES="MEKKA_COMPASS_$1 OPS_$1 CARMENU_$1 MAINWIZARD_$1" ;;                # no trailer assist
-        AU370|AU371|AU373|AU375) NAMES="CARMENU_$1" ;;                                    # the A3: only the 3D car so far
+        AU370|AU371|AU373|AU375) NAMES="MEKKA_COMPASS_$1 OPS_$1 CARMENU_$1 MAINWIZARD_$1" ;;      # the A3: no trailer assist
     esac
     case $1 in
         AU492) LABEL="A4 Avant" ;;
@@ -177,13 +177,37 @@ info() {
         MAINWIZARD_AU736) OSHA=6032d32baf14e45c63578c685fe24c582ecbaf86a25725afe0f374c4ffbdcbb5
             MSHA= ;;
         # the A3 (the same files in the Harman MHI2 firmware P5089 and the Delphi one, which has no M.I.B.)
+        MEKKA_COMPASS_AU370) OSHA=d19b344d6ec3afd707775afc6dac19f8a33c43356b8c8b7090732e25eecff6ba
+            MSHA= ;;
+        OPS_AU370) OSHA=ac220c96e39c15f48a53bc55ab3a83717bf926a79558259cfb903aae2871a65c
+            MSHA= ;;
         CARMENU_AU370) OSHA=3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8
+            MSHA= ;;
+        MAINWIZARD_AU370) OSHA=607ba8698262bb1acfd82d04fe5706924c2455e4ffaead5bbaa5fa5a8fb0161f
+            MSHA= ;;
+        MEKKA_COMPASS_AU371) OSHA=d63857db302584bd565c1d26aa2a525dd7cb14fe7a19ae1d95e5bc15cf4851bf
+            MSHA= ;;
+        OPS_AU371) OSHA=06381929fb432dafaa84aa52172a80df64210c1dad58f708180c7eed59b7dad4
             MSHA= ;;
         CARMENU_AU371) OSHA=9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27
             MSHA= ;;
+        MAINWIZARD_AU371) OSHA=d21eb45129d75b9c1844aa34b71056f652adaf8629b60bcea195f75d828f691d
+            MSHA= ;;
+        MEKKA_COMPASS_AU373) OSHA=6fdfd89ddaff4dbd77df2d15c5b7de723511e8eaa4893e633dfffcba290bb9c6
+            MSHA= ;;
+        OPS_AU373) OSHA=a070f73d5d080424ff048b31d28e9e306f0fe83842e96a047bb139b20452009a
+            MSHA= ;;
         CARMENU_AU373) OSHA=2aa53aa0c6a7670a9fab5196a458bd277b2797b9100ab804288372f05785cddd
             MSHA= ;;
+        MAINWIZARD_AU373) OSHA=a4edb38773d018dec856f4cb349ad8ac3ae391e71fdf173b673199a6ee558ac0
+            MSHA= ;;
+        MEKKA_COMPASS_AU375) OSHA=693dc8928e5547e3818f603cdde1363a8ac7bcd6e6493ba0cc59aaac5e7dc2b0
+            MSHA= ;;
+        OPS_AU375) OSHA=c4bc19d2f53bfff89a3d95ab2ed190ba9c6fb5712b64223b5c9481ce9d1c959b
+            MSHA= ;;
         CARMENU_AU375) OSHA=3e83b326b2055e2936f95ad33a884af93296ad2f4dc95ca36ec618e33579b596
+            MSHA= ;;
+        MAINWIZARD_AU375) OSHA=94858ead60e3b1f963ba016baaa838608f730b02495fba513481fecb85407b6e
             MSHA= ;;
     esac
     # earlier builds of this repo, so a car that has one can be updated or restored
@@ -235,9 +259,21 @@ info() {
         CARMENU_AU736) OLD="" ;;
         MAINWIZARD_AU736) OLD="" ;;
         CARMENU_AU370) OLD="" ;;
+        MAINWIZARD_AU370) OLD="" ;;
+        OPS_AU370) OLD="" ;;
+        MEKKA_COMPASS_AU370) OLD="" ;;
         CARMENU_AU371) OLD="" ;;
+        MAINWIZARD_AU371) OLD="" ;;
+        OPS_AU371) OLD="" ;;
+        MEKKA_COMPASS_AU371) OLD="" ;;
         CARMENU_AU373) OLD="" ;;
+        MAINWIZARD_AU373) OLD="" ;;
+        OPS_AU373) OLD="" ;;
+        MEKKA_COMPASS_AU373) OLD="" ;;
         CARMENU_AU375) OLD="" ;;
+        MAINWIZARD_AU375) OLD="" ;;
+        OPS_AU375) OLD="" ;;
+        MEKKA_COMPASS_AU375) OLD="" ;;
     esac
     # and whatever this card installed before (e.g. other colours made with the customizer)
     if [ -f "$INSTALLED" ]; then
