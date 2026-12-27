@@ -38,7 +38,7 @@ for sh in $SHELLS; do
     check "$sh lists checksums" "$(grep -c '_AU492 sha256 [0-9a-f]\{64\}$' "$T/card/a4carmenu_log.txt")" 4
     check "$sh lists the sedan" "$(grep -c '_AU491 not found' "$T/card/a4carmenu_log.txt")" 5
     check "$sh lists missing file" "$(grep -c 'ARA_AU492 not found' "$T/card/a4carmenu_log.txt")" 1
-    check "$sh logs version" "$(grep -c '=== a4carmenu backup vTEST' "$T/card/a4carmenu_log.txt")" 1
+    check "$sh logs version" "$(grep -c '=== MMI car customizer backup vTEST' "$T/card/a4carmenu_log.txt")" 1
     check "$sh unit untouched" "$(cat "$T/unit/CARMENU_AU492.kzb")" "not audi CARMENU_AU492"
     check "$sh no backup made" "$(ls "$T/card/a4carmenu_backup" 2>/dev/null | wc -l | tr -d ' ')" 0
 done
