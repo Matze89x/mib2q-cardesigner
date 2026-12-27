@@ -30,6 +30,10 @@ draws the MMI's own 3D model with its own materials and lights, or from Audi's o
 the text below them says so. Drive select and 25 pages of the car menu were compared with
 screenshots from the car: they match nearly pixel for pixel.
 
+![Three photos of the MMI of an S3 Sportback: the lowered grey car in the main menu, in Audi drive select and on the central locking page](docs/img/in-an-s3.jpg)
+
+An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Thank you!
+
 ## What you can change
 
 ![Audi drive select twice: Audi's silver A4 Avant, and the same car in black, lowered, with S line bumpers and other rims](docs/img/before-after.jpg)
@@ -40,6 +44,7 @@ screenshots from the car: they match nearly pixel for pixel.
 |---|---|
 | **Paint** | eight presets or any colour, from satin to high gloss, with weak or strong reflections |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
+| **Mirror caps** | body colour, aluminium as on the S and RS models, black or any colour (from v1.9 on) |
 | **Rims** | nine designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
@@ -102,7 +107,8 @@ Change it as often as you like, or tap *Put Audi's originals back*. The page can
 | A4 sedan (B9) | 17 to 23 inch | 20 cm (RS4: 17) | built and checked on a computer |
 | A4 allroad (B9) | 17 to 23 inch | 19 cm | built and checked on a computer |
 | A5 Sportback, Coupé, Cabriolet (F5) | 17 to 23 inch | 17 cm | built and checked on a computer |
-| A3 / S3 three-door, sedan, Sportback, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
+| **A3 / S3 Sportback** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an S3, with v1.8.3) |
+| A3 / S3 three-door, sedan, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
 | Q2 | 17 to 22 inch | 24 cm | built and checked on a computer |
 | Q5 (FY) | 18 to 24 inch | 25 cm | built and checked on a computer |
 | Q7 (4M) | 20 to 24 inch | 31 cm | built and checked on a computer |
@@ -111,11 +117,12 @@ Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron
 
 ![Audi drive select with each of the nine cars, every one in its own paint and rims](docs/img/cars-mmi.jpg)
 
-*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant has been tried in a real car so far.*
+*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant and an S3 Sportback have been tried in a real car so far.*
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
-screenshots from the Tools page and an update over the phone. The other rims and the other cars have not been in a car yet.
+screenshots from the Tools page and an update over the phone. The other rims and the other cars have not been in a car yet,
+except for an S3 Sportback with v1.8.3: installed over the phone, and its owner says it works.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run

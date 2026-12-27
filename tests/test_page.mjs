@@ -77,6 +77,10 @@ async function page() {
   check('starts with 20 inch', await p.text('rimOut') === '20″', await p.text('rimOut'));
   await p.tap('#swatches [data-v="#1f4f9a"]'); await changed('paint');
   await p.tap('#blackOptic'); await changed('chrome trim');
+  await p.tap('#mirrors [data-v=alu]'); await changed('aluminium mirror caps');
+  check('own colour of the caps only when chosen', await p.evaluate(() => document.querySelector('#mirrorOwn').hidden));
+  await p.tap('#mirrors [data-v=own]'); await changed('mirror caps in an own colour');
+  check('own colour of the caps to choose', await p.evaluate(() => !document.querySelector('#mirrorOwn').hidden));
   for (const v of ['yspoke', 'blade', 'fork', 'a4']) { await p.tap(`#wheels [data-v=${v}]`); await changed(v); }
   for (const v of ['a5', 'rQ2', 'rQ5', 'rQ7']) { await p.tap(`#otherRims [data-v=${v}]`); await changed(v); check(`${v} is named`, /Audi's rim of the/.test(await p.text('wheelsHint'))); }
   await p.slide('rimSize', 23); await changed('23 inch');
@@ -112,7 +116,7 @@ async function page() {
   const built = () => p.waitForFunction(() => !document.getElementById('done').hidden || document.getElementById('logBox').open);
   await p.click('#build'); await p.select('#model', 'AU736'); await built();
   let info = await p.text('zipInfo');
-  check('package', /a4carmenu-avant-1f4f9a.*: A4 Avant, .*chrome trim, Q7 rims, 23 inch, RS4 bumpers, 17 cm lower/.test(info), info || await p.text('log'));
+  check('package', /a4carmenu-avant-1f4f9a.*: A4 Avant, .*chrome trim, mirror caps #8a0f12, Q7 rims, 23 inch, RS4 bumpers, 17 cm lower/.test(info), info || await p.text('log'));
   await p.ready();
 
   // the own menus: drawn with this car in it, and in the package; the picture goes with the switch
@@ -164,7 +168,7 @@ async function page() {
 
 async function exact() {
   const { url, close } = await serve();
-  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0 }, { paint: '#1f4f9a', blackOptic: false }, { paint: '#f6f6f4', gloss: 0.9 }];
+  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0, mirrors: 'alu' }, { paint: '#1f4f9a', blackOptic: false, mirrors: 'own', mirrorColour: '#ffcc00' }, { paint: '#f6f6f4', gloss: 0.9 }];
   const cars = [...readdirSync(ROOT + 'files').flatMap((f) => /^CARMENU_(AU\d+)\.orig\.kzb$/.exec(f)?.[1] || []).entries()].filter(([, id]) => !process.env.CARS || process.env.CARS.includes(id));      // CARS=AU493,AU494: only these
   // three cars at the same time, each with settings of its own
   const some = async () => { const own = await browser.createBrowserContext(), p = await tab({ width: 1300, height: 1000 }, own); while (cars.length) await one(p, ...cars.shift()); await own.close(); };

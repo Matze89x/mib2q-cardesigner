@@ -22,6 +22,8 @@ export const DEFAULTS = {
   gloss: 0.75,             // the paint's reflections: how strong and how sharp
   shine: null,             // how strong the paint's reflections are, 0 to 1; null: as it suits the paint, see startShine
   blackOptic: true,        // rings, badges, window trim, roof rails, grille frame gloss black
+  mirrors: 'body',         // the mirrors' caps: 'body' (the paint) | 'alu' | 'black' | 'own' (mirrorColour)
+  mirrorColour: '#8a0f12',
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimSize: 20,             // inches, see rimSize in wheels.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
@@ -180,6 +182,44 @@ export function paintTable(opts, step = 1) {
 const TITAN = 0.09;               // the same for the RS4's trims
 export const FRAME = 0.12;               // black optic: brightness of grille frame and roof rails
 
+/** the colours of the mirrors' caps, as paintTable; and whether the body texture has to be a colour one */
+const capPaint = (opts) => ({ black: '#000000', own: opts.mirrorColour })[opts.mirrors];
+export function capTable(opts, step = 1) {
+  if (opts.mirrors !== 'alu') return paintTable({ ...opts, paint: capPaint(opts) || opts.paint }, step);
+  return Array.from({ length: 256 }, (_, v) => Array(3).fill(Math.round(102 * Math.min(1.25, ((Math.floor(v / step) * step) / 255 / 0.34) ** 1.2))));      // brushed aluminium: a light grey, the reflections do the rest
+}
+const coloured = (opts) => paintModel(opts).rgb || (!!capPaint(opts) && paintModel({ ...opts, paint: capPaint(opts) }).rgb);
+
+const withCaps = new WeakMap();                 // atlasMasks' result -> the same with the mirrors' caps
+/** what the texels are, as atlasMasks, and 4: the mirrors' caps. They are pieces of the painted mesh of their own: the ones that stand
+ *  out the furthest, between the belt line and the roof. The small pieces there are the glass */
+export function paintRegions(car) {
+  const region = atlasMasks(car);
+  if (withCaps.has(region)) return withCaps.get(region);
+  const S = car.widthOf('ATLAS'), e = car.mesh('Exterior'), P = e.positions, places = new Map(), of = new Int32Array(e.count).fill(-1), up = [];
+  const root = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+  const place = (i) => {                        // vertices at the same place are one
+    if (of[i] >= 0) return of[i];
+    const k = [0, 1, 2].reduce((n, c) => n * 65536 + Math.round(P[3 * i + c] * 4000) + 32768, 0);
+    if (!places.has(k)) { places.set(k, up.length); up.push(up.length); }
+    return (of[i] = places.get(k));
+  };
+  const painted = e.subs.filter((s) => s.mat === MAT.PAINT).map((s) => s.indices);
+  for (const at of painted) for (let t = 0; t < at.length; t += 3) { const a = root(place(at[t])); up[root(place(at[t + 1]))] = a; up[root(place(at[t + 2]))] = root(a); }
+  let top = 0, half = 0;
+  for (let i = 0; i < e.count; i++) { top = Math.max(top, P[3 * i + 1]); half = Math.max(half, Math.abs(P[3 * i + 2])); }
+  const pieces = new Map();                     // [corners, x from, to, y from, to, furthest out]
+  for (const at of painted) for (const i of at) {
+    const r = root(of[i]), b = pieces.get(r) || [0, Infinity, -Infinity, Infinity, -Infinity, 0], [x, y, z] = [P[3 * i], P[3 * i + 1], Math.abs(P[3 * i + 2])];
+    pieces.set(r, [b[0] + 1, Math.min(b[1], x), Math.max(b[2], x), Math.min(b[3], y), Math.max(b[4], y), Math.max(b[5], z)]);
+  }
+  const caps = new Set([...pieces].filter(([, [n, x0, x1, y0, y1, z]]) => n > 150 && z > 0.93 * half && y0 > 0.45 * top && y1 < 0.85 * top && x1 - x0 < 0.8).map(([r]) => r));
+  const cap = (mat, v) => mat === MAT.PAINT && caps.has(root(of[v[0]])), mine = maxFilter(uvMask(e, S, cap), S, S, 3), others = uvMask(e, S, (mat, v) => mat === MAT.PAINT && !cap(mat, v));
+  const out = region.map((r, i) => (r === 1 && mine[i] && !others[i] ? 4 : r));
+  withCaps.set(region, out);
+  return out;
+}
+
 /** the body texture as the paint gets it: cleaned (clean.js). img: the car's own, or the one with other wheels or bumpers in it */
 export function bodyTexture(car, img = car.image('ATLAS').img) {
   const region = atlasMasks(car);
@@ -189,12 +229,12 @@ export function bodyTexture(car, img = car.image('ATLAS').img) {
 /** the atlas for these options: one byte per texel, or three for a coloured paint.
  *  step: coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
-  const region = atlasMasks(car), src = bodyTexture(car, img), n = src.length, { rgb } = paintModel(opts), out = new Uint8Array(rgb ? 3 * n : n);
-  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, body = paintTable(opts, bodyStep);
-  // the colour for every kind of texel (0 to 3) and brightness of Audi's: one look-up per texel, this may run without a compiler
-  const [red, green, blue] = [0, 1, 2].map((c) => Uint8Array.from({ length: 1024 }, (_, k) => {
+  const region = (opts.mirrors || 'body') === 'body' ? atlasMasks(car) : paintRegions(car), src = bodyTexture(car, img), n = src.length, rgb = coloured(opts), out = new Uint8Array(rgb ? 3 * n : n);
+  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, body = paintTable(opts, bodyStep), caps = capTable(opts, bodyStep);
+  // the colour for every kind of texel (0 to 4) and brightness of Audi's: one look-up per texel, this may run without a compiler
+  const [red, green, blue] = [0, 1, 2].map((c) => Uint8Array.from({ length: 1280 }, (_, k) => {
     const kind = k >> 8, v = k & 255;
-    return kind === 1 ? body[v][c] : Math.floor(Math.round((v / 255) * (opts.blackOptic ? [1, 1, FRAME, TITAN][kind] : 1) * 255) / restStep) * restStep;
+    return kind === 1 ? body[v][c] : kind === 4 ? caps[v][c] : Math.floor(Math.round((v / 255) * (opts.blackOptic ? [1, 1, FRAME, TITAN][kind] : 1) * 255) / restStep) * restStep;
   }));
   if (!rgb) for (let i = 0; i < n; i++) out[i] = red[(region[i] << 8) | src[i]];
   else for (let i = 0, o = 0; i < n; i++) { const k = (region[i] << 8) | src[i]; out[o++] = red[k]; out[o++] = green[k]; out[o++] = blue[k]; }
@@ -531,7 +571,7 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}) {
     if (!own.length) throw new Error(name + ': no texture record');
     for (const o of own) { car.dv.setUint32(o + 8, 2, true); car.dv.setFloat32(o + 20, 8, true); }
   }
-  const at = src.image('ATLAS'), rgb = paintModel(opts).rgb;
+  const at = src.image('ATLAS'), rgb = coloured(opts);
   // black, grey, silver and white in Audi's grey texture: only the body's texels coarser, as long as that is enough
   const plain = rgb ? null : await tryFit({ ...at.img, data: atlas(src, base.atlas || at.img, opts) }, at.img.data, at.png, at.length, false, 1, COARSER.slice(0, 5), true);
   if (plain) {
@@ -626,8 +666,8 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)])), own = materials(car, opts), rgb = car.image('ATLAS_RGB').img, dy = -lowerUnits(opts, model);
   p.setMeshes(meshes);
   p.setLook({ ...reflections(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, dy: dy + car.rideHeight(), lights: lamps(car, opts) });
-  p.setBody('look', bodyTexture(car, px || undefined), atlasMasks(car));
-  p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
+  p.setBody('look', bodyTexture(car, px || undefined), paintRegions(car));
+  p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts));
   if (guideOf(model.id)) p.setGuide(guideOf(model.id));
   p.look.materials = own;                    // last: nothing is drawn before the paint is there
   return { dy, small: model.small, meshes, paint: opts.paint, materials: own, free: (...view) => p.free(...view) };

@@ -676,7 +676,7 @@ export const MODELS = {
   },
 
   AU373: {
-    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.8, y: 1448.8 },
+    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: true, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.8, y: 1448.8 },
     sums: {
       MEKKA_COMPASS_AU373: '6fdfd89ddaff4dbd77df2d15c5b7de723511e8eaa4893e633dfffcba290bb9c6',
       OPS_AU373: 'a070f73d5d080424ff048b31d28e9e306f0fe83842e96a047bb139b20452009a',

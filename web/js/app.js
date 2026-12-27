@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildParts, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildParts, capTable, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
@@ -21,6 +21,7 @@ import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#f6f6f4'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
+const MIRRORS = { body: 'body colour', alu: 'aluminium', black: 'black', own: 'own colour' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
 // same for several cars (the A5's trailer assist), so a checksum can have several names
@@ -64,6 +65,7 @@ function loadOpts() {
     const kept = JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}'), o = { ...DEFAULTS, ...kept };
     if (kept.wheels && !kept.rimSize) o.rimSize = rimSize({ wheels: kept.wheels });      // from before sizes could be chosen: as it was
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
+    if (!MIRRORS[o.mirrors]) o.mirrors = DEFAULTS.mirrors;
     delete o.track; delete o.rims; delete o.rearLights; delete o.finish;  // options of v1.0, v1.1 and v1.5-beta2
     o.light = DEFAULTS.light; o.lightStrength = DEFAULTS.lightStrength;   // v1.5-beta5 let one choose them; not offered for now (docs/how-it-works.md)
     return o;
@@ -266,7 +268,7 @@ let comparing = false, picturesLater = 0;
 /** the 3D car in this look at once, the pictures a moment later */
 function repaint() {
   if (!car || !shown || comparing) return;
-  preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
+  preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts));
   preview.setLook({ materials: materials(car, opts), dy: car.rideHeight() - lowerUnits(opts, model), driveRefl: driveShine(car, opts), lights: lamps(car, opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
   picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => { showBoot(opts); showMenus(); }, 250); }, 200);
@@ -482,6 +484,9 @@ function syncControls() {
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('shine').value = opts.shine ?? startShine(opts.paint); $('shineOut').textContent = Math.round($('shine').value * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
+  markSeg('mirrors', opts.mirrors);
+  $('mirrorOwn').hidden = opts.mirrors !== 'own'; $('mirrorColour').value = opts.mirrorColour; $('mirrorHex').textContent = opts.mirrors === 'own' ? opts.mirrorColour.toUpperCase() : '';
+  $('mirrorOwn').querySelector('.swatch').style.background = opts.mirrorColour;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
   stock.textContent = `${model.label.split(' ')[0]} (stock)`;
   for (const b of $('otherRims').querySelectorAll('button')) { const n = rimFile(b.dataset.v); b.hidden = !n; b.disabled = !IN_CAR && !originals[n]; }
@@ -545,6 +550,8 @@ function controls() {
     if (!v || e.target.disabled) return;
     if (IN_CAR && rimFile(v) && !originals[rimFile(v)]) rimsFromCar(v); else { opts.wheels = v; update(); }
   };
+  $('mirrors').onclick = (e) => { if (e.target.dataset.v) { opts.mirrors = e.target.dataset.v; update(); } };
+  $('mirrorColour').oninput = (e) => { opts.mirrorColour = e.target.value; update(); };
   $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('menus').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.menus = e.target.dataset.v; saveOpts(); syncControls(); showMenus(); } };
@@ -622,6 +629,7 @@ async function sharePicture() {
 
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
+    ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [`own menus ${DESIGNS[o.menus].label}`] : [])].join(', ');
 }

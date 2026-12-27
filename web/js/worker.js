@@ -1,7 +1,7 @@
 // What takes long, off the page's thread, so that the page answers while it is calculated: checksums, the chosen wheels for
 // the preview (which the graphics card paints), and building the files. (On the MMI's page Safari runs JavaScript without
 // its compiler, many times slower than elsewhere.)
-import { atlasMasks, baseCar, bodyTexture, bootFile, buildFile, menuFile, ownMenuPart, ownMenuPictures } from './build.js';
+import { baseCar, bodyTexture, bootFile, buildFile, menuFile, ownMenuPart, ownMenuPictures, paintRegions } from './build.js';
 import { LETTERS, menusPack, unpackFiles } from './menus.js';
 import { MODELS } from './models.js';
 import { sha256 } from './pack.js';
@@ -12,7 +12,7 @@ let wheels, fixed;
 /** the meshes with the chosen wheels and bumpers, the body texture with them, and what its texels are */
 function prepare({ car, opts }) {
   const carmenu = originals['CARMENU_' + car], base = baseCar(carmenu, MODELS[car], opts, (id) => originals['CARMENU_' + id], wheels);
-  self.postMessage({ ready: car, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: bodyTexture(base.car, base.atlas || undefined), region: atlasMasks(base.car) });
+  self.postMessage({ ready: car, tires: base.car.mesh('Tires'), exterior: base.car.mesh('Exterior'), body: bodyTexture(base.car, base.atlas || undefined), region: paintRegions(base.car) });
 }
 
 /** one of buildParts: a file of the car, 'boot', 'background' (of Audi's menus) or a letter: one design of the own menus */

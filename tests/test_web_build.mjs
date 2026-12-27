@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { existsSync, readFileSync } from 'node:fs';
-import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { cleanBody } from '../web/js/clean.js';
 import { carPicture, flat } from '../web/js/carpics.js';
@@ -895,6 +895,20 @@ if (part('basics')) for (const m of Object.values(MODELS).filter((x) => !x.noMen
   const { img } = new CarFile(new Uint8Array(readFileSync(file)), m).image('ATLAS'), ch = img.channels; let on = 0, sum = 0, around = 0, n = 0;
   for (let y = 40; y < g.size - 40; y++) for (let x = 40; x < g.size - 40; x++) { if (g.data[y * g.size + x] !== 1) continue; on++; sum += img.data[ch * (y * g.size + x)]; for (const [a, b] of [[36, 0], [-36, 0], [0, 36], [0, -36]]) if (!g.data[(y + b) * g.size + x + a]) { around += img.data[ch * ((y + b) * g.size + x + a)]; n++; } }
   check(`${m.label}: and it is the bright line`, g.size === img.width && on > 1500 && sum / on > 100 && sum / on > 1.8 * (around / n), `${on} texels, ${(sum / on).toFixed(0)} against ${(around / n).toFixed(0)}`);
+}
+
+// the mirrors' caps: found in every car, nothing else changes with them, and a coloured cap still fits into the file
+if (part('basics')) for (const m of Object.values(MODELS)) {
+  const file = root + `files/CARMENU_${m.id}.orig.kzb`;
+  if (!existsSync(file)) continue;
+  const bytes = new Uint8Array(readFileSync(file)), car = new CarFile(bytes, m), im = car.image('ATLAS').img, was = atlasMasks(car), caps = paintRegions(car), n = caps.reduce((q, v) => q + (v === 4), 0);
+  check(`${m.label}: mirror caps found`, n > 3000 * (im.width / 2048) ** 2 && n < 30000 && caps.every((v, i) => (v === 4 ? was[i] === 1 : v === was[i])), n);
+  const o = optionsFor(m, { ...DEFAULTS, wheels: 'a4' }), plain = atlas(car, im, o), alu = atlas(car, im, { ...o, mirrors: 'alu' }), red = atlas(car, im, { ...o, mirrors: 'own', mirrorColour: '#ff0000' });
+  check(`${m.label}: aluminium only on the caps`, alu.length === plain.length && alu.every((v, i) => (caps[i] === 4 ? v >= plain[i] : v === plain[i])));
+  check(`${m.label}: an own colour only on the caps`, red.length === 3 * plain.length && plain.every((v, i) => (caps[i] === 4 ? red[3 * i] >= red[3 * i + 1] : red[3 * i] === v && red[3 * i + 2] === v)));
+  const made = await buildCarmenu(bytes, m, { ...o, mirrors: 'own', mirrorColour: '#ff0000' }, baseCar(bytes, m, { ...o, mirrors: 'own', mirrorColour: '#ff0000' }, null, wheels)), img = new CarFile(made, m).image('ATLAS').img;
+  const isRed = (d, i) => caps[i] === 4 && d[3 * i] > d[3 * i + 1] + 40; let hit = 0, all = 0; for (let i = 0; i < caps.length; i++) if (isRed(red, i)) { all++; hit += isRed(img.data, i); }      // all: some of the caps' texels are black in Audi's picture
+  check(`${m.label}: built with red caps`, made.length === bytes.length && img.channels === 3 && all > 0.3 * n && hit > 0.9 * all, [img.channels, hit, all, n]);
 }
 
 if (!pass) { console.log('nothing was tested'); fail++; }
