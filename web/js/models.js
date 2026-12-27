@@ -496,7 +496,7 @@ export const MODELS = {
 
   // A3 / S3 (8V): the same files sit in the Harman MHI2 firmware (AU37x) and in the Delphi MHS2 one. Only the 3D car so far, no page pictures. Folder there: HMISystemEvoHighScale
   AU375: {
-    id: 'AU375', key: 'a3-cabrio', label: 'A3 Cabriolet', tried: false, scene: 'A3', layers: 'B9', noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU375', key: 'a3-cabrio', label: 'A3 Cabriolet', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
     sums: { CARMENU_AU375: '3e83b326b2055e2936f95ad33a884af93296ad2f4dc95ca36ec618e33579b596' }, boot: {}, bootSums: {},
     meshes: { Exterior: 'AU375_PA_Exterior', Glas: 'AU375_PA_Glass', Interior: 'AU375_PA_Interior', Tires: 'AU375_PA_Tires', Reflection: 'AU375_PA_Reflektion' },
     images: { ATLAS: 'Car_Tex/375/AU375_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/375/AU375_Atlas_RGB.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
@@ -507,7 +507,7 @@ export const MODELS = {
   },
 
   AU370: {
-    id: 'AU370', key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU370', key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
     sums: { CARMENU_AU370: '3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8' }, boot: {}, bootSums: {},
     meshes: { Exterior: 'AU370_PA_Exterior', Glas: 'AU370_PA_Glass', Interior: 'AU370_PA_Interior', Tires: 'AU370_PA_Wheels', Reflection: 'AU370_PA_Reflection' },
     images: { ATLAS: 'Car_Tex/370/AAAAAAAAAAA_A370_PA_BW_Atlas_8bit_V1-0_2015-05-07.png', ATLAS_RGB: 'Car_Tex/370/AU370_PA_RGB_Atlas_8bit_2048_V1-0_2015-05-07.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
@@ -518,7 +518,7 @@ export const MODELS = {
   },
 
   AU371: {
-    id: 'AU371', key: 'a3-sedan', label: 'A3 sedan', tried: false, scene: 'A3', layers: 'B9', noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU371', key: 'a3-sedan', label: 'A3 sedan', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
     sums: { CARMENU_AU371: '9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27' }, boot: {}, bootSums: {},
     meshes: { Exterior: 'AU371_Exterieur', Glas: 'AU371_Glass', Interior: 'AU371_Interieur', Tires: 'AU371_Tires', Reflection: 'AU371_Reflection' },
     images: { ATLAS: 'Car_Tex/371/AU371_A3_Limo_BW_Atlas_8bit_2048.png', ATLAS_RGB: 'Car_Tex/371/AU371_A3_Limo_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
@@ -529,7 +529,7 @@ export const MODELS = {
   },
 
   AU373: {
-    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
+    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 },
     sums: { CARMENU_AU373: '2aa53aa0c6a7670a9fab5196a458bd277b2797b9100ab804288372f05785cddd' }, boot: {}, bootSums: {},
     meshes: { Exterior: 'AU_373_Exterior', Glas: 'AU_373_Glass', Interior: 'AU_373_Interior', Tires: 'AU_373_Tires', Reflection: 'AU_373_Reflection' },
     images: { ATLAS: 'Car_Tex/373/A370_1_PA_BW_Atlas_8bit_V1-0_2015-05-11.png', ATLAS_RGB: 'Car_Tex/373/A3_SB_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },

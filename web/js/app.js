@@ -257,6 +257,13 @@ function repaint() {
 
 let pageId = '0_Default_Position';
 let overlayCache = {};
+/** the A3's pictures keep their colours under the transparent parts (as they are in Audi's file); the preview mixes them in with the colours already multiplied */
+const flat = (img) => {
+  if (!model.straight || img.channels !== 4) return img;
+  const data = new Uint8Array(img.data);
+  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((data[i + c] * data[i + 3]) / 255);
+  return { ...img, data };
+};
 /** the interior with its ambient lights on, as Materials/Ambientlight_overlay adds them; here all in red */
 const AMBIENT = [1, 0.07, 0.05];
 function ambient(off, light) {
@@ -272,13 +279,13 @@ function ambient(off, light) {
 function showPage(o) {
   const page = pages.find((p) => p.id === pageId);
   preview.setPage?.(pageFor(page, o, model), page.overlays.filter((l) => !(o && l.retouch)).map(({ img: name, x, y, turn, scale, light }) => {
-    let img = overlayCache[name] ||= car.image(name).img;
+    let img = overlayCache[name] ||= flat(car.image(name).img);
     if (light) img = overlayCache[light] ||= ambient(img, car.image(light).img);
     return { x, y, turn, scale, img: o && model.doors[name] ? { ...img, data: doorPicture(img, model.doors[name], o) } : img };
   }));
 }
 function showDrive() {
-  preview.setDrive?.(drive[$('mode').value].map(([name, x, y, kind]) => ({ img: overlayCache[name] ||= car.image(name).img, x, y, kind })));
+  preview.setDrive?.(drive[$('mode').value].map(([name, x, y, kind]) => ({ img: overlayCache[name] ||= flat(car.image(name).img), x, y, kind })));
 }
 function setView(v) {
   markSeg('views', v);
