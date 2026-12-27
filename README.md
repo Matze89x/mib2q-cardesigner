@@ -48,8 +48,9 @@ screenshots from the car: they match nearly pixel for pixel.
 | **Menus** (test version) | eight own designs with your car in them, in place of Audi's: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage |
 
 **Menus.** They cover the main menu, settings, drive select, car settings, radio and media, and can be changed in the MMI under
-*MMI settings, Design*. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329) and have **not been tried in a real car yet**, only in Audi's
-own MMI software on a computer. Make the [rescue card](rescue_card/README.md) of v1.9 (or v1.9-beta1) or newer first: older ones do not remove them.
+*MMI settings, Design*. In most designs the car's lamps go along: the indicators flash with the real ones, and seen from behind the brake
+lights come on too. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), so they are not for the A3 and S3. An earlier test version has run
+**in one real car**, an A4 Avant; everything else has only run in Audi's own MMI software on a computer. Make the [rescue card](rescue_card/README.md) of v1.9 (or v1.9-beta1) or newer first: older ones do not remove them.
 
 **Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
 
@@ -79,6 +80,8 @@ You prepare the SD card once and leave it in the car. After that you need no com
 
 Change it as often as you like, or tap *Put Audi's originals back*. The page can do a bit more:
 
+- **A ready-made look** (v1.9 test versions): build the package on a computer, and the Tools page installs it. The phone then draws nothing,
+  which saves minutes, above all with the own menus.
 - **Updates:** when there is a new version, your phone downloads it and puts it on the card in the car. No internet in your
   garage? Download the zip at home and choose it on the Tools page.
 - **Screenshots of the MMI:** take one, or a series while you go through the menus.
@@ -139,7 +142,7 @@ car is parked.
 - **It writes carefully.** Each new file is written next to the old one, checked, and only then swapped in. If the result is not
   right, the old one goes back.
 - **It touches little.** Four or five files with the 3D model and the pictures of the car, and the boot animation if you choose
-  one. No coding, no adaptations, no other software.
+  one. The own menus, if you choose them, add a program file and a folder of pictures, and undoing removes both. No coding, no adaptations, no other software.
 - **It writes a log** of every run to the card.
 
 **What you need:**
@@ -169,7 +172,8 @@ You need a computer only once, to prepare the two SD cards.
 6. Choose your car at the top. If it is not an A4 Avant, an A4 sedan or an A3, this copies its original files to the card.
 7. **The first time, stop here and make the [rescue card](rescue_card/README.md)** with the files that are now in `a4carmenu_backup/`. Then
    start the script again.
-8. Choose your look and tap **Install on the MMI**. Building takes the phone one to three minutes. Leave the page open until it says
+8. Choose your look and tap **Install on the MMI**. Building takes the phone one to three minutes, with the own menus much
+   longer. Leave the page open until it says
    *Your look is on its way*.
 9. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart.
 
