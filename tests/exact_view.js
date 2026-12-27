@@ -98,11 +98,10 @@ export function compare(a, b, much) {
 }
 
 /** the pictures of the own menus, drawn in two ways: the worst of them. A lamp's picture is cut out where its light ends, which can be a little
- *  further or nearer: what is seen counts, and past a picture's edge (or where one has no such lamp) there is nothing. without: names that do not count */
-export function menus(a, b, without) {
+ *  further or nearer: what is seen counts, and past a picture's edge (or where one has no such lamp) there is nothing. */
+export function menus(a, b) {
   let worst = { mean: 0, over: 0 };
   for (const n of new Set([...Object.keys(a.pictures), ...Object.keys(b.pictures)])) {
-    if (without && without.test(n)) continue;
     const [p, q] = [a, b].map((s) => { const img = s.pictures[n], [x, y] = s.places[n] || [0, 0]; return img ? { ...img, x, y } : { width: 0, height: 0, channels: 4, x: 1e4, y: 1e4 }; });
     const at = (o, x, y, out) => {
       x -= o.x; y -= o.y; out.fill(0); if (x < 0 || y < 0 || x >= o.width || y >= o.height) return;

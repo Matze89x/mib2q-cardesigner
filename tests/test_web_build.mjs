@@ -2,7 +2,7 @@
 //   node tests/test_web_build.mjs            (needs files/*.orig.kzb and *.mod.kzb, see make_files.sh)
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { cleanBody } from '../web/js/clean.js';
@@ -16,6 +16,7 @@ import { readCard, readLook } from '../web/js/car.js';
 import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
+import { guideOf } from '../web/js/guides.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { RIMS } from '../web/js/rims.js';
 import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
@@ -884,6 +885,16 @@ if (part('basics')) {
   check('no time is promised before a part is finished', pace.at(1000).left === null);
   pace.finished('a', 20000); pace.began('c', 20000); const at = pace.at(20000);
   check('the time that is left follows the real pace', at.left > 19 && at.left < 22 && at.part > 0.45 && at.part < 0.5, JSON.stringify(at));
+}
+
+// the front indicators: the marks lie on the bright line in Audi's picture of the headlight, for every car with own menus
+if (part('basics')) for (const m of Object.values(MODELS).filter((x) => !x.noMenus)) {
+  const file = root + `files/CARMENU_${m.id}.orig.kzb`, g = guideOf(m.id);
+  check(`${m.label}: the front indicator is marked`, !!g);
+  if (!g || !existsSync(file)) continue;
+  const { img } = new CarFile(new Uint8Array(readFileSync(file)), m).image('ATLAS'), ch = img.channels; let on = 0, sum = 0, around = 0, n = 0;
+  for (let y = 40; y < g.size - 40; y++) for (let x = 40; x < g.size - 40; x++) { if (g.data[y * g.size + x] !== 1) continue; on++; sum += img.data[ch * (y * g.size + x)]; for (const [a, b] of [[36, 0], [-36, 0], [0, 36], [0, -36]]) if (!g.data[(y + b) * g.size + x + a]) { around += img.data[ch * ((y + b) * g.size + x + a)]; n++; } }
+  check(`${m.label}: and it is the bright line`, g.size === img.width && on > 1500 && sum / on > 100 && sum / on > 1.8 * (around / n), `${on} texels, ${(sum / on).toFixed(0)} against ${(around / n).toFixed(0)}`);
 }
 
 if (!pass) { console.log('nothing was tested'); fail++; }

@@ -11,6 +11,7 @@ import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, s
 import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { cleanBody } from './clean.js';
+import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
@@ -612,7 +613,7 @@ export function pictures(bytes, model, file) {
 
 /** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
 export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
-  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model) }, opts.blackOptic);
+  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model), guide: guideOf(model.id) }, opts.blackOptic);
 
 /**
  * The same for the own menus' free views, but on the graphics chip: 28 drawings in 7 seconds instead of 5 minutes on a phone in the car
@@ -627,6 +628,7 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   p.setLook({ ...reflections(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, dy: dy + car.rideHeight(), lights: lamps(car, opts) });
   p.setBody('look', bodyTexture(car, px || undefined), atlasMasks(car));
   p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
+  if (guideOf(model.id)) p.setGuide(guideOf(model.id));
   p.look.materials = own;                    // last: nothing is drawn before the paint is there
   return { dy, small: model.small, meshes, paint: opts.paint, materials: own, free: (...view) => p.free(...view) };
 }

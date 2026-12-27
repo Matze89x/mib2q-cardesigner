@@ -134,7 +134,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
-uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is
+uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is, 6 the map of the indicators (guides.js)
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
 uniform vec3 uCubeCol; uniform float uBlend; uniform bool uWindow;
 uniform vec3 uRA;
@@ -142,6 +142,7 @@ uniform float uKnee;                // from this brightness on the paint gets br
 out vec4 o;
 void main() {
   if (uMode == 5) { o = vec4(1.0); return; }
+  if (uMode == 6) { float g = floor(texture(uBW, vUv).r * 255.0 + 0.5); o = vec4(g == 1.0, g == 2.0, 0.0, 1.0); return; }
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
@@ -472,6 +473,15 @@ export class Preview {
     } };
   }
 
+  /** the map of the indicators, see guides.js: what free() gives then has line and edge */
+  setGuide(guide) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.tex.guide ||= gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, guide.size, guide.size, 0, gl.RED, gl.UNSIGNED_BYTE, guide.data);
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
+    this.look = { ...this.look, guide };
+  }
+
   /** a free view, as cpuCamera's */
   free({ eye, C, F, cx, cy, materials, knee }, w, h, mark = MAT.HEADLIGHT_GLASS) {
     const { look } = this;
@@ -518,10 +528,17 @@ export class Preview {
       const m = read();
       for (let i = 0; i < lamps.length; i++) lamps[i] = m[4 * i + 3] / 255;
     }
+    let guide = null;
+    if (mark && this.look.guide) {
+      clear();
+      this.drawCar(cam, vp, this.parts, 'guide');
+      const m = read(); guide = { line: new Float32Array(w * h), edge: new Float32Array(w * h) };
+      for (let i = 0; i < lamps.length; i++) { guide.line[i] = m[4 * i] / 255; guide.edge[i] = m[4 * i + 1] / 255; }
+    }
     for (const x of [many, one, small]) x.drop();
     if (gl.isContextLost() || gl.getError()) throw new Error('the graphics chip did not draw');
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { data, lamps };
+    return { data, lamps, ...guide };
   }
 
   setView(name) { this.viewName = name; this.draw(); }
@@ -674,7 +691,7 @@ export class Preview {
   }
 
   /** only: a glass material, drawn white where it is seen (over what is there already) */
-  /** only: just where these materials are seen, in white (after the whole car, whose depth is still there) */
+  /** only: just where these materials are seen, in white (after the whole car, whose depth is still there); 'guide': the map of the indicators on it */
   drawCar(cam, vp, parts, only = null) {
     const gl = this.gl, L = this.look;
     const P = this.car;
@@ -691,6 +708,8 @@ export class Preview {
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     if (!only) gl.clear(gl.DEPTH_BUFFER_BIT);
+    const map = only === 'guide', other = (mat) => mat === MAT.REAR || mat === MAT.INTERIOR_RGB;          // those have the coloured texture
+    if (map) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex.guide); }
     const pass = (glass) => {
       for (const part of parts) {
         gl.bindVertexArray(part.vao);
@@ -698,9 +717,9 @@ export class Preview {
         const dy = part.lowered ? L.dy : 0;
         gl.uniformMatrix4fv(P.u.uModel, false, model(cam.R, cam.s, apply(cam.R, [0, dy * cam.s, 0], cam.t || [0, 0, 0])));
         for (const s of part.subs) {
-          if (only ? !only.includes(s.mat) : isGlass(s.mat) !== glass) continue;
+          if (map ? isGlass(s.mat) || other(s.mat) : only ? !only.includes(s.mat) : isGlass(s.mat) !== glass) continue;
           const m = L.materials[s.mat];
-          const mode = only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
+          const mode = map ? 6 : only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
           gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : m?.at || [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
           if (m) {

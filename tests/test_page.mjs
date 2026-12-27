@@ -192,9 +192,7 @@ async function exact() {
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));
           if (!m.noMenus) {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
             const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
-            // (in the Q2 and the A5 Coupé the front indicator is not found reliably yet, in either way: single pixels decide which line of the lamp it is)
-            const odd = ['AU276', 'AU493'].includes(car) && /_(left|right)(2|_off)?$/;
-            for (const l of car === 'AU492' ? LETTERS : [LETTERS[k0 % 8], LETTERS[(k0 + 4) % 8]]) out['menus ' + l] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, floor, l)), odd) : { mean: 99, over: 1 };
+            for (const l of car === 'AU492' ? LETTERS : [LETTERS[k0 % 8], LETTERS[(k0 + 4) % 8]]) out['menus ' + l] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, floor, l))) : { mean: 99, over: 1 };
           }
         }
         const show = T.fileView(q, await B.buildCarmenu(bytes, m, o, base), car, at);

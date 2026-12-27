@@ -85,7 +85,7 @@ export function cpuCamera(car, model, look, blackOptic) {
   return { dy, small: model.small, meshes, paint, materials: look.materials,
     /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy; materials: others than the car's; knee: see draw.js}; mark: see draw.js */
     free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee }, w, h, mark, ss = 2) {
-      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: own, knee, dy: dy + rise }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
+      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: own, knee, dy: dy + rise, guide: look.guide }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
         lights: car.lights('carMenu'), body: eye, glass: eye } });
     },
     view(name, w, h, low = dy) {
