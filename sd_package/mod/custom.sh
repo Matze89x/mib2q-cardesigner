@@ -420,11 +420,12 @@ menu_save() {
     say "menu background saved: $BK/menu_background.png"
 }
 
-# The Wi-Fi card starts often: it only looks at the two A4 and at cars that it has installed something for. The phone reads
-# another car's originals straight from the unit, and they are saved before anything is written.
+# The Wi-Fi card starts often: it only looks at the two A4, the four A3 and at cars that it has installed something for. The phone
+# reads another car's originals straight from the unit, and they are saved before anything is written. The A3's firmware also
+# holds the A4's files, but another version of them: they fail there, the A3's own pass, and that is enough to go on.
 START=$CARS
 if [ "$MODE" = wifi ]; then
-    START="AU492 AU491"
+    START="AU492 AU491 AU370 AU371 AU373 AU375"
     [ -f "$INSTALLED" ] && for c in $CARS; do
         case " $START " in *" $c "*) continue ;; esac
         if grep "_$c " "$INSTALLED" >/dev/null 2>&1; then START="$START $c"; fi

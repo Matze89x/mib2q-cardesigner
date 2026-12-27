@@ -289,6 +289,21 @@ os.chmod(T + '/ifconfig', 0o755)
 env = dict(os.environ, A4_TDIR=unit, A4_MP=sys.executable, A4_IFCONFIG=T + '/ifconfig', A4_PORT=str(free_port()), A4_SECS='1', A4_WAIT='0', A4_SYNC='true')
 r = subprocess.run([SHELL, T + '/card/mod/custom.sh'], env=env, capture_output=True, text=True)
 check('installer: unknown files', r.returncode == 1 and 'PIN' not in r.stdout and open(unit + '/OPS_AU492.kzb').read() == 'not audi', r.stdout + r.stderr)
+# an A3 / S3: its firmware holds the A4's files too, but another version of them. They fail, the A3's own pass: the server starts
+# (v1.8 stopped at the A4's, and the A3 could not be reached at all)
+unit3 = T + '/unit3'
+os.makedirs(unit3)
+for f in FILES:
+    open('%s/%s_AU492.kzb' % (unit3, f), 'w').write('another version')
+src = open(T + '/card/mod/custom.sh').read()
+for n in ('MEKKA_COMPASS', 'OPS', 'CARMENU', 'MAINWIZARD'):
+    body = ('A3 stand-in ' + n).encode()
+    open('%s/%s_AU370.kzb' % (unit3, n), 'wb').write(body)
+    src = re.sub(r'(        %s_AU370\) OSHA=)[0-9a-f]{64}' % n, lambda m: m[1] + hashlib.sha256(body).hexdigest(), src)
+open(T + '/card/mod/custom3.sh', 'w').write(src)
+r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
+check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
+os.remove(T + '/card/mod/custom3.sh')
 # the whole script: status for the Tools page, the helper beside the server, and a restart from the phone
 AUDI = ROOT + '/files/'
 # another car: its files come from the MMI and are put into the backup, if they are the originals
