@@ -418,6 +418,10 @@ if (part('basics')) {
   check('zips that are not whole refused', /custom.sh is missing/.test(says(part2)) && /not a whole zip/.test(says(zipSync(card).slice(0, 90000))) && /not a whole zip/.test(says(enc('nothing'))));
   check('versions in order', order.every((a, i) => order.every((b, j) => newer(a, b) === i > j)));
   check('odd versions', newer('v1.4', '') && !newer('nonsense', '') && !newer('v1.4', 'v1.4-3-gabc1234') && newer('v1.5-beta1', 'v1.4-3-gabc1234') && !newer('v1.5-beta1', 'v1.5-beta1-2-gabc1234'));
+  const row = ['v1.7', 'v1.8-beta1', 'v1.8', 'v1.8.1', 'v1.8.2', 'v1.8.10', 'v1.9-beta1', 'v1.9-beta6', 'v1.9', 'v1.9.1', 'v2.0'];
+  check('corrections in order', row.every((a, i) => row.every((b, j) => newer(a, b) === i > j)) && !newer('v1.8.3.1', 'v1.7') && !isBeta('v1.8.3'));
+  { const out = ['v1.9-beta6', 'v1.8.3', 'v1.8.2', 'v1.8'].map((tag_name) => ({ tag_name, prerelease: isBeta(tag_name) }));
+    check('never a step back', choose(out, 'v1.8.3', false) === null && choose(out, 'v1.8.3', true) === 'v1.9-beta6' && choose(out, 'v1.8', false) === 'v1.8.3' && choose(out, 'v1.9-beta6', true) === null && choose(out, 'v1.9-beta6', false) === null); }
   check('betas known', isBeta('v1.5-beta1') && !isBeta('v1.5') && !isBeta('v1.4-3-gabc1234') && !isBeta(''));
   const R = (tag_name, o) => ({ tag_name, prerelease: isBeta(tag_name), draft: false, ...o }), all = [R('v1.6-beta1', { draft: true }), R('v1.5-beta2'), R('v1.5-beta1'), R('v1.4'), R('v1.3')];
   check('finished versions only', choose(all, 'v1.3', false) === 'v1.4' && choose(all, 'v1.4', false) === null);
