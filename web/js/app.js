@@ -499,7 +499,7 @@ function syncControls() {
   for (const b of $('menus').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && (!originals[MENU.name] || !!model.noMenus);
   $('menusHint').textContent = model.noMenus ? `Not for the ${model.label}: its screen is smaller (800 x 480).` : !originals[MENU.name] ? `Own designs need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : opts.menus === 'off' ? 'Own designs for main menu, settings, drive select, radio and media, with your car in them.'
-    : "The design it starts with. All three and Audi's can be changed in the MMI: MENU, MMI settings, Design. They have run in an emulator, but never in a car yet. Make the rescue card of this version before you install them: older ones do not know these menus.";
+    : "The design it starts with. All eight and Audi's can be changed in the MMI: MENU, MMI settings, Design. They have run in an emulator, but never in a car yet. Make the rescue card of this version before you install them: older ones do not know these menus.";
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;
