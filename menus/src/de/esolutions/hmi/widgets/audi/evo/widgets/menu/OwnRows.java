@@ -8,31 +8,37 @@ public class OwnRows {
     public static final int ROUND = 5;
     public int count; public float here; public final Map text = new HashMap(), off = new HashMap();
     /** of the chosen line: words beside it, or 0..1 for a slider, or a switch */
-    public String more; public float slider = -1f; public int check = -1;
+    public String more, often; public float slider = -1f; public int check = -1;
     /** the line that is in force (the drive mode, the station), -1 if none */
     public int active = -1;
     private final MenuController menu;
     public OwnRows(MenuController m) { menu = m; }
+    /** a press on the right key offers more for the chosen line */
+    public boolean options; private String info;
     /** false: this list, or its state just now, is better left to the MMI */
     public boolean read() { return read(false); }
     /** even: also while the running station's own page is open */
     public boolean read(boolean even) {
-        text.clear(); off.clear(); more = null; slider = -1f; check = -1;
+        boolean b = rows(even); if (b && info != null && (more == null || off.containsKey(new Integer(Math.round(here))))) { more = info; if (off.containsKey(new Integer(Math.round(here)))) { slider = -1f; check = -1; } } return b;
+    }
+    private boolean rows(boolean even) {
+        text.clear(); off.clear(); more = null; often = null; slider = -1f; check = -1;
         if (!even && menu instanceof NowPlayingMenuController && ((NowPlayingMenuController) menu).isNowPlayingActive() || menu.isComboBoxMenu() || menu.isSDSActive() || menu.hasMoveItem() || !menu.hasFocusedItem()) return false;
         MenuItemIndex f = menu.getFocusedIndex(); int focus = menu.getFlatIndex(f); if (focus < 0) return false;
         Map seen = new HashMap(); AbstractWidget cursor = menu.getChildOfRole(1); float c = 0f, best = -1f, below = -1f, yb = 0f, yh = 0f; int lo = -1, hi = -1;
-        if (cursor instanceof AbstractWidgetController) c = ((AbstractWidgetController) cursor).getY() + ((AbstractWidgetController) cursor).getHeight() / 2f;
+        if (cursor instanceof AbstractWidgetController) c = ((AbstractWidgetController) cursor).getY();
         List items = menu.getLayout().getLayoutItems();
         for (int i = 0; i < items.size(); i++) {
             MenuItemMetaData d = (MenuItemMetaData) items.get(i); if (d.widget == null || d.remove) continue;
             int n = menu.getFlatIndex(d.index); if (n < 0) continue; seen.put(new Integer(n), d.widget);
-            float y = d.widget.getY() + d.widget.getHeight() / 2f;
+            float y = d.widget.getY() + menu.getMenuItemNoCursorArea(d, true); // upper edges: the cursor grows downwards over a line's second part
             if (!d.widget.isVisible()) continue;
             if (y <= c && (lo < 0 || y > yb)) { lo = n; yb = y; } if (y > c && (hi < 0 || y < yh)) { hi = n; yh = y; }
         }
         here = focus;
         if (lo >= 0 && hi == lo + 1) { float p = lo + (c - yb) / Math.max(1f, yh - yb); if (Math.abs(p - focus) > .2f && Math.abs(p - focus) < 3f) here = p; }
-        List all = menu.getChildren(); int n = 0;
+        List all = menu.getChildren(); int n = 0; options = cursor instanceof FocusCursorController && ((FocusCursorController) cursor).shouldShowOptionsIcon(); info = null;
+        for (int i = 0; i < all.size(); i++) if (all.get(i) instanceof InfolineController && ((InfolineController) all.get(i)).isVisible() && ((InfolineController) all.get(i)).hasText()) info = ((InfolineController) all.get(i)).getText();
         for (int i = 0; i < all.size(); i++) {
             Object w = all.get(i); if (!menu.isValidMenuItemIndex(new MenuItemIndex(i, 0))) continue;
             boolean list = w instanceof IMenuItemMultiItem; int parts = w instanceof IMenuItemMulti ? ((IMenuItemMulti) w).getSubItemCount() : 1;
@@ -73,7 +79,7 @@ public class OwnRows {
     private void below(AbstractWidgetController w, boolean radio) {
         List l = labels(w, 0); int line = -1; StringBuffer b = new StringBuffer(); LabelController n = station(l, radio);
         for (int i = 0; i < l.size(); i++) {
-            Object[] o = (Object[]) l.get(i); String s = words((LabelController) o[0]); int at = ((Integer) o[1]).intValue(); if (o[0] == n) { line = at; continue; }
+            Object[] o = (Object[]) l.get(i); String s = words((LabelController) o[0]); int at = ((Integer) o[1]).intValue(); if (radio && s != null && often(s)) often = s; if (o[0] == n) { line = at; continue; }
             if (line < 0 || at == line || s == null || s.equals("-") || s.equals("\u2013") || radio && often(s) || b.length() > 0 && !radio) continue;
             if (b.length() > 0) b.append(" \u2013 "); b.append(s);
         }

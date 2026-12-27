@@ -26,7 +26,7 @@ public class OwnMenuRendererHigh extends MenuRendererHigh {
             for (int i = 0; i < LIST.length; i++) if (nodes[LIST[i]] != null) nodes[LIST[i]].setVisible(!drawn);
             if (!big) { if (page != null) page.fade(play ? 1f - title.seen : 0f); return; }
             if (page == null) page = new OwnPage(getEALManager(), node, getInheritedFont(), getInitContext().getScreenID(), this);
-            page.draw(rows, menu.getX(), menu.getY(), color);
+            page.picture(picture && covers.front() != null && covers.front().getTexture() != null); page.draw(rows, menu.getX(), menu.getY(), color);
         } catch (Throwable t) { OwnTheme.fail("page", t); try { drop(); for (int i = 0; i < LIST.length; i++) if (nodes[LIST[i]] != null) nodes[LIST[i]].setVisible(true); } catch (Throwable x) { OwnTheme.say("while clearing: " + x); } }
     }
     private OwnCoverStackRendererKanziHigh covers() { java.util.List l = menu.getChildren(); for (int i = 0; i < l.size(); i++) if (l.get(i) instanceof CoverStackController) { Object r = ((CoverStackController) l.get(i)).getRenderer(); return r instanceof OwnCoverStackRendererKanziHigh ? (OwnCoverStackRendererKanziHigh) r : null; } return null; }

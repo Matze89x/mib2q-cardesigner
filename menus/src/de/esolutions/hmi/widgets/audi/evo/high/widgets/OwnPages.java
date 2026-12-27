@@ -47,10 +47,11 @@ public final class OwnPages implements HMIBundle {
         } catch (Throwable t) { OwnTheme.fail("pages", t); }
     }
     /** the box at the lower edge: the MMI fetches it past us, once */
-    private static boolean lower; private static int strips;
+    private static boolean lower, status; private static int strips;
     private static void lower() {
         try {
             Object t = AbstractWidget.framework.getHMITerminalRegistry().getTerminal(0); if (t == null) return;
+            if (!status) { Object bar = ((HMITerminalImpl) t).getWidgetRegistry().getStatusbarGapEventHandler(); if (bar instanceof AbstractWidget) { status = true; int n = dressed; dress((AbstractWidget) bar); OwnTheme.say("dressed status: " + (dressed - n)); } }
             Object d = OwnHook.get(t, "drawerManager"), box = d == null ? null : OwnHook.get(d, "entertainmentDrawer"); if (box == null) return;
             // what can stand in it comes with the page makers, one after another
             List l = (List) OwnHook.get(d, "entertainmentDrawerContent"); int k = l == null ? 0 : l.size();
@@ -76,6 +77,7 @@ public final class OwnPages implements HMIBundle {
         if (k == FocusCursorRendererHigh.class) return new OwnFocusCursorRendererHigh((CursorController) w);
         if (k == SelectionCursorRendererHigh.class) return new OwnSelectionCursorRendererHigh((CursorController) w);
         if (k == GlassplateRendererHigh.class) return new OwnGlassplateRendererHigh((GlassplateController) w);
+        if (k == OptionDrawerGlassplateRendererHigh.class) return new OwnOptionPlateRendererHigh((GlassplateController) w);
         if (k == TitleBarRendererHigh.class) return new OwnTitleBarRendererHigh((TitleBarWidget) w);
         if (k == CoverStackRendererKanziHigh.class) return new OwnCoverStackRendererKanziHigh((CoverStackController) w);
         if (k == ProgressBarRendererHigh.class) return new OwnProgressBarRendererHigh((ProgressBarController) w);
@@ -84,6 +86,7 @@ public final class OwnPages implements HMIBundle {
         if (k == MainWizardRendererHigh.class) return new OwnMainWizardRendererHigh((MainWizardController) w);
         if (k == SelectionMenuRendererHigh.class) return new OwnSelectionMenuRendererHigh((SelectionMenuController) w);
         if (k == SplitGlassplateRendererHigh.class) return new OwnSplitGlassplateRendererHigh((SplitGlassplateController) w);
+        if (k == StatusbarRendererHigh.class) return new OwnStatusbarRendererHigh((StatusbarControllerHigh) w);
         return null;
     }
     public static void dress(AbstractWidget x) throws Exception {

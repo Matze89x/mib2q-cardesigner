@@ -43,9 +43,14 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh implements
         if (list == null) {
             list = new OwnList(getEALManager(), rc.parentNode, rc.getCalculatedNodeIndex(menu.getDepth()), "menu", this);
             list.image("menu.png", HMIImage.PIXEL_FORMAT_RGB888, 0); list.bar("bar.png"); String t = OwnTheme.NAMES[OwnTheme.now()];
-            if (t.equals("a")) { list.flat = true; list.left = 512; list.mid = 440; list.smallSize = 23; list.bigSize = 40; list.gap = 44; }
+            if (t.equals("a")) { list.flat = true; list.left = 512; list.mid = 402; list.smallSize = 23; list.bigSize = 40; list.gap = 44; }
             if (t.equals("c")) { list.flat = true; list.left = 512; list.mid = 48; list.smallSize = 23; list.bigSize = 30; list.gap = 38; }
             if (t.equals("c")) { lit = 1; int[][] place = places(); lamps = new IWrappedNode3DImage[LAMP.length]; for (int i = 0; i < LAMP.length; i++) { lamps[i] = list.image(LAMP[i], HMIImage.PIXEL_FORMAT_RGBA8888, 1); lamps[i].setPosition(place[i][0], place[i][1], 0f); lamps[i].setVisible(i == 0); } }
+            if (t.equals("d")) list.arc(700f, 338f, "arc.png");
+            if (t.equals("e")) { list.flat = true; list.left = 512; list.mid = 402; list.smallSize = 23; list.bigSize = 42; list.gap = 44; }
+            if (t.equals("f")) list.letters(list.image("car.png", HMIImage.PIXEL_FORMAT_RGBA8888, 4));
+            if (t.equals("g")) list.strips();
+            if (t.equals("h")) list.stage();
             OwnTheme.say("main menu");
         }
         if (lamps != null && menu.getInOutPosition() > 0f) OwnLights.show(this);

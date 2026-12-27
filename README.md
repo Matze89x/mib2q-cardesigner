@@ -45,7 +45,7 @@ screenshots from the car: they match nearly pixel for pixel.
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
-| **Menus** (test version) | three own designs with your car in them, in place of Audi's: Front, Silhouette, Horizon |
+| **Menus** (test version) | eight own designs with your car in them, in place of Audi's: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage |
 
 **Menus.** They cover the main menu, settings, drive select, car settings, radio and media, and can be changed in the MMI under
 *MMI settings, Design*. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329) and have **not been tried in a real car yet**, only in Audi's

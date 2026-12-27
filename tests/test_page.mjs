@@ -119,8 +119,9 @@ async function page() {
   const drawn = () => p.waitForFunction(() => !document.getElementById('menusBox').hidden && /follow the design/.test(document.getElementById('menusCaption').textContent));
   await p.select('#model', 'AU492'); await p.ready();
   const menus = {};
-  for (const d of ['front', 'silhouette', 'horizon']) { await p.$eval(`#menus [data-v=${d}]`, (e) => e.click()); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
-  check('three designs', new Set(Object.values(menus)).size === 3);
+  for (const d of ['front', 'silhouette', 'wheel', 'night', 'letters', 'strips', 'stage', 'horizon']) { await p.$eval(`#menus [data-v=${d}]`, (e) => e.click()); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
+  check('eight designs', new Set(Object.values(menus)).size === 8);
+  if (process.env.SHOTS) for (const [d, u] of Object.entries(menus)) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/${d}.png`, Buffer.from(u.split(',')[1], 'base64'));
   await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.horizon);
   await p.click('#build'); await built(); info = await p.text('zipInfo');
   check('own menus in the package', /own menus Horizon/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));

@@ -69,7 +69,7 @@ BSHA=
 MENUPIC=${A4_MENU:-/mnt/app/eso/hmi/lsd/images/HMISystemEvoHigh/27.png}
 MENUO=549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee
 MENUSHA=
-# The own menus (Front, Silhouette, Horizon): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
+# The own menus (Front, Silhouette, Horizon and the others): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
 # by the customizer). One program file more in a folder from which Audi's start script loads every .jar, and a folder of pictures: no
 # file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed.
 LSD=${A4_LSD:-/mnt/app/eso/hmi/lsd}; OWNKEEP=${A4_OWNKEEP:-/mnt/persist/var}

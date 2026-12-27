@@ -28,7 +28,7 @@ export const DEFAULTS = {
   windowTint: 0.82,        // glass opacity, stock 0.6
   light: 'audi',           // (not offered on the page) the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
   lightStrength: 0.4,      // how much of that colour the car's reflections take: 0 (white light) to 1 (the full colour)
-  menus: 'off',            // the MMI's menus: 'off' (Audi's) | 'front' | 'silhouette' | 'horizon', the own design it starts with, see menus.js
+  menus: 'off',            // the MMI's menus: 'off' (Audi's) or a key of DESIGNS in menus.js, the own design it starts with
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
 

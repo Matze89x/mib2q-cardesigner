@@ -337,10 +337,22 @@ function menusReady({ pictures: made, places, error }) {
   const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px Archivo, sans-serif`; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
   g.fillStyle = '#fff';
   const [first, ...rest] = ['Car', 'Sound', 'Radio', 'Media', 'Telephone'], red = '#f50537';
-  if (letter === 'b') { word(first, 52, 222, 46, 1); rest.slice(0, 3).forEach((s, i) => word(s, 52, [284, 321, 358][i], 24, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 177, 6, 64); }
+  if (letter === 'd') { [first, ...rest].slice(0, 3).forEach((s, i) => { const a = (15 * i * Math.PI) / 180, z = i ? 23 : 46; word(s, 700 - 338 * Math.cos(a) - (i ? 14 : 26), 240 + 338 * Math.sin(a) + z * 0.35, z, [1, 0.7, 0.4][i], 'right'); }); g.fillStyle = red; g.fillRect(368, 210, 6, 60); }
+  else if (letter === 'f') { g.fillStyle = red; word(first, 512, 224, 250, 1, 'center'); put(made.f_car, 120, 34); g.fillRect(240, 420, 50, 3); }
+  else if (letter === 'g') {
+    const slim = (1024 - 440 - 4 * 5) / 4;
+    [first, ...rest].forEach((s, i) => {
+      const w = i ? slim : 440, x = i ? 445 + (i - 1) * (slim + 5) : 0;
+      g.save(); g.beginPath(); g.rect(x, 0, w, 430); g.clip(); put(made['g_strip' + (i + 1)], x + (w - 460) / 2); if (i) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 0, w, 480); } g.restore(); g.fillStyle = '#fff';
+      if (i) { g.save(); g.translate(x + w / 2 + 8, 412); g.rotate(-Math.PI / 2); word(s, 0, 0, 23, 0.85); g.restore(); } else word(s, x + 26, 398, 48, 1);
+    });
+    g.fillStyle = red; g.fillRect(0, 426, 440, 4);
+  }
+  else if (letter === 'h') { put(made.h_view1, 1024 - made.h_view1.width); word(first, 68, 256, 46, 1); rest.forEach((s, i) => word(s, 68, 311 + 48 * i, 26, [0.8, 0.5, 0.26, 0.12][i])); g.fillStyle = red; g.fillRect(0, 206, 5, 68); }
+  else if (letter === 'b') { word(first, 68, 257, 50, 1); rest.slice(0, 3).forEach((s, i) => word(s, 68, [319, 359, 399][i], 25, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 208, 6, 64); }
   else {
-    const y = letter === 'a' ? 454 : 57, size = letter === 'a' ? 40 : 30, w = word(first, 512, y, size, 1, 'center');
-    let x = 512 + w / 2 + (letter === 'a' ? 44 : 38); rest.forEach((s, i) => { x += word(s, x, y, 23, [0.75, 0.55, 0.4, 0.2][i]) + (letter === 'a' ? 44 : 38); });
+    const low = letter !== 'c', y = low ? 402 : 48, size = low ? 40 : 30, w = word(first, 512, y, size, 1, 'center');
+    let x = 512 + w / 2 + (low ? 44 : 38); rest.forEach((s, i) => { x += word(s, x, y, 23, [0.75, 0.55, 0.4, 0.2][i]) + (low ? 44 : 38); });
     g.fillStyle = red; g.fillRect(512 - w / 2 - 10, y + 13, w + 20, 3);
   }
   $('menusBox').dataset.of = key; showMenus();

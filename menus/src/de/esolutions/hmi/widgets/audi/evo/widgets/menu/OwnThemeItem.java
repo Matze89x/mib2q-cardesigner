@@ -24,7 +24,7 @@ public class OwnThemeItem extends MenuItemController {
     private static void dirty(AbstractWidget w) { w.setCompositesDirty(true); List l = w.getChildren(); if (l != null) for (Iterator i = l.iterator(); i.hasNext();) dirty((AbstractWidget) i.next()); }
     public void keyPressed(KeyEvent e) {
         if (e.isConsumed() || e.getKeyCode() != PRESS) { super.keyPressed(e); return; }
-        e.consume(); OwnTheme.next(); write();
+        e.consume(); OwnTheme.next(); de.esolutions.hmi.widgets.audi.evo.high.widgets.OwnStatusbarRendererHigh.again(); write();
         AbstractWidget top = this; while (top.getParent() != null) top = top.getParent();
         dirty(top); triggerRepaint();
     }
