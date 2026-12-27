@@ -115,7 +115,7 @@ best with a few screenshots from the Tools page. A different model or firmware? 
 [only the backup](docs/install.md#2-copy-the-original-files-from-your-car-backup-mode), which changes nothing, and
 [post its log](https://github.com/wrngwrld/mmi-car-customizer/issues/new?template=my-car.yml).
 
-> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer, the A3s **v1.8**, from
+> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer, the A3s **v1.8.2**, from
 > [Releases](https://github.com/wrngwrld/mmi-car-customizer/releases).
 
 ## Before you start
@@ -131,8 +131,10 @@ car is parked.
 
 **What the installer does about it:**
 
-- **It checks first.** Every file on the MMI must be exactly Audi's or exactly one this project made (SHA-256). If a single one is
-  not, it stops, changes nothing and says why. So nothing happens on the wrong firmware.
+- **It checks first.** It only changes files that are exactly Audi's or exactly ones this project made (SHA-256). If the car menu's
+  file, the 3D car itself, is neither, it stops, changes nothing and says why. So nothing happens on the wrong firmware.
+- **It leaves other mods alone** (v1.8.2 or newer). A picture file that another mod has changed, such as the parking aid's by one for a
+  fullscreen rear camera, stays exactly as it is, also when you undo. The look goes on all other screens.
 - **It saves Audi's files** from your MMI to the SD card before the first change.
 - **It writes carefully.** Each new file is written next to the old one, checked, and only then swapped in. If the result is not
   right, the old one goes back.
@@ -160,11 +162,11 @@ You need a computer only once, to prepare the two SD cards.
 2. In the car, switch on the MMI's Wi-Fi hotspot and connect your phone to it.
 3. Put the card in and open the Green Engineering Menu → **m.i.b.** → **Advanced Settings** → **Run Custom Script** (older M.I.B.:
    *Run individual script*).
-4. The script copies the A4's original files to the card. This takes a minute or two, only the first time. Then it shows an address such as
+4. The script copies original files to the card: the A4's, or on an A3 or S3 the A3's. This takes a minute or two, only the first time. Then it shows an address such as
    `http://10.173.189.1:49152` and a PIN. Nothing on the MMI has been changed so far.
 5. Open the address on your phone, with the `http://` and the number at the end, and enter the PIN. If the phone complains that this Wi-Fi
    has no internet, stay connected.
-6. Choose your car at the top. If it is not an A4 Avant or sedan, this copies its original files to the card.
+6. Choose your car at the top. If it is not an A4 Avant, an A4 sedan or an A3, this copies its original files to the card.
 7. **The first time, stop here and make the [rescue card](rescue_card/README.md)** with the files that are now in `a4carmenu_backup/`. Then
    start the script again.
 8. Choose your look and tap **Install on the MMI**. Building takes the phone one to three minutes. Leave the page open until it says
@@ -197,7 +199,8 @@ everything, but it removes your other mods too.
 | What you see | What to do |
 |---|---|
 | `FAILED` on the MMI | **Do not restart.** Read the line before it. Either nothing was changed, or the file it was writing was put back. Run it again, or restore. |
-| `… is not the file this package was made for` | Your firmware is different, or another mod changed that file. Nothing was changed. |
+| `… is not the file this package was made for` | Your firmware is different, or another mod changed that file. Nothing was changed. If it names a file other than `CARMENU_…`, your card is older than v1.8.2: that one works next to other mods. |
+| *Parking aid: changed by another mod* | No error. That file stays as it is, the other screens get your look. |
 | The phone does not find the page | Is it in the car's Wi-Fi? Type the address with `http://` and the number at the end. |
 | The MMI does not restart by itself | Run the script again and tap *Restart the MMI* on the Tools page. |
 | The Audi logo comes over and over | Use the [rescue card](rescue_card/README.md). |

@@ -49,6 +49,7 @@ needs a second SD card and your car's files from step 2.
 
 1. Open **https://wrngwrld.github.io/mmi-car-customizer/**. The page runs entirely in your browser and uploads nothing.
 2. **1 Audi's original files:** choose your car at the top, then choose or drop the files from the card's `a4carmenu_backup/`.
+   If there is a `left_out.txt`, take it too: it names the files that another mod has changed on your MMI. They stay as they are.
    The easiest is all of them: then the rims of the other cars are there too. Your car's own files, which the page lists, are
    enough for everything else. Each file gets a ✓ when it is recognised, by its checksum; names do not matter. The browser
    keeps them for the next visit.
