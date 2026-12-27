@@ -3,14 +3,14 @@
 //   audisProgram: the car drawn by the programs that are in the car's own file (Materials/.../Vertex Shader, Fragment Shader). The MMI has
 //   them compiled; their text is GLSL for OpenGL ES 2, which a browser understands as it is
 import { materials, reflections } from '../web/js/build.js';
-import { carPicture, multiplied } from '../web/js/carpics.js';
+import { carPicture, flat, multiplied } from '../web/js/carpics.js';
 import { CarFile } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages } from '../web/js/pages.js';
 
 export function fileView(q, bytes, id, pageId) {
   const car = new CarFile(bytes, MODELS[id]), { gl } = q, at = car.image('ATLAS').img, pages = carPages(car);
-  const show = (which) => { const page = pages.find((p) => p.id === which); if (page) q.setPage(page, page.overlays.map(({ img: name, x, y, turn, scale }) => ({ x, y, turn, scale, img: car.image(name).img }))); };
+  const show = (which) => { const page = pages.find((p) => p.id === which); if (page) q.setPage(page, page.overlays.map(({ img: name, x, y, turn, scale }) => ({ x, y, turn, scale, img: flat(car.image(name).img) }))); };
   q.look.materials = null;
   for (const m of ['Exterior', 'Glas', 'Interior', 'Tires']) q.setMesh(m, car.mesh(m));
   if (q.painted) gl.deleteFramebuffer(q.painted);

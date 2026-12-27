@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { atlas, atlasMasks, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { cleanBody } from '../web/js/clean.js';
-import { carPicture } from '../web/js/carpics.js';
+import { carPicture, flat } from '../web/js/carpics.js';
 import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes, retouchPictures } from '../web/js/pages.js';
@@ -625,6 +625,9 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     check(`${m.label} pages: size and place`, pages.every((q) => q.size === 1.1 && Number.isFinite(q.x0)) && p.ACC.x0 === 160 && p.Einparkhilfe.x0 === 185, [p.ACC.size, p.ACC.x0, p.Einparkhilfe.x0]);
     check(`${m.label} height by itself`, Math.abs(car.rideHeight() - (m.id === 'AU370' ? 0.04 : 0)) < 1e-6, car.rideHeight());
     check(`${m.label} pages: its own clips`, p.ACC.body[0] === own, p.ACC.body);
+    // which pictures keep their colours unmultiplied: only drive select's floor and the three-door's air recirculation. The preview has to multiply these and no other
+    const loose = [...new Set(pages.flatMap((q) => q.overlays.map((o) => o.img)))].filter((n) => { const { img } = car.image(n); return flat(img) !== img; });
+    check(`${m.label} pictures with unmultiplied colours`, loose.join() === (m.id === 'AU370' ? 'Overlays_AU370/AU370_Umluft.png' : '') && Object.values(driveModes(car)).flat().every(([n]) => { const { img } = car.image(n); return flat(img) !== img; }), loose);
     // the cleaned pictures: on the ACC page nothing grey is left of the silver car, the green waves stay as they are
     const name = p.ACC.overlays[0].img, was = car.image(name).img, now = doorPicture(was, m.doors[name], { ...DEFAULTS, blackOptic: true }), { width: w, channels: ch } = was;
     let green = 0, changed = 0, left = 0; const boxes = m.doors[name].map(([, o]) => o);

@@ -520,7 +520,7 @@ export const MODELS = {
 
   // A3 / S3 (8V): the same files sit in the Harman MHI2 firmware (AU37x) and in the Delphi MHS2 one. Folder there: HMISystemEvoHighScale
   AU375: {
-    id: 'AU375', key: 'a3-cabrio', label: 'A3 Cabriolet', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, softTop: true, darkGrille: true, front: { x: 347.4, y: 1448.2 },
+    id: 'AU375', key: 'a3-cabrio', label: 'A3 Cabriolet', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, softTop: true, darkGrille: true, front: { x: 347.4, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU375: '693dc8928e5547e3818f603cdde1363a8ac7bcd6e6493ba0cc59aaac5e7dc2b0',
       OPS_AU375: 'c4bc19d2f53bfff89a3d95ab2ed190ba9c6fb5712b64223b5c9481ce9d1c959b',
@@ -572,7 +572,7 @@ export const MODELS = {
   },
 
   AU370: {
-    id: 'AU370', key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.4, y: 1448.2 },
+    id: 'AU370', key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.4, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU370: 'd19b344d6ec3afd707775afc6dac19f8a33c43356b8c8b7090732e25eecff6ba',
       OPS_AU370: 'ac220c96e39c15f48a53bc55ab3a83717bf926a79558259cfb903aae2871a65c',
@@ -623,7 +623,7 @@ export const MODELS = {
   },
 
   AU371: {
-    id: 'AU371', key: 'a3-sedan', label: 'A3 sedan', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.7, y: 1448.2 },
+    id: 'AU371', key: 'a3-sedan', label: 'A3 sedan', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.7, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU371: 'd63857db302584bd565c1d26aa2a525dd7cb14fe7a19ae1d95e5bc15cf4851bf',
       OPS_AU371: '06381929fb432dafaa84aa52172a80df64210c1dad58f708180c7eed59b7dad4',
@@ -676,7 +676,7 @@ export const MODELS = {
   },
 
   AU373: {
-    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, straight: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.8, y: 1448.8 },
+    id: 'AU373', key: 'a3-sportback', label: 'A3 Sportback', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, noMenus: true, tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.8, y: 1448.8 },
     sums: {
       MEKKA_COMPASS_AU373: '6fdfd89ddaff4dbd77df2d15c5b7de723511e8eaa4893e633dfffcba290bb9c6',
       OPS_AU373: 'a070f73d5d080424ff048b31d28e9e306f0fe83842e96a047bb139b20452009a',

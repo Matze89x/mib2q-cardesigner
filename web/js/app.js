@@ -1,7 +1,7 @@
 // The page: load the originals, preview while choosing, build the SD card package.
 import { buildSteps, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
-import { carPicture, multiplied, viewsFor } from './carpics.js';
+import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
 import { DESIGNS } from './menus.js';
@@ -257,13 +257,6 @@ function repaint() {
 
 let pageId = '0_Default_Position';
 let overlayCache = {};
-/** the A3's pictures keep their colours under the transparent parts (as they are in Audi's file); the preview mixes them in with the colours already multiplied */
-const flat = (img) => {
-  if (!model.straight || img.channels !== 4) return img;
-  const data = new Uint8Array(img.data);
-  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((data[i + c] * data[i + 3]) / 255);
-  return { ...img, data };
-};
 /** the interior with its ambient lights on, as Materials/Ambientlight_overlay adds them; here all in red */
 const AMBIENT = [1, 0.07, 0.05];
 function ambient(off, light) {

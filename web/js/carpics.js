@@ -123,6 +123,18 @@ export function multiplied(img) {
   return isMultiplied.get(img);
 }
 
+/** a picture as the preview mixes it in, with its colours multiplied with the alpha. A few of the A3's (drive select's floor, the three-door's air recirculation)
+ *  have them unmultiplied, which shows in the colours under their fully transparent parts; all others stay as they are */
+export function flat(img) {
+  if (img.channels !== 4) return img;
+  let under = 0;
+  for (let i = 0, d = img.data; i < d.length; i += 4) if (!d[i + 3] && Math.max(d[i], d[i + 1], d[i + 2]) > 4) under++;
+  if (under < 0.02 * img.width * img.height) return img;
+  const data = new Uint8Array(img.data);
+  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((data[i + c] * data[i + 3]) / 255);
+  return { ...img, data };
+}
+
 /** one of the pictures (as from pictures() in build.js) in this look: its new pixels, kept as Audi keeps them */
 export function carPicture(camera, model, picture, blackOptic) {
   const out = drawPicture(camera, model, picture, blackOptic);
