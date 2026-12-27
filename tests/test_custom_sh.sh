@@ -66,11 +66,29 @@ check "damaged package rc" "$(run install)" 1
 check "untouched (damaged)" "$(all orig)" yes
 cp "$F/MAINWIZARD_AU492.mod.kzb" "$PKG/"
 
-# one unknown file on the unit: refuse, no file touched
-rm -f "$U/MAINWIZARD_AU492.kzb"; printf other > "$U/MAINWIZARD_AU492.kzb"
-check "unknown unit file rc" "$(run install)" 1
-check "untouched (unknown)" "$(cat "$U/MAINWIZARD_AU492.kzb")" other
+# a file of another mod on the unit: it stays, the others are installed and restored, and it is never saved as an original
+rm -rf "$BK"; rm -f "$U/OPS_AU492.kzb"; printf other > "$U/OPS_AU492.kzb"
+check "another mod's file rc" "$(run install)" 0
+check "another mod's file stays (install)" "$(cat "$U/OPS_AU492.kzb")" other
+for n in MAINWIZARD CARMENU ARA MEKKA_COMPASS; do cmp -s "$U/${n}_AU492.kzb" "$F/${n}_AU492.mod.kzb"; check "the others are installed: $n" $? 0; done
+check "says what stays" "$(logged "Left as they are (another mod's): OPS_AU492")" yes
+check "not saved as an original" "$([ -e "$BK/OPS_AU492.kzb" ] || echo no)" no
+check "another mod's file: restore rc" "$(run restore)" 0
+check "another mod's file stays (restore)" "$(cat "$U/OPS_AU492.kzb")" other
+for n in MAINWIZARD CARMENU ARA MEKKA_COMPASS; do cmp -s "$U/${n}_AU492.kzb" "$F/${n}_AU492.orig.kzb"; check "the others are Audi's again: $n" $? 0; done
+rm -rf "$BK"
+check "another mod's file: backup rc" "$(run backup)" 0
+check "backup lists it" "$(cat "$BK/left_out.txt")" OPS_AU492
+# our look first, the other mod afterwards: the same
+stock; run install >/dev/null; rm -f "$U/OPS_AU492.kzb"; printf other > "$U/OPS_AU492.kzb"
+check "mod after the look: restore rc" "$(run restore)" 0
+check "mod after the look: stays" "$(cat "$U/OPS_AU492.kzb")" other
+# the 3D car itself unknown: refuse, no file touched
+stock; rm -f "$U/CARMENU_AU492.kzb"; printf other > "$U/CARMENU_AU492.kzb"
+check "unknown car menu rc" "$(run install)" 1
+check "untouched (unknown)" "$(cat "$U/CARMENU_AU492.kzb")" other
 cmp -s "$U/OPS_AU492.kzb" "$F/OPS_AU492.orig.kzb"; check "others untouched (unknown)" $? 0
+stock
 rm -f "$U/MAINWIZARD_AU492.kzb"
 check "missing unit file rc" "$(run install)" 1
 stock
@@ -105,9 +123,9 @@ restarts() { [ -f "$T/restarts" ] && wc -l < "$T/restarts" | tr -d ' ' || echo 0
 stock; check "restart: install rc" "$(run install)" 0; check "restart after install" "$(restarts)" 1
 check "restart: restore rc" "$(run restore)" 0; check "restart after restore" "$(restarts)" 2
 check "restart: backup rc" "$(run backup)" 0; check "no restart after backup" "$(restarts)" 2
-rm -f "$U/OPS_AU492.kzb"; echo other > "$U/OPS_AU492.kzb"
+rm -f "$U/CARMENU_AU492.kzb"; echo other > "$U/CARMENU_AU492.kzb"
 check "restart: failure rc" "$(run install)" 1; check "no restart after a failure" "$(restarts)" 2
-rm -f "$U/OPS_AU492.kzb"; stock; export A4_RESTART=false
+rm -f "$U/CARMENU_AU492.kzb"; stock; export A4_RESTART=false
 check "restart fails: rc" "$(run install)" 0; check "restart fails: said" "$(logged 'It could not be restarted from here')" yes
 unset A4_RESTART; stock
 check "saving is announced" "$(logged 'Saving: please wait')" yes

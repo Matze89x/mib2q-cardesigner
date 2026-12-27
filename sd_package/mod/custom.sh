@@ -369,7 +369,11 @@ if [ "$MODE" = backup ]; then
 fi
 
 # 1. Check every file on the unit and on the card before touching anything.
+# A file that is neither Audi's nor from this card belongs to another mod (one for the parking camera changes OPS, for example): it
+# is left out of NAMES, so nothing below reads, saves or writes it. Only without CARMENU, the 3D car itself, is there no look.
+LEFT=
 check_all() {
+    keep=; LEFT=
     for n in $NAMES; do
         info $n
         [ -f "$TDIR/$n.kzb" ] || fail "$TDIR/$n.kzb not found (wrong firmware?)"
@@ -379,13 +383,17 @@ check_all() {
             *)  stat "$n unknown"
                 [ -n "$now" ] || fail "$n on this unit could not be read (no checksum)"
                 say "$n here has the sha256"; say "$now"        # on lines of their own: the MMI's screen cuts long ones
-                fail "$n on this unit is not the file this package was made for" ;;
+                case $n in CARMENU_*) fail "$n on this unit is not the file this package was made for" ;; esac
+                say "$n: left as it is, another mod has changed it"
+                LEFT="$LEFT $n"; continue ;;
         esac
         if [ "$now" = "$OSHA" ]; then say "$n: original"; stat "$n original"; else say "$n: modified"; stat "$n modified"; fi
+        keep="$keep $n"
         case $MODE in backup|wifi) continue ;; esac
         [ "$MODE" = install ] && [ -z "$MSHA" ] && fail "this package has no look for the $LABEL: make one with the customizer"
         source_for $n || fail "$SRC on the card is damaged or missing (copy the package again)"
     done
+    NAMES=$keep
 }
 
 # 2. Save the unit's own originals to the card once (kept, never overwritten while good).
@@ -410,6 +418,8 @@ backup_car() {
         info $n
         [ "$(sha "$BK/$n.kzb")" = "$OSHA" ] || missing="$missing $n"
     done
+    # for the customizer on a computer: these files are not missing, they are another mod's
+    if [ -n "$LEFT" ]; then mkdir -p "$BK" 2>/dev/null; for n in $LEFT; do ( echo "$n" >> "$BK/left_out.txt" ) 2>/dev/null; done; fi
     if [ -n "$missing" ]; then
         say "FAILED: no original on the unit or the card for:$missing (the unit has a modified file)."
         say "Nothing on the unit was changed."
@@ -445,6 +455,7 @@ if [ "$MODE" = wifi ]; then
     done
 fi
 if [ "$MODE" = backup ] || [ "$MODE" = wifi ]; then
+    rm -f "$BK/left_out.txt" 2>/dev/null
     good=; bad=; other=
     for c in $CARS; do [ -f "$TDIR/CARMENU_$c.kzb" ] && other=1; done
     for c in $START; do
@@ -732,5 +743,6 @@ else
     say "DONE: original $LABEL in place on all screens."
 fi
 [ -z "$OWN" ] || say "Own menus: choose one in MENU, MMI settings, Design."
+[ -z "$LEFT" ] || say "Left as they are (another mod's):$LEFT"
 restart_mmi " to see it"
 exit 0

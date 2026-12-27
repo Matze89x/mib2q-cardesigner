@@ -1,6 +1,7 @@
 // The customizer opened from the MMI over the car's Wi-Fi (wifi_card/): the originals come from the SD card in the car,
 // and the finished look goes back to it, where the installer takes over.
 
+import { MODELS } from './models.js';
 import { choose } from './versions.js';
 import { sha256 } from './pack.js';
 import { strFromU8, unzipSync } from '../vendor/fflate.js';
@@ -45,8 +46,9 @@ export async function original(name, progress = () => {}) {
   return out;
 }
 
-/** sends the look and starts the installer. files: [[name, bytes, sha256]]; progress(sent, all) in bytes */
-export async function install(car, files, progress) {
+/** sends the look and starts the installer. files: [[name, bytes, sha256]]; left: names of the files that belong to another mod
+ *  and stay; progress(sent, all) in bytes */
+export async function install(car, files, left, progress) {
   const all = files.reduce((n, [, b]) => n + b.length, 0);
   let sent = 0;
   for (const [name, bytes, sha] of files) {
@@ -58,7 +60,7 @@ export async function install(car, files, progress) {
     sent += bytes.length;
   }
   const has = (name) => (files.some(([n]) => n === name) ? 1 : 0);
-  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}&own=${has('own_menus.pack')}`);
+  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}&own=${has('own_menus.pack')}${left.length ? '&left=' + left.join(',') : ''}`);
 }
 export const restore = (car) => order('/restore', `car=${car}`);
 
@@ -126,16 +128,18 @@ export function readCard(zip) {
 
 /**
  * A look that was built on a computer ("Build package" in the customizer, the SD card zip), to send to the MMI from the Tools page
- * without drawing anything on the phone. -> {car, files: [[name, bytes, sha256]]} for install()
+ * without drawing anything on the phone. -> {car, files: [[name, bytes, sha256]], left: names it leaves out, another mod's} for install()
  */
 export async function readLook(zip) {
   let all;
   try { all = unzipSync(zip, { filter: (f) => /(^|\/)mod\/a4carmenu\/[^/]+$/.test(f.name) && !/(^|\/)(__MACOSX\/|\._|\.DS_Store)/.test(f.name) && f.originalSize < 4e7 }); } catch { throw new Error('This file is not a zip that the customizer made.'); }
   const mine = Object.entries(all).map(([n, b]) => [n.slice(n.lastIndexOf('/') + 1), b]).filter(([n]) => /\.mod\.kzb$|^(boot\.canim|menu_background\.mod\.png|own_menus\.pack)$/.test(n));
-  const cars = [...new Set(mine.map(([n]) => (n.match(/_(AU\d{3})\.mod\.kzb$/) || [])[1]).filter(Boolean))];
-  if (cars.length !== 1) throw new Error('This zip has no finished look in it. Take the one from "Build package" on the customizer\'s page.');
-  if (!mine.some(([n]) => n === `CARMENU_${cars[0]}.mod.kzb`) || !mine.some(([n]) => n === `MAINWIZARD_${cars[0]}.mod.kzb`)) throw new Error('This zip is missing the car menu or the main menu.');
-  return { car: cars[0], files: await Promise.all(mine.map(async ([n, b]) => [n, b, await sha256(b)])) };
+  const cars = mine.map(([n]) => (n.match(/^CARMENU_(AU\d{3})\.mod\.kzb$/) || [])[1]).filter((id) => MODELS[id]);          // the other names can be another car's: the allroad's parking aid is the Avant's
+  const strange = mine.some(([n]) => n.endsWith('.kzb') && !MODELS[cars[0]]?.files.includes(n.slice(0, -'.mod.kzb'.length)));
+  if (cars.length !== 1 || strange) throw new Error('This zip has no finished look in it. Take the one from "Build package" on the customizer\'s page.');
+  if (!mine.some(([n]) => n === `MAINWIZARD_${cars[0]}.mod.kzb`)) throw new Error('This zip is missing the car menu or the main menu.');
+  const left = MODELS[cars[0]].files.filter((n) => !mine.some(([m]) => m === n + '.mod.kzb'));
+  return { car: cars[0], left, files: await Promise.all(mine.map(async ([n, b]) => [n, b, await sha256(b)])) };
 }
 
 /** sends a version to the card and has it put in place. files: [[place in mod/, bytes]] */

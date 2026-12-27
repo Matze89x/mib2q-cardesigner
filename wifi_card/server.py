@@ -261,7 +261,11 @@ def take(c, name, rest, size):
     elif name in ('boot.canim', 'menu_background.mod.png', 'own_menus.pack'):
         good = 0 < size <= BOOT_MAX
     elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in KZB:
-        good = size > 0 and size == size_of(BACKUP + '/' + name[:-8] + '.kzb')
+        n = name[:-8] + '.kzb'
+        o = original(n) if UNIT else BACKUP + '/' + n
+        # not in the backup, but on the MMI: another mod's file. The phone may still have Audi's from before; the installer leaves it out
+        good = size == size_of(o) if o == BACKUP + '/' + n else size <= BOOT_MAX
+        good = good and size > 0
     else:
         good = False
     if not good:
@@ -297,7 +301,10 @@ def order(c, what, q):
         return False
     lines = ['CAR ' + car]
     if what == 'install':
+        left = q.get('left', '').split(',')               # changed by another mod: the phone has no original to work with
         for n in files_of(car):
+            if n in left and n[:8] != 'CARMENU_' and n + '.mod.kzb' not in got:
+                continue
             if n + '.mod.kzb' not in got:
                 reply(c, '409 Conflict', n + ' has not arrived')
                 return False

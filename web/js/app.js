@@ -45,7 +45,13 @@ worker.onerror = (e) => builder?.({ error: e.message || 'worker failed' });
 const checksum = (bytes) => new Promise((ok) => { const id = ++hashed; hashes[id] = ok; worker.postMessage({ hash: bytes, id }); });
 
 const carmenu = () => originals['CARMENU_' + model.id];
-const complete = (m) => m.files.every((n) => originals[n]);
+/** files that another mod has changed on this MMI (one for the parking camera, for example): they stay as they are, and the look goes
+ *  on the other screens. Never the car menu's, which is the 3D car itself */
+const left = new Set();
+const canStay = (n) => !n.startsWith('CARMENU_') && Object.values(MODELS).some((m) => m.files.includes(n));
+const staying = (m) => m.files.filter((n) => !originals[n] && left.has(n));
+const complete = (m) => m.files.every((n) => originals[n] || left.has(n));
+const stayText = (m) => { const s = staying(m).map((n) => PICTURE_NAMES[n.slice(0, n.lastIndexOf('_'))]); return s.length ? `${s.join(', ')}: changed by another mod on this MMI, stays as it is.` : ''; };
 
 function saveOpts() { localStorage.setItem('a4carmenu.opts', JSON.stringify(opts)); }
 function loadOpts() {
@@ -73,6 +79,7 @@ function listFiles(extra = {}) {
     const li = document.createElement('li');
     li.textContent = n + '.kzb';
     if (originals[n]) li.className = 'ok';
+    else if (left.has(n)) li.textContent += ' (another mod\'s, stays as it is)';
     $('fileList').append(li);
   }
   for (const [, n, label] of others()) {
@@ -110,7 +117,12 @@ function showMissing(bad = {}) {
 async function addFiles(items) {
   const bad = {};
   for (const [name, bytes] of items) {
+    if (name === 'left_out.txt') {           // from backup mode: what another mod has changed on that MMI
+      for (const n of new TextDecoder().decode(bytes).split(/\s+/).filter(canStay)) left.add(n);
+      continue;
+    }
     const known = KNOWN.get(await checksum(bytes));
+    if (!known && IN_CAR && canStay(name)) { left.add(name); continue; }
     if (!known) { bad[name] = 'not an original file of this firmware'; continue; }
     for (const n of known) originals[n] = bytes;
     worker.postMessage({ add: Object.fromEntries(known.map((n) => [n, bytes])) });
@@ -139,6 +151,7 @@ function showModel() {
   localStorage.setItem('a4carmenu.car', model.id);
   showModelName();
   if (IN_CAR && !complete(model)) { loadFromCar(); listFiles(); }
+  if (IN_CAR && complete(model) && loading !== model) $('carState').textContent = stayText(model);         // not the last car's
   if (complete(model)) { start(); return; }
   document.body.classList.remove('loaded');
   $('studio').classList.add('disabled');
@@ -168,12 +181,13 @@ async function loadFromCar() {
   if (loading === model) return;
   const m = loading = model, say = (s) => { $('carState').textContent = s; };
   const need = [...m.files.map((n) => [n, '.kzb']), ...m.bootFiles.map((n) => [n, '.canim']), [MENU.name, '.png']].filter(([n]) => !originals[n]);
+  if (complete(m)) need.splice(0, need.length, ...need.filter(([n]) => !left.has(n)));          // asked for already
   // sizes in MB: how much of the bar each file is
   const bar = new Progress($('loadBar'), m.files.map((n) => [n, { CARMENU: 6, MAINWIZARD: 1.5, ARA: 1, OPS: 0.7 }[n.split('_')[0]] || 0.2]), (n) => `Loading ${n}.kzb from the MMI`);
   const checks = [];                         // a file is checked while the next one loads
   try {
     for (const [n, end] of need) {
-      if (model !== m) return;                 // another car was chosen meanwhile
+      if (model !== m) { if (loading === m) say(stayText(model)); return; }         // another car was chosen meanwhile, and its files are here already
       say(`Loading from the MMI: ${n}${end}`);
       const own = m.files.includes(n);
       if (own) bar.step(n);
@@ -182,9 +196,9 @@ async function loadFromCar() {
       else if (m.files.includes(n)) throw new Error(`${n}${end} is not on the card`);
     }
     bar.at(1);
-    say('Checking the files');
+    if (loading === m) say('Checking the files');
     await Promise.all(checks);
-    say('');
+    if (loading === m) say(stayText(model));
   } catch (e) {
     say(`Loading stopped: ${e.message}`);
   } finally {
@@ -428,6 +442,7 @@ function start() {
   $('pics').innerHTML = '';
   picCache = [];
   for (const name of Object.keys(model.pictures)) {
+    if (!originals[model.fileOf[name]]) continue;
     for (const p of pictures(originals[model.fileOf[name]], model, name)) {
       const fig = document.createElement('figure');
       const c = document.createElement('canvas');
@@ -438,6 +453,7 @@ function start() {
       picCache.push({ ...p, canvas: c });
     }
   }
+  $('stays').hidden = !($('stays').textContent = stayText(model));
   $('studio').classList.remove('disabled');
   $('share').hidden = !preview.snapshot;
   setView(preview.viewName || 'driveSelect');
@@ -663,7 +679,8 @@ async function build() {
       };
       worker.postMessage({ build: { car: m.id, opts: o } });
     });
-    for (const n of m.files) {
+    const names = m.files.filter((n) => built[n]);
+    for (const n of names) {
       if (built[n].length !== originals[n].length) throw new Error(n + ': size changed');
       say(`${shas[n]}  ${n}.mod.kzb`);
     }
@@ -671,10 +688,10 @@ async function build() {
     if (menu) say(`${menuSha}  menu_background.mod.png`);
     if (own) say(`${ownSha}  own_menus.pack`);
     if (IN_CAR) {
-      const files = [...m.files.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : []), ...(own ? [['own_menus.pack', own, ownSha]] : [])];
+      const files = [...names.map((n) => [n + '.mod.kzb', built[n], shas[n]]), ...(boot ? [['boot.canim', boot, bootSha]] : []), ...(menu ? [['menu_background.mod.png', menu, menuSha]] : []), ...(own ? [['own_menus.pack', own, ownSha]] : [])];
       say('Sending to the MMI …');
       bar.step('send');
-      await install(m.id, files, (n, all) => bar.at(n / all));
+      await install(m.id, files, m.files.filter((n) => !built[n]), (n, all) => bar.at(n / all));
       sentToMmi('Your look is on its way');
       say('Sent.');
       return;

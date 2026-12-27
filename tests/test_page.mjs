@@ -254,6 +254,20 @@ async function car() {
   check('the bar shows the car that was chosen last', !await p.$eval('#loadBar', (e) => e.hidden));
   await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('its originals are in the backup', ['CARMENU', 'MAINWIZARD', 'MEKKA_COMPASS', 'OPS'].every((n) => sha(readFileSync(join(dirs.backup, n + '_AU276.kzb'))) === sha(readFileSync(`${ROOT}files/${n}_AU276.orig.kzb`))));
+  // an A3 whose parking aid belongs to another mod: it stays, the other screens get the look
+  writeFileSync(join(dirs.unit, 'OPS_AU373.kzb'), "another mod's");
+  await p.select('#model', 'AU373'); await p.waitForFunction(() => /^Parking aid: changed by another mod/.test(document.getElementById('carState').textContent)); await p.ready();
+  check("another mod's file: the page says so, the other pictures are there", !await p.$eval('#stays', (e) => e.hidden) && !/Parking aid/.test(await p.text('pics')) && /Main menu/.test(await p.text('pics')));
+  if (process.env.SHOTS) { await p.$eval('#pics', (e) => e.scrollIntoView()); await wait(1500); await p.screenshot({ path: process.env.SHOTS + '/stays.png' }); }
+  await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
+  check("another mod's file: sent", !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
+  await ended;
+  const part = readFileSync(join(dirs.look, 'order.txt'), 'utf8');
+  check("another mod's file: not in the order", part.startsWith('CAR AU373') && part.trim().endsWith('DO install end') && (part.match(/^MSHA /gm) || []).length === 3 && !part.includes('OPS'), part);
+  out = ''; server = start(); server.stdout.on('data', (d) => { out += d; }); ended = new Promise((ok) => server.on('exit', ok));
+  while (!/PIN: \d+/.test(out)) await wait(100);
+  await p.goto(`http://mmi.test:${port}/`); await login(/PIN: (\d+)/.exec(out)[1]);
+  await p.waitForFunction(() => window.a4); await p.select('#model', 'AU276'); await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
   await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]'); await p.tap('#menus [data-v=silhouette]');
@@ -266,6 +280,22 @@ async function car() {
   check('the files are those of the order', sums.every(([n, h]) => sha(readFileSync(join(dirs.look, n + '.mod.kzb'))) === h) && order.includes('BSHA boot ' + sha(readFileSync(join(dirs.look, 'boot.canim')))));
   check('the own menus', order.includes('OWNSHA own ' + sha(readFileSync(join(dirs.look, 'own_menus.pack')))), order.join(' | '));
   check('a light kept from v1.5-beta5 is dropped', !order.some((l) => l.startsWith('MENUSHA')) && !readdirSync(dirs.look).includes('menu_background.mod.png'), order.join(' | '));
+
+  // a ready-made look on the Tools page: the allroad's, whose parking aid is the Avant's file; then the A3's without its parking aid
+  for (const [id, names] of [['AU496', ['MEKKA_COMPASS_AU496', 'OPS_AU492', 'ARA_AU496', 'CARMENU_AU496', 'MAINWIZARD_AU496']], ['AU373', ['MEKKA_COMPASS_AU373', 'CARMENU_AU373', 'MAINWIZARD_AU373']]]) {
+    const { zipSync } = await import('../web/vendor/fflate.js'), zip = join(T, id + '.zip');
+    writeFileSync(zip, zipSync(Object.fromEntries(names.map((n) => [`mod/a4carmenu/${n}.mod.kzb`, new Uint8Array(readFileSync(`${ROOT}files/${n}.orig.kzb`))])), { level: 0 }));
+    out = ''; server = start(); server.stdout.on('data', (d) => { out += d; }); ended = new Promise((ok) => server.on('exit', ok));
+    while (!/PIN: \d+/.test(out)) await wait(100);
+    await p.goto(`http://mmi.test:${port}/`); await login(/PIN: (\d+)/.exec(out)[1]); await p.goto(`http://mmi.test:${port}/web/tools.html`);
+    await p.waitForFunction(() => !document.getElementById('tools').hidden);
+    await (await p.$('#lookzip')).uploadFile(zip); await p.waitForFunction(() => document.getElementById('lookState').textContent);
+    check(`ready-made look, ${id}: taken`, !await p.$eval('#lookPut', (e) => e.hidden), await p.text('lookState'));
+    await p.click('#lookPut'); await p.waitForFunction(() => /on its way|Not installed/.test(document.getElementById('lookState').textContent));
+    check(`ready-made look, ${id}: sent`, /on its way/.test(await p.text('lookState')), await p.text('lookState'));
+    await ended; const got = readFileSync(join(dirs.look, 'order.txt'), 'utf8');
+    check(`ready-made look, ${id}: the order`, got.startsWith('CAR ' + id) && (got.match(/^MSHA (\S+)/gm) || []).map((l) => l.slice(5)).sort().join() === [...names].sort().join(), got);
+  }
   await p.close();
 }
 

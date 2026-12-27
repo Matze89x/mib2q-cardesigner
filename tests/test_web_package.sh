@@ -59,7 +59,7 @@ if [ -f "$ROOT/files/CARMENU_AU491.orig.kzb" ]; then
     check "sedan restored" "$(orig "$SEDAN")" yes
     check "Avant still installed" "$(all "$T/web/mod")" yes
     # one car's file is unknown: the other car is still saved
-    rm -rf "$T/card/a4carmenu_backup"; echo other > "$T/unit/OPS_AU491.kzb"
+    rm -rf "$T/card/a4carmenu_backup"; echo other > "$T/unit/CARMENU_AU491.kzb"
     for n in $NAMES; do cp "$ROOT/files/$n.orig.kzb" "$T/unit/$n.kzb"; done
     echo backup > "$T/card/mod/a4carmenu/MODE"
     check "backup, sedan unknown rc" "$(run)" 1
