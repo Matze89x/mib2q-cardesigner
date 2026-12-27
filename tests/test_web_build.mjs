@@ -290,7 +290,9 @@ if (part('light')) {
     const c = open(id), silver = (d, n) => { let k = 0; for (let i = 0; i < d.length; i += n) if (d[i + 3] >= 200 && Math.max(d[i], d[i + 1], d[i + 2]) > 110 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 28) k++; return k; };
     for (const name of Object.keys(m.doors)) {
       const { img } = c.image(name), on = doorPicture(img, m.doors[name], { ...DEFAULTS, blackOptic: true }), off = doorPicture(img, m.doors[name], { ...DEFAULTS, blackOptic: false });
-      check(`${id} ${name.split('/')[1]}: silver trim goes black, only with the black optic`, silver(on, 4) < 0.25 * silver(img.data, 4) && silver(off, 4) === silver(img.data, 4), `${silver(img.data, 4)} ${silver(on, 4)} ${silver(off, 4)}`);
+      const was = silver(img.data, 4), a = silver(on, 4), b = silver(off, 4), kinds = new Set(m.doors[name].map(([k]) => k)), trim = ['chrome', 'dark', 'trim'].some((k) => kinds.has(k)), own = [...kinds].some((k) => k === 'grey' || k === 'paint');
+      // trims go black with the black optic only; what is left of the silver car ('grey') goes in every look, its painted parts ('paint') get the colour
+      check(`${id} ${name.split('/')[1]}: ${trim ? 'silver trim goes black, only with the black optic' : 'the silver car goes in every look'}`, trim ? a < 0.25 * was && (own ? b <= was && b > 2 * a : b === was) : a === b && b <= was && off.some((v, i) => v !== img.data[i]), `${was} ${a} ${b}`);
     }
   }
   // right-hand drive: pictures of the car's other side. The door is in the car's paint, or see-through with the 3D car's door behind it; the trims are dark with the black optic only
@@ -616,7 +618,19 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   check(`${m.label} page pictures`, !bad, bad);
   check(`${m.label} pages: all layers known`, !unknownLayers(car, pages), unknownLayers(car, pages));
   check(`${m.label} materials`, ['Exterior', 'Glas', 'Interior', 'Tires'].every((k) => car.mesh(k).subs.every((s) => s.mat < 400 && (car.mats[s.mat] || s.mat < 300))));
-  check(`${m.label} size in drive select`, Math.abs(car.driveScale() - (m.scene?.[0] === 'Q' ? 0.9 : m.scene === 'A3' ? 1.1 : 0.936)) < 1e-3, car.driveScale());
+  check(`${m.label} size in drive select`, Math.abs(car.drivePose().s - (m.scene?.[0] === 'Q' ? 0.9 : m.scene === 'A3' ? 1.1 : 0.936)) < 1e-3, car.drivePose());
+  if (m.scene === 'A3') check(`${m.label} place in drive select`, car.drivePose().turn === 53 && Math.abs(car.drivePose().t[2] + 2.7) < 1e-3, car.drivePose());
+  if (m.scene === 'A3') {      // seen in the emulator: the car is drawn at 1.1, every page has its own place on the narrower screen, sedan and Cabriolet have clips of their own
+    const p = Object.fromEntries(pages.map((q) => [q.id, q])), own = { AU371: 70, AU375: 70 }[m.id] || 100;
+    check(`${m.label} pages: size and place`, pages.every((q) => q.size === 1.1 && Number.isFinite(q.x0)) && p.ACC.x0 === 160 && p.Einparkhilfe.x0 === 185, [p.ACC.size, p.ACC.x0, p.Einparkhilfe.x0]);
+    check(`${m.label} height by itself`, Math.abs(car.rideHeight() - (m.id === 'AU370' ? 0.04 : 0)) < 1e-6, car.rideHeight());
+    check(`${m.label} pages: its own clips`, p.ACC.body[0] === own, p.ACC.body);
+    // the cleaned pictures: on the ACC page nothing grey is left of the silver car, the green waves stay as they are
+    const name = p.ACC.overlays[0].img, was = car.image(name).img, now = doorPicture(was, m.doors[name], { ...DEFAULTS, blackOptic: true }), { width: w, channels: ch } = was;
+    let green = 0, changed = 0, left = 0; const boxes = m.doors[name].map(([, o]) => o);
+    for (let i = 0; i < now.length; i += ch) { const d = was.data, x = (i / ch) % w, y = Math.floor(i / ch / w), waves = d[i + 1] > d[i] + 60; if (waves) { green++; if (Math.abs(d[i + 1] - now[i + 1]) > 2) changed++; } else if (now[i] > 60 && boxes.some(([[a, b], , [c, e]]) => x > a + 1 && x < c - 1 && y > b + 1 && y < e - 1)) left++; }
+    check(`${m.label} ACC picture without the silver car`, green > 300 && !changed && !left, [green, changed, left]);
+  }
   const plain = optionsFor(m, { ...DEFAULTS, wheels: 'a4' }), polish = retouchPictures(car), mine = new CarFile(await buildCarmenu(files[name], m, plain, baseCar(files[name], m, plain, null, wheels)), m);
   check(`${m.label} pictures that polish the silver car are empty`, polish.length === { AU276: 8, AU426: 1, AU736: 1, AU493: 4, AU494: 1, AU495: 5, AU496: 1, AU370: 8, AU371: 6, AU373: 7, AU375: 6 }[m.id], polish.length);
   check(`${m.label} no page loses its own picture`, pages.every((p) => p.overlays.every((o) => !!o.retouch === polish.includes(o.img))), pages.flatMap((p) => p.overlays.filter((o) => !!o.retouch !== polish.includes(o.img)).map((o) => p.id + ' ' + o.img)).join());

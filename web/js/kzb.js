@@ -172,11 +172,12 @@ export class CarFile {
   /** where drive select's reflections are looked up from: [body, glass] (render.js adds what the car's node adds) */
   driveReflections() { return ['Exterior', 'Glas'].map((_, i) => this.prop(this.model.nodes[i], 'ReflectionAdjustment_DS').slice(0, 3)); }
 
-  /** how large drive select shows the car: the Q models a little smaller than the A4 and A5 */
-  driveScale() {
+  /** how drive select places the car: {s: size, turn, t}. The Q models are a little smaller than the A4 and A5; the A3's stand further back and turned differently */
+  drivePose() {
     const s = this.model.scene || 'B9', gyro = `/Scenes/${s}_driveSelect/Gyro`, size = (n) => this.prop(n, P.SRT)[1];
-    if (!this.exists(gyro)) { const objects = `/Scenes/${s}_driveSelect/DriveselectObjects`; return size(objects) * size(objects + '/B9_instance'); }       // the A3 has no tilt display
-    return size(gyro) * size(`${gyro}/Gyro_back/Disk/plate_pivot/DriveselectObjects/${s}_instance`);
+    if (this.exists(gyro)) return { s: size(gyro) * size(`${gyro}/Gyro_back/Disk/plate_pivot/DriveselectObjects/${s}_instance`) };
+    const objects = `/Scenes/${s}_driveSelect/DriveselectObjects`, at = this.prop(objects, P.SRT);       // the A3 has no tilt display
+    return { s: at[1] * size(objects + '/B9_instance'), turn: at[5], t: at.slice(7, 10) };
   }
 
   rideHeight() { return this.prop(this.model.nodes[0], P.SRT)[8]; }

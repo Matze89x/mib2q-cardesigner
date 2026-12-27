@@ -248,7 +248,7 @@ let comparing = false, picturesLater = 0;
 function repaint() {
   if (!car || !shown || comparing) return;
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
-  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), driveRefl: driveShine(car, opts), lights: lamps(car, opts), ...cubesFor(opts) });
+  preview.setLook({ materials: materials(car, opts), dy: car.rideHeight() - lowerUnits(opts, model), driveRefl: driveShine(car, opts), lights: lamps(car, opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
   picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => { showBoot(opts); showMenus(); }, 250); }, 200);
 }
@@ -425,7 +425,7 @@ function start() {
   preview.setMeshes?.(Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((m) => [m, car.mesh(m)])));
   const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights: lamps(car, opts), driveScale: car.driveScale(), driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights: lamps(car, opts), drivePose: car.drivePose(), screen: model.screen, driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'), slant: car.slantOf('grid_new'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });

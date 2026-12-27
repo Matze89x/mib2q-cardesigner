@@ -356,7 +356,7 @@ export function doorPicture(img, outlines, opts) {
 export function pageFor(page, opts, model) {
   const shine = opts && page.bodyAt && model?.pageShine?.[page.id];
   if (shine) page = { ...page, body: page.body.map((v, i) => v + shine[i]) };
-  const low = lowerUnits(opts, model), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
+  const low = lowerUnits(opts, model) * (page.size || 1), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
   if (!page.at || (!low && !back)) return page;
   const middle = back && inScene(page, [0, 0.7, 0]).map((v, i) => page.pos[i] + v - PAGE.eye[i]);
   return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v + (back && back * middle[i]))) };

@@ -460,9 +460,9 @@ export class Preview {
 
   /** takes the pictures of the other screens in the present look, as cpuCamera in carpics.js */
   photographer(car, model, blackOptic) {
-    const { look } = this, materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
-    return { dy: look.dy, small: model.small, view: (name, w, h, dy = look.dy) => {
-      this.look = { ...look, materials: materials[+fully(model, name)], dy };
+    const { look } = this, rise = car.rideHeight(), low = look.dy - rise, materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
+    return { dy: low, small: model.small, view: (name, w, h, dy = low) => {
+      this.look = { ...look, materials: materials[+fully(model, name)], dy: dy + rise };
       const scene = viewScene(car, model, name, h, dy);
       try { return { ...this.photo(scene, w, h, name === 'MAINWIZARD0'), lift: scene.lift }; } finally { this.look = look; }
     } };
@@ -525,21 +525,20 @@ export class Preview {
         refl: { body: eye, glass: eye } };          // no screen of the MMI: real reflections, they move as you turn
     }
     if (this.viewName === 'driveSelect' && this.drive) {
+      const pose = this.look.drivePose || {};
       // right-aligned part of the screen, like the car menu's pages
-      const w = Math.min(PAGE.w, Math.max(PAGE.fw, PAGE.fh * aspect)), h = w / aspect;
-      const win = { w, h, x0: PAGE.w - w, y0: PAGE.h / 2 - h / 2 }, top = win.y0 - PAGE.y, k = (2 * Math.tan(deg(DRIVE.fov / 2)) * n) / DRIVE.w;
+      const win = this.window(aspect, this.look.screen?.drive), { w, h } = win, top = win.y0 - PAGE.y, k = (2 * Math.tan(deg(DRIVE.fov / 2)) * n) / DRIVE.w;
       const proj = frustum((win.x0 - DRIVE.cx) * k, (win.x0 + w - DRIVE.cx) * k, (DRIVE.cy - top - h) * k, (DRIVE.cy - top) * k, n, f);
-      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(DRIVE.turn), s: this.look.driveScale || DRIVE.scale, win, drive: true };
+      return { eye: DRIVE.eye, C: DRIVE.cam, proj, lights: 'driveSelect', R: mat3RotY(pose.turn || DRIVE.turn), s: pose.s || DRIVE.scale, ...(pose.t && { t: pose.t }), win, drive: true };
     }
     if (this.viewName === 'carMenu' && this.page && this.scene) {
       const P = this.page, R = euler(P.rot);
       // right-aligned part of the screen, as high as the screen, at least as wide as the page's frame
-      const w = Math.min(PAGE.w, Math.max(PAGE.fw, PAGE.fh * aspect)), h = w / aspect;
-      const win = { w, h, x0: PAGE.w - w, y0: PAGE.h / 2 - h / 2 };
+      const win = this.window(aspect, P.x0), { w, h } = win, s = P.size || 1;
       const tx = Math.tan(deg(PAGE.fov / 2)) * n, k = (2 * tx) / PAGE.w;
-      const proj = frustum((win.x0 - PAGE.w / 2) * k, tx, -(h / 2) * k, (h / 2) * k, n, 1200);
-      return { eye: PAGE.eye, C: PAGE.cam, proj, lights: 'carMenu', R, s: 1, t: P.pos, win, refl: refl(P.body, P.glass),
-        lamps: this.look.lights.carMenu.map((l, i) => ({ ...l, pos: apply(R, P.lights[i].pos, P.pos), att: P.lights[i].att })) };
+      const proj = frustum((win.x0 - PAGE.w / 2) * k, (win.x0 + w - PAGE.w / 2) * k, -(h / 2) * k, (h / 2) * k, n, 1200);
+      return { eye: PAGE.eye, C: PAGE.cam, proj, lights: 'carMenu', R, s, t: P.pos, win, refl: refl(P.body, P.glass),
+        lamps: this.look.lights.carMenu.map((l, i) => ({ ...l, pos: apply(R, P.lights[i].pos.map((v) => v * s), P.pos), att: P.lights[i].att })) };
     }
     const v = VIEWS[this.viewName];
     // the MMI's projection (800x480, fov vertical), cut to the crop; widened to the canvas' aspect
@@ -551,6 +550,12 @@ export class Preview {
     x0 = cx - w / 2; x1 = cx + w / 2; y0 = cy - h / 2; y1 = cy + h / 2;
     const l = (x0 / 400 - 1) * tx, r = (x1 / 400 - 1) * tx, t = (1 - y0 / 240) * ty, b = (1 - y1 / 240) * ty;
     return { eye: v.eye, C: v.cam, proj: frustum(l, r, b, t, n, f), lights: v.lights, R: mat3RotY(v.turn), s: v.scale };
+  }
+
+  /** the part of the scene that is shown, right-aligned. The A3's screen is 800 wide: from: where it begins there */
+  window(aspect, from = 0) {
+    const S = this.look.screen, most = S ? S.w : PAGE.w, w = Math.min(most, Math.max(PAGE.fw, PAGE.fh * aspect)), h = w / aspect;
+    return { w, h, x0: from + most - w, y0: PAGE.h / 2 - h / 2 };
   }
 
   draw() {
@@ -565,7 +570,7 @@ export class Preview {
 
     if (cam.drive) this.drawDrive(cam.win, false); else if (cam.win) this.drawFloor(cam, vp); else this.drawStudio(cam, vp);
     const page = cam.win && !cam.drive ? this.page : {};
-    if (!page.hidden) this.drawCar(page.shift ? { ...cam, t: apply(cam.R, page.shift.car, cam.t) } : cam, vp, this.parts);
+    if (!page.hidden) this.drawCar(page.shift ? { ...cam, t: apply(cam.R, page.shift.car.map((v) => v * cam.s), cam.t) } : cam, vp, this.parts);
     if (cam.drive) this.drawDrive(cam.win, true); else if (cam.win) this.drawOverlays(cam.win);
   }
 
@@ -610,7 +615,7 @@ export class Preview {
     const gl = this.gl;
     if (!top) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (!top) this.sprite('drivefloor', win, -PAGE.x, 0, PAGE.w, 548);
+    if (!top) this.sprite('drivefloor', win, -PAGE.x + (this.look.screen ? this.look.screen.drive - (PAGE.w - this.look.screen.w) / 2 : 0), 0, PAGE.w, 548);
     for (const o of this.drive) if ((o.kind === 'top') === top) this.sprite(o.key, win, DRIVE.x + o.x, DRIVE.y + o.y, o.w, o.h, o.kind === 'shadow' ? 1 : 0);
     gl.disable(gl.BLEND);
   }
@@ -626,13 +631,13 @@ export class Preview {
     const far = mul4(vp, model(mul3(euler([rx, ry, rz]), mat3RotY(-ry)), 1, cam.t));
     const [y0, y1] = [27 - 35, 27 + 35], z = 250, x = -450;
     this.textured('scene_horizon', far, [x, y1, z, 0, 0, x, y0, z, 0, 1, x, y0, -z, 1, 1, x, y1, z, 0, 0, x, y0, -z, 1, 1, x, y1, -z, 1, 0]);
-    if (!this.page.hidden) this.drawCar({ ...cam, t: apply(cam.R, this.page.shift.mirror, cam.t) }, vp, [this.mirror]);
+    if (!this.page.hidden) this.drawCar({ ...cam, s: 1, t: apply(cam.R, this.page.shift.mirror, cam.t) }, vp, [this.mirror]);
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const { floor, shadow, pole } = this.page.shift, at = ({ pos }, R = cam.R, s = 1) => mul4(vp, model(R, s, apply(cam.R, pos, cam.t)));
     this.textured('scene_grid', at(floor, cam.R, floor.size[0]), this.gridBuf, { gain: 0.92, count: this.gridCount });
     if (this.page.id === 'Serviceintervalle') {          // the lifting platform's column
       const [w, h] = pole.size.map((v) => v / 2);
-      this.textured('scene_pole', at(pole, mul3(cam.R, euler(pole.rot))), [-w, h, 0, 0, 0, -w, -h, 0, 0, 1, w, -h, 0, 1, 1, -w, h, 0, 0, 0, w, -h, 0, 1, 1, w, h, 0, 1, 0]);
+      this.textured('scene_pole', at({ pos: pole.pos.map((v) => v * cam.s) }, mul3(cam.R, euler(pole.rot)), cam.s), [-w, h, 0, 0, 0, -w, -h, 0, 0, 1, w, -h, 0, 1, 1, -w, h, 0, 0, 0, w, -h, 0, 1, 1, w, h, 0, 1, 0]);
     }
     const { shade = 1 } = this.page;
     if (shade && this.page.id !== 'Oelstand') {
