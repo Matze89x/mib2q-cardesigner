@@ -160,8 +160,10 @@ async function exact() {
     const looks = id === 'AU492' ? LOOKS : [LOOKS[k % 4], LOOKS[(k + 1) % 4]];
     // (again: Chrome can take the graphics memory away in between, when the computer has a lot to do; then nothing that was drawn counts)
     for (const look of looks) for (let again = 0, lost = true; lost; again++) {
-      await p.goto(url); await p.evaluate((c, o) => { localStorage.setItem('a4carmenu.car', c); localStorage.setItem('a4carmenu.opts', JSON.stringify(o)); }, id, look);
+      await p.goto(url); await p.waitForFunction(() => window.a4); await p.evaluate((c, o) => { localStorage.setItem('a4carmenu.car', c); localStorage.setItem('a4carmenu.opts', JSON.stringify(o)); }, id, look);
       await p.reload(); await p.ready();
+      // the first time the browser may not have stored all files yet, and the page takes a car that it has whole: then once more
+      if (await p.$eval('#model', (e) => e.value) !== id && again < 3) { console.log(`${id}: not stored yet, once more`); continue; }
       const { points, ...r } = await p.evaluate(async (car, small) => {
         const T = await import('../tests/exact_view.js'), B = await import('./js/build.js'), { viewsFor } = await import('./js/carpics.js'), { MODELS } = await import('./js/models.js');
         const q = window.a4.preview, m = MODELS[car], get = async (n) => new Uint8Array(await (await fetch(`../files/${n}.orig.kzb`)).arrayBuffer());
@@ -185,6 +187,7 @@ async function exact() {
       lost = await p.evaluate(() => window.lost > 0 || window.a4.preview.gl.isContextLost());
       if (lost && again < 3) { console.log(`${id}: the graphics memory was taken away, once more`); continue; }
       check(`${id}: all of it drawn`, !lost); lost = false;
+      const shown = await p.$eval('#model', (e) => e.value); check(`${id}: the page shows this car`, shown === id, shown);
       // seen in what the MMI hands to its graphics chip for these two cars
       const want = { AU492: { body: '18.2 -6.4 134.5', glass: '-20 9 26' }, AU736: { body: '34.2 23.1 41', glass: '0 0 80' } }[id];
       if (want) check(`${id}: drive select's reflections are looked up from where the MMI does`, points.body === want.body && points.glass === want.glass, JSON.stringify(points));
@@ -239,6 +242,20 @@ async function car() {
   check('the bar shows the car that was chosen last', !await p.$eval('#loadBar', (e) => e.hidden));
   await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('its originals are in the backup', ['CARMENU', 'MAINWIZARD', 'MEKKA_COMPASS', 'OPS'].every((n) => sha(readFileSync(join(dirs.backup, n + '_AU276.kzb'))) === sha(readFileSync(`${ROOT}files/${n}_AU276.orig.kzb`))));
+  // an A3 whose parking aid belongs to another mod: it stays, the other screens get the look
+  writeFileSync(join(dirs.unit, 'OPS_AU373.kzb'), "another mod's");
+  await p.select('#model', 'AU373'); await p.waitForFunction(() => /^Parking aid: changed by another mod/.test(document.getElementById('carState').textContent)); await p.ready();
+  check("another mod's file: the page says so, the other pictures are there", !await p.$eval('#stays', (e) => e.hidden) && !/Parking aid/.test(await p.text('pics')) && /Main menu/.test(await p.text('pics')));
+  if (process.env.SHOTS) { await p.$eval('#pics', (e) => e.scrollIntoView()); await wait(1500); await p.screenshot({ path: process.env.SHOTS + '/stays.png' }); }
+  await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
+  check("another mod's file: sent", !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
+  await ended;
+  const part = readFileSync(join(dirs.look, 'order.txt'), 'utf8');
+  check("another mod's file: not in the order", part.startsWith('CAR AU373') && part.trim().endsWith('DO install end') && (part.match(/^MSHA /gm) || []).length === 3 && !part.includes('OPS'), part);
+  out = ''; server = start(); server.stdout.on('data', (d) => { out += d; }); ended = new Promise((ok) => server.on('exit', ok));
+  while (!/PIN: \d+/.test(out)) await wait(100);
+  await p.goto(`http://mmi.test:${port}/`); await login(/PIN: (\d+)/.exec(out)[1]);
+  await p.waitForFunction(() => window.a4); await p.select('#model', 'AU276'); await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
   await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]');

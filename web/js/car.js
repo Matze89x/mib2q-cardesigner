@@ -45,8 +45,9 @@ export async function original(name, progress = () => {}) {
   return out;
 }
 
-/** sends the look and starts the installer. files: [[name, bytes, sha256]]; progress(sent, all) in bytes */
-export async function install(car, files, progress) {
+/** sends the look and starts the installer. files: [[name, bytes, sha256]]; left: names of the files that belong to another mod
+ *  and stay; progress(sent, all) in bytes */
+export async function install(car, files, left, progress) {
   const all = files.reduce((n, [, b]) => n + b.length, 0);
   let sent = 0;
   for (const [name, bytes, sha] of files) {
@@ -58,7 +59,7 @@ export async function install(car, files, progress) {
     sent += bytes.length;
   }
   const has = (name) => (files.some(([n]) => n === name) ? 1 : 0);
-  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}`);
+  await order('/install', `car=${car}&boot=${has('boot.canim')}&menu=${has('menu_background.mod.png')}${left.length ? '&left=' + left.join(',') : ''}`);
 }
 export const restore = (car) => order('/restore', `car=${car}`);
 

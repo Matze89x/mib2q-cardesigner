@@ -641,6 +641,7 @@ export async function buildAll(originals, model, wheels, opts, log = () => {}, s
   const out = {}, carmenu = originals['CARMENU_' + model.id];
   const { base, camera } = prepare(originals, model, wheels, opts);
   for (const [file, name] of Object.entries(model.fileOf)) {
+    if (file !== 'CARMENU' && !originals[name]) { log(name + ': left as it is'); continue; }          // another mod's, see app.js
     log(name);
     if (file !== 'CARMENU') step(file);
     out[name] = file === 'CARMENU' ? await buildCarmenu(carmenu, model, opts, base, log, step)

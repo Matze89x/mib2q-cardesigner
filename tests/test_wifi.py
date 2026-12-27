@@ -118,6 +118,7 @@ for p, b in (('/look/../evil', b'x'), ('/look/order.txt', b'x'), ('/look/custom.
              ('/look/OPS_AU491.mod.kzb', b''), ('/look/boot.canim', b''), ('/look/menu_background.mod.png', b''), ('/look/menu_background.png', b'x')):
     check('not taken: ' + p, s.ask('PUT', p, b)[0] == 400)
 check('nothing written', os.listdir(LOOK) == [] and not os.path.exists(T + '/evil'), os.listdir(LOOK))
+check('install: the car menu cannot be left out', s.ask('POST', '/install', 'car=AU492&boot=0&left=CARMENU_AU492,OPS_AU492,ARA_AU492,MEKKA_COMPASS_AU492,MAINWIZARD_AU492')[0] == 409)
 check('install without files', s.ask('POST', '/install', 'car=AU492&boot=0')[0] == 409)
 check('install, unknown car', s.ask('POST', '/install', 'car=AU999')[0] == 400)
 new = {f: os.urandom(50000 if f == 'CARMENU' else 3000) for f in FILES}
@@ -302,7 +303,19 @@ for n in ('MEKKA_COMPASS', 'OPS', 'CARMENU', 'MAINWIZARD'):
     src = re.sub(r'(        %s_AU370\) OSHA=)[0-9a-f]{64}' % n, lambda m: m[1] + hashlib.sha256(body).hexdigest(), src)
 open(T + '/card/mod/custom3.sh', 'w').write(src)
 r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
-check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
+check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and 'FAILED' not in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
+# the same unit in backup mode: only the A3's are looked at, so it ends well and does not call the A4's a failure
+open(T + '/card/mod/a4carmenu/MODE', 'w').write('backup\n')
+r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
+check('installer: backup on an A3', r.returncode == 0 and 'DONE' in r.stdout and 'FAILED' not in r.stdout and 'A3 3-door' in r.stdout, r.stdout[-600:] + r.stderr)
+open(T + '/card/mod/a4carmenu/MODE', 'w').write('wifi\n')
+# the same A3 with another mod's parking aid: it starts, says so, and does not take it for Audi's
+import shutil
+shutil.rmtree(T + '/card/a4carmenu_backup')
+open(unit3 + '/OPS_AU370.kzb', 'w').write("another mod's")
+r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
+check("installer: another mod's file does not stop the card", 'PIN' in r.stdout and 'FAILED' not in r.stdout and 'AU492' not in r.stdout and 'OPS_AU370: left as it is' in r.stdout
+      and os.path.exists(T + '/card/a4carmenu_backup/CARMENU_AU370.kzb') and not os.path.exists(T + '/card/a4carmenu_backup/OPS_AU370.kzb'), r.stdout[-900:] + r.stderr)
 os.remove(T + '/card/mod/custom3.sh')
 # the whole script: status for the Tools page, the helper beside the server, and a restart from the phone
 AUDI = ROOT + '/files/'
