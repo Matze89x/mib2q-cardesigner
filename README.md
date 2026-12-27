@@ -122,7 +122,7 @@ best with a few screenshots from the Tools page. A different model or firmware? 
 [only the backup](docs/install.md#2-copy-the-original-files-from-your-car-backup-mode), which changes nothing, and
 [post its log](https://github.com/wrngwrld/mmi-car-customizer/issues/new?template=my-car.yml).
 
-> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer, the A3s **v1.8.2**, from
+> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer, the A3s **v1.8.3**, from
 > [Releases](https://github.com/wrngwrld/mmi-car-customizer/releases).
 
 ## Before you start
