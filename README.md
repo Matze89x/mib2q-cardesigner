@@ -55,6 +55,19 @@ oval tailpipes and the wider body.
 
 ![Front and rear of an A4 Avant with the standard, S line and RS4 bumpers](docs/img/bumpers.jpg)
 
+## Coming in v1.9: your own menus
+
+![Eight main menus with a black A4 Avant in them: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
+
+*Audi's own MMI software with the new menus, running on a computer.*
+
+Eight designs in place of Audi's menus, drawn from your car in your look. The indicators flash along with the real ones. Settings, drive
+select, car settings, radio and media follow the design, and you change it in the MMI at any time. Audi's own menus stay one of the choices.
+
+**You can try it now as a test version:** [v1.9-beta6](https://github.com/wrngwrld/mmi-car-customizer/releases/tag/v1.9-beta6). It needs the
+firmware `MHI2Q_ER_AUG22_P5092` (MU1329), so it is not for the A3 and S3. An earlier test version has run in one real car, an A4 Avant. Make the
+[rescue card](https://github.com/wrngwrld/mmi-car-customizer/blob/develop/rescue_card/README.md) of that version first: older ones do not remove the menus.
+
 ## Where you see it
 
 ![One look on all screens: car menu and drive select, boot animation, main menu, navigation compass, parking aid, trailer assist](docs/img/screens.jpg)
