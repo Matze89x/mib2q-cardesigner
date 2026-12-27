@@ -8,7 +8,8 @@
 #   mod/a4carmenu/MODE = backup   -> only copy the unit's original files to the card (changes nothing on the
 #                                    unit; for the customizer, works without any .kzb on the card)
 #
-# Only for MHI2Q_ER_AUG22_P5092 (MU1329): every file on the unit must be exactly the original
+# For MHI2Q_ER_AUG22_P5092 (MU1329) and, for the A3 / S3 (8V), MHI2_ER_AU37x_P5089 (MU1326; its car files are in the folder
+# HMISystemEvoHighScale, found by itself): every file on the unit must be exactly the original
 # or exactly one of our modified ones (SHA-256), otherwise nothing is changed.
 # Before the first install the unit's own files are saved to <card>/a4carmenu_backup/.
 # Writes go to a temporary name, are checked, and only then replace the real file.
@@ -28,10 +29,12 @@ TDIR=${A4_TDIR:-/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh}
 if [ -z "${A4_TDIR:-}" ] && [ ! -d /mnt/app/eso/hmi/lsd ] && [ -d /net/mmx/mnt/app/eso/hmi/lsd ]; then
     exec on -f mmx /bin/sh "$D/custom.sh" ${1+"$@"}
 fi
+# The A3 / S3's firmware keeps the car files in the folder of the smaller screen (800 x 480)
+if [ -z "${A4_TDIR:-}" ] && [ ! -d "$TDIR" ] && [ -d "${TDIR}Scale" ]; then TDIR=${TDIR}Scale; fi
 
 # The car this package is for (the customizer fills in the one that was chosen); backup mode copies all cars' files.
 CAR=AU492
-CARS="AU492 AU491 AU496 AU493 AU494 AU495 AU276 AU426 AU736"
+CARS="AU492 AU491 AU496 AU493 AU494 AU495 AU276 AU426 AU736 AU370 AU371 AU373 AU375"
 # car C: sets NAMES and LABEL. Compass, parking aid, trailer assist, car menu + drive select, main menu (needed at
 # start-up: last)
 car() {
@@ -39,6 +42,7 @@ car() {
     case $1 in
         AU496) NAMES="MEKKA_COMPASS_$1 OPS_AU492 ARA_$1 CARMENU_$1 MAINWIZARD_$1" ;;      # the allroad has no parking aid file of its own
         AU276) NAMES="MEKKA_COMPASS_$1 OPS_$1 CARMENU_$1 MAINWIZARD_$1" ;;                # no trailer assist
+        AU370|AU371|AU373|AU375) NAMES="MEKKA_COMPASS_$1 OPS_$1 CARMENU_$1 MAINWIZARD_$1" ;;      # the A3: no trailer assist
     esac
     case $1 in
         AU492) LABEL="A4 Avant" ;;
@@ -50,6 +54,10 @@ car() {
         AU276) LABEL="Q2" ;;
         AU426) LABEL="Q5" ;;
         AU736) LABEL="Q7" ;;
+        AU370) LABEL="A3 3-door" ;;
+        AU371) LABEL="A3 sedan" ;;
+        AU373) LABEL="A3 Sportback" ;;
+        AU375) LABEL="A3 Cabriolet" ;;
     esac
 }
 car $CAR
@@ -59,7 +67,7 @@ DONOR=CARMENU_AU493
 DSHA=345aae679ff08f628111e69cb6ec9bd90a8db1f5a9dd83ecedd2b33781b056a3
 # Audi's boot animations for these cars (backup mode copies them for the customizer), and the one the MMI plays:
 # only replaced if the package has one (boot.canim; BSHA is its SHA-256, filled in by the customizer).
-BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a A4_NavigationPlus:e21641490f3ae1c3951afa54db5640a6eb058d52cde86d04093c19ff848b4f5f A4_quattro_NavigationPlus:ab410373c46d6cf546698319b6df46155fe996f1a9c061179636c41c83a0122a A4_allroad_quattro_NavigationPlus:08c0d5485012e258212e48a2e814a426a1a688f55a6a2a54c473dfde3cf85a96 A5_NavigationPlus:db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460 A5_quattro_NavigationPlus:fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec Q2_NavigationPlus:ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f Q2_quattro_NavigationPlus:e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357 Q5_NavigationPlus:dee071cea6f4a9a287c898642bd00f5129a04def704df9c1ffef08b3befa0e9f Q5_quattro_NavigationPlus:08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722 Q7_quattro_NavigationPlus:66ff25992a3da6fd98e7a5bd82fbfbe6c7681ac47f7a8bef4374331420313e74"
+BOOTS="A4_avant_NavigationPlus:e32fb21b6e5090d074f6868b05003c72c3d90cd57aa1a3e0f05c2be857db3e1c A4_avant_quattro_NavigationPlus:4f94bf4561dba8cdbb5105ddf4a1b0818dfcea75a7540804df870a9be44b407a A4_NavigationPlus:e21641490f3ae1c3951afa54db5640a6eb058d52cde86d04093c19ff848b4f5f A4_quattro_NavigationPlus:ab410373c46d6cf546698319b6df46155fe996f1a9c061179636c41c83a0122a A4_allroad_quattro_NavigationPlus:08c0d5485012e258212e48a2e814a426a1a688f55a6a2a54c473dfde3cf85a96 A5_NavigationPlus:db75657b9a64eb1cb39181ef6b4c13cfe56864fa56fd43227bc80d69501d7460 A5_quattro_NavigationPlus:fc8b89795cf292458e0633fcaefffa684eb4b14e8926cfd2a31fa1e0e4964fec Q2_NavigationPlus:ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f Q2_quattro_NavigationPlus:e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357 Q5_NavigationPlus:dee071cea6f4a9a287c898642bd00f5129a04def704df9c1ffef08b3befa0e9f Q5_quattro_NavigationPlus:08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722 Q7_quattro_NavigationPlus:66ff25992a3da6fd98e7a5bd82fbfbe6c7681ac47f7a8bef4374331420313e74 A3_3_Tuerer_NavigationPlus:31603d70396ceb35d709fe42d013d0063eb59fc4e659d9275d76a9c924826c3b A3_3_Tuerer_quattro_NavigationPlus:1d34bdf0febd21bbfdfe823c3a596070b8e0e6dfe0f0aae946c774f76205e162 S3_3_Tuerer_quattro_NavigationPlus:684a4a07484e4e1e61950f4d50f5582a9259e5932540e122ee6136f6a2773b08 RS3_5_Tuerer_quattro_NavigationPlus:a016a864cfe3c52dc1b57189a8a8cdbdebbc2cb697ef2cc17d9f0fa91c848214 A3_5_Tuerer_gtron_NavigationPlus:4f0512db00609da00253710dc519ae9b414dff2de78a6c4a230b28ac4debc34e"
 BOOTDIR=${A4_BOOTDIR:-/mnt/app/eso/hmi/splashscreen}
 [ -d "$BOOTDIR" ] || BOOTDIR=/eso/hmi/splashscreen
 BOOTPLAY=${A4_BOOTPLAY:-/mnt/persist/var/splash.canim}
@@ -162,6 +170,39 @@ info() {
             MSHA= ;;
         MAINWIZARD_AU736) OSHA=6032d32baf14e45c63578c685fe24c582ecbaf86a25725afe0f374c4ffbdcbb5
             MSHA= ;;
+        # the A3 (the same files in the Harman MHI2 firmware P5089 and the Delphi one, which has no M.I.B.)
+        MEKKA_COMPASS_AU370) OSHA=d19b344d6ec3afd707775afc6dac19f8a33c43356b8c8b7090732e25eecff6ba
+            MSHA= ;;
+        OPS_AU370) OSHA=ac220c96e39c15f48a53bc55ab3a83717bf926a79558259cfb903aae2871a65c
+            MSHA= ;;
+        CARMENU_AU370) OSHA=3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8
+            MSHA= ;;
+        MAINWIZARD_AU370) OSHA=607ba8698262bb1acfd82d04fe5706924c2455e4ffaead5bbaa5fa5a8fb0161f
+            MSHA= ;;
+        MEKKA_COMPASS_AU371) OSHA=d63857db302584bd565c1d26aa2a525dd7cb14fe7a19ae1d95e5bc15cf4851bf
+            MSHA= ;;
+        OPS_AU371) OSHA=06381929fb432dafaa84aa52172a80df64210c1dad58f708180c7eed59b7dad4
+            MSHA= ;;
+        CARMENU_AU371) OSHA=9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27
+            MSHA= ;;
+        MAINWIZARD_AU371) OSHA=d21eb45129d75b9c1844aa34b71056f652adaf8629b60bcea195f75d828f691d
+            MSHA= ;;
+        MEKKA_COMPASS_AU373) OSHA=6fdfd89ddaff4dbd77df2d15c5b7de723511e8eaa4893e633dfffcba290bb9c6
+            MSHA= ;;
+        OPS_AU373) OSHA=a070f73d5d080424ff048b31d28e9e306f0fe83842e96a047bb139b20452009a
+            MSHA= ;;
+        CARMENU_AU373) OSHA=2aa53aa0c6a7670a9fab5196a458bd277b2797b9100ab804288372f05785cddd
+            MSHA= ;;
+        MAINWIZARD_AU373) OSHA=a4edb38773d018dec856f4cb349ad8ac3ae391e71fdf173b673199a6ee558ac0
+            MSHA= ;;
+        MEKKA_COMPASS_AU375) OSHA=693dc8928e5547e3818f603cdde1363a8ac7bcd6e6493ba0cc59aaac5e7dc2b0
+            MSHA= ;;
+        OPS_AU375) OSHA=c4bc19d2f53bfff89a3d95ab2ed190ba9c6fb5712b64223b5c9481ce9d1c959b
+            MSHA= ;;
+        CARMENU_AU375) OSHA=3e83b326b2055e2936f95ad33a884af93296ad2f4dc95ca36ec618e33579b596
+            MSHA= ;;
+        MAINWIZARD_AU375) OSHA=94858ead60e3b1f963ba016baaa838608f730b02495fba513481fecb85407b6e
+            MSHA= ;;
     esac
     # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
@@ -211,6 +252,22 @@ info() {
         ARA_AU736) OLD="" ;;
         CARMENU_AU736) OLD="" ;;
         MAINWIZARD_AU736) OLD="" ;;
+        CARMENU_AU370) OLD="" ;;
+        MAINWIZARD_AU370) OLD="" ;;
+        OPS_AU370) OLD="" ;;
+        MEKKA_COMPASS_AU370) OLD="" ;;
+        CARMENU_AU371) OLD="" ;;
+        MAINWIZARD_AU371) OLD="" ;;
+        OPS_AU371) OLD="" ;;
+        MEKKA_COMPASS_AU371) OLD="" ;;
+        CARMENU_AU373) OLD="" ;;
+        MAINWIZARD_AU373) OLD="" ;;
+        OPS_AU373) OLD="" ;;
+        MEKKA_COMPASS_AU373) OLD="" ;;
+        CARMENU_AU375) OLD="" ;;
+        MAINWIZARD_AU375) OLD="" ;;
+        OPS_AU375) OLD="" ;;
+        MEKKA_COMPASS_AU375) OLD="" ;;
     esac
     # and whatever this card installed before (e.g. other colours made with the customizer)
     if [ -f "$INSTALLED" ]; then

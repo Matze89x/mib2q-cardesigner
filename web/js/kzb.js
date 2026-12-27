@@ -172,10 +172,12 @@ export class CarFile {
   /** where drive select's reflections are looked up from: [body, glass] (render.js adds what the car's node adds) */
   driveReflections() { return ['Exterior', 'Glas'].map((_, i) => this.prop(this.model.nodes[i], 'ReflectionAdjustment_DS').slice(0, 3)); }
 
-  /** how large drive select shows the car: the Q models a little smaller than the A4 and A5 */
-  driveScale() {
+  /** how drive select places the car: {s: size, turn, t}. The Q models are a little smaller than the A4 and A5; the A3's stand further back and turned differently */
+  drivePose() {
     const s = this.model.scene || 'B9', gyro = `/Scenes/${s}_driveSelect/Gyro`, size = (n) => this.prop(n, P.SRT)[1];
-    return size(gyro) * size(`${gyro}/Gyro_back/Disk/plate_pivot/DriveselectObjects/${s}_instance`);
+    if (this.exists(gyro)) return { s: size(gyro) * size(`${gyro}/Gyro_back/Disk/plate_pivot/DriveselectObjects/${s}_instance`) };
+    const objects = `/Scenes/${s}_driveSelect/DriveselectObjects`, at = this.prop(objects, P.SRT);       // the A3 has no tilt display
+    return { s: at[1] * size(objects + '/B9_instance'), turn: at[5], t: at.slice(7, 10) };
   }
 
   rideHeight() { return this.prop(this.model.nodes[0], P.SRT)[8]; }
@@ -190,7 +192,10 @@ export class CarFile {
   }
 
   /** how sharp a texture is kept where it is seen at a slant (anisotropy; 0: not at all) */
-  slantOf(name) { return this.dv.getFloat32(this.body('/Textures/' + name)[0] + 20, true); }
+  slantOf(name) {
+    const at = this.exists('/Textures/' + name) ? this.body('/Textures/' + name)[0] : this.texturesOf('Gridtexture/' + name + '.png')[0];      // the A3's has another name
+    return this.dv.getFloat32(at + 20, true);
+  }
 
   /** a picture's width, without unpacking it (PNG) */
   widthOf(name) { return this.dv.getUint32(this.body(IMAGES + (this.model.images[name] || name))[0] + 16); }

@@ -31,7 +31,7 @@ export const DEFAULTS = {
 };
 
 /** how dark Audi's windows are: the A5's are lighter */
-export const stockTint = (model) => model.tint || 0.6;
+export const stockTint = (model) => model.tint ?? 0.6;
 
 /** do two cars have the same rim in their files? */
 const sameRim = (a, b) => { const design = (id) => ({ AU491: 'AU492', AU496: 'AU492', AU494: 'AU493', AU495: 'AU493' }[id] || id); return design(a) === design(b); };
@@ -91,7 +91,7 @@ function materialEdits(opts, model) {
     [MAT.PAINT, P.AMBIENT, p.ambient], [MAT.PAINT, P.DIFFUSE, p.diffuse], [MAT.PAINT, P.CUBEMAP, p.cube], [MAT.PAINT, P.SPECULAR, p.lamps],
     ...(model.cladding ? [] : [      // cars with cladding keep its matt grey
       ...(model.softTop ? [] : [[MAT.PLASTIC, P.DIFFUSE, [0.06, 0.06, 0.065]], [MAT.PLASTIC, P.CUBEMAP, Array(3).fill(model.front ? 0.04 : 0.2)]]),      // the A5s' grille bars are flat: more, and they are full of light patches; the Cabriolet's roof is of it
-      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches: matt
+      [MAT.PLASTIC_DARK, P.DIFFUSE, [0.03, 0.03, 0.034]], ...(model.front && !model.darkGrille ? [] : [[MAT.PLASTIC_DARK, P.CUBEMAP, [0.35, 0.35, 0.35]]])]),        // in the A5 it is also in the wheel arches: matt; the A3's grille is of it
     ...(model.mats?.[362] ? [[362, P.AMBIENT, p.ambient], [362, P.DIFFUSE, p.diffuse], [362, P.CUBEMAP, p.cube], [362, P.SPECULAR, p.lamps]] : []),      // the Q5's edge below the rear window
     ...(model.windows || [MAT.GLASS]).map((id) => [id, P.GLASS_OPACITY, [opts.windowTint]]),
     // the Q models' windows have much stronger lights on them, which look like fog: the A4's values
@@ -306,7 +306,20 @@ export function doorPicture(img, outlines, opts) {
       for (let i = top * w; i < Math.min(h, bottom) * w; i++) { const t = clamp01((i % w - from) / (to - from)); if (t < 1) for (let c = 0; c < ch; c++) out[ch * i + c] = Math.round(out[ch * i + c] * t * t * (3 - 2 * t)); }
       continue;
     }
-    if ((what === 'trim' || what === 'dark') && !opts.blackOptic) continue;
+    if ((what === 'trim' || what === 'dark' || what === 'chrome') && !opts.blackOptic) continue;
+    if (what === 'chrome') {                                   // the A3's pictures: Audi's silver trim lines only (bright, no colour, solid), not the red-ringed symbol
+      let rx = 0, ry = 0, rn = 0;
+      for (let i = 0; i < w * h; i++) { const p = ch * i; if (alpha && out[p + 3] > 200 && out[p] > 150 && out[p + 1] < 60 && out[p + 2] < 60) { rx += i % w; ry += Math.floor(i / w); rn++; } }
+      const [cx, cy] = rn > 40 ? [rx / rn, ry / rn] : [-1e4, -1e4];
+      polyMask(w, h, [outline], 1, 0.25).forEach((m, i) => {
+        const p = ch * i;
+        if (!m || !alpha || out[p + 3] < 200) return;
+        const mx = Math.max(out[p], out[p + 1], out[p + 2]);
+        if (mx < 110 || mx - Math.min(out[p], out[p + 1], out[p + 2]) > 28 || Math.hypot(i % w - cx, Math.floor(i / w) - cy) < 28) return;
+        for (let c = 0; c < 3; c++) out[p + c] = Math.round(out[p + c] * 0.22);
+      });
+      continue;
+    }
     if (what === 'grille' && !opts.blackOptic && (opts.bumpers || 'a4') === 'a4') continue;      // Audi's own grille: a black one or another bumper's lies below
     if (what === 'solid') {                                    // see-through in Audi's picture, but the paint would shine through
       polyMask(w, h, [outline], 1, 0.6).forEach((m, i) => { if (m) out[ch * i + n] = Math.max(out[ch * i + n], Math.round(255 * m)); });
@@ -340,7 +353,7 @@ export function doorPicture(img, outlines, opts) {
 export function pageFor(page, opts, model) {
   const shine = opts && page.bodyAt && model?.pageShine?.[page.id];
   if (shine) page = { ...page, body: page.body.map((v, i) => v + shine[i]) };
-  const low = lowerUnits(opts, model), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
+  const low = lowerUnits(opts, model) * (page.size || 1), back = page.covered && opts.bumpers && opts.bumpers !== 'a4' ? BACK : 0;
   if (!page.at || (!low && !back)) return page;
   const middle = back && inScene(page, [0, 0.7, 0]).map((v, i) => page.pos[i] + v - PAGE.eye[i]);
   return { ...page, pos: inScene(page, [0, low, 0]).map((v, i) => Math.fround(page.pos[i] + v + (back && back * middle[i]))) };
@@ -478,10 +491,10 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
   for (const node of model.nodes) {
     const [off] = car.record(node, P.SRT);
     const srt = Array.from({ length: 10 }, (_, i) => src.dv.getFloat32(off + 4 * i, true));
-    if (srt.slice(1, 4).some((v) => Math.abs(v) !== 1) || srt.slice(7, 10).some((v) => v !== 0)) {
+    if (srt.slice(1, 4).some((v) => Math.abs(v) !== 1) || srt[7] !== 0 || srt[9] !== 0) {
       throw new Error(node + ': unexpected transform');
     }
-    car.dv.setFloat32(off + 32, -lower, true);
+    car.dv.setFloat32(off + 32, srt[8] - lower, true);      // the A3 three-door sits 0.04 up from the ground by itself
   }
   if (model.driveShine) model.nodes.forEach((node, i) => {                  // body, glass and inside, first left-hand then right-hand drive
     if (!car.has(node, 'ReflectionAdjustment_DS')) return;

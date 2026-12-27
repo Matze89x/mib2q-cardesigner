@@ -33,7 +33,7 @@ export function viewScene(car, model, name, h = 0, low = 0) {
   let lift = 0;
   if (low && LIFTED.includes(name)) {
     const { positions: p, count } = car.mesh('Exterior'), [, u, f] = rows, y = (v, a) => v[0] * a[0] + v[1] * a[1] + v[2] * a[2] + v[3];
-    for (let i = 0; i < count; i++) { const a = [p[3 * i], p[3 * i + 1] + low, p[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); }
+    for (let i = 0; i < count; i++) { const a = [p[3 * i], p[3 * i + 1] + low + car.rideHeight(), p[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); }
   }
   return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my - lift, lift,
     lights: car.lights('carMenu').map((l, i) => ({ ...l, pos: at(page.lights[i].pos), att: page.lights[i].att })),
@@ -71,7 +71,7 @@ export const fully = (model, name) => name === 'MAINWIZARD0' && !!model.menuShin
  */
 export function cpuCamera(car, model, look, blackOptic) {
   const S = [1024, 2048].find((q) => look.atlasBW.length === q * q || look.atlasBW.length === 3 * q * q);
-  const { atlasBW, cube, cubeWindow, cubeSoft, dy } = look;
+  const { atlasBW, cube, cubeWindow, cubeSoft, dy } = look, rise = car.rideHeight();      // the A3 three-door's body sits a little up by itself
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
   const materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
   const drawn = { rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
@@ -79,7 +79,7 @@ export function cpuCamera(car, model, look, blackOptic) {
   return { dy, small: model.small, view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, soft, lift, ...scene } = viewScene(car, model, name, h, low);
     const turn = (p) => [R[0] * p[0] + R[1] * p[1] + R[2] * p[2], R[3] * p[0] + R[4] * p[1] + R[5] * p[2], R[6] * p[0] + R[7] * p[1] + R[8] * p[2]];
-    const drawing = drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, materials: materials[+fully(model, name)], cube: soft ? cubeSoft : cube, dy: low }, scene: { ...scene, eye, turn,
+    const drawing = drawCar({ meshes, w, h, ss: w * h < 40000 ? 4 : w * h < 100000 ? 3 : 2, look: { ...drawn, materials: materials[+fully(model, name)], cube: soft ? cubeSoft : cube, dy: low + rise }, scene: { ...scene, eye, turn,
       place: (p) => { const q = turn(p); return [q[0] + t[0], q[1] + t[1], q[2] + t[2]]; },
       project: (p) => {
         const a = p[0] - eye[0], b = p[1] - eye[1], c = p[2] - eye[2], z = -(K[2] * a + K[5] * b + K[8] * c);

@@ -29,13 +29,13 @@ except ImportError:
 
 ADDRESS, PORT, SECONDS, WEB, BACKUP, LOOK = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]
 UNIT, BOOTS = (sys.argv + ['', ''])[7:9]         # the MMI's own files: only read, for cars that are not in the backup yet
-CARS = ('AU492', 'AU491', 'AU496', 'AU493', 'AU494', 'AU495', 'AU276', 'AU426', 'AU736')
+CARS = ('AU492', 'AU491', 'AU496', 'AU493', 'AU494', 'AU495', 'AU276', 'AU426', 'AU736', 'AU370', 'AU371', 'AU373', 'AU375')
 FILES = ('MEKKA_COMPASS', 'OPS', 'ARA', 'CARMENU', 'MAINWIZARD')
 
 
 def files_of(car):
-    """the names of a car's files: the allroad shares the Avant's parking aid, the Q2 has no trailer assist"""
-    return [f + '_' + ('AU492' if car == 'AU496' and f == 'OPS' else car) for f in FILES if car != 'AU276' or f != 'ARA']
+    """the names of a car's files: the allroad shares the Avant's parking aid, the Q2 and the A3 have no trailer assist"""
+    return [f + '_' + ('AU492' if car == 'AU496' and f == 'OPS' else car) for f in FILES if f != 'ARA' or car not in ('AU276', 'AU370', 'AU371', 'AU373', 'AU375')]
 
 
 KZB = [n + '.kzb' for c in CARS for n in files_of(c)]
@@ -43,7 +43,9 @@ ORIGINALS = KZB + [
     n + '.canim' for n in ('A4_avant_NavigationPlus', 'A4_avant_quattro_NavigationPlus', 'A4_NavigationPlus',
                            'A4_quattro_NavigationPlus', 'A4_allroad_quattro_NavigationPlus', 'A5_NavigationPlus',
                            'A5_quattro_NavigationPlus', 'Q2_NavigationPlus', 'Q2_quattro_NavigationPlus',
-                           'Q5_NavigationPlus', 'Q5_quattro_NavigationPlus', 'Q7_quattro_NavigationPlus')] + ['menu_background.png']      # this one: saved by custom.sh
+                           'Q5_NavigationPlus', 'Q5_quattro_NavigationPlus', 'Q7_quattro_NavigationPlus',
+                           'A3_3_Tuerer_NavigationPlus', 'A3_3_Tuerer_quattro_NavigationPlus',
+                           'S3_3_Tuerer_quattro_NavigationPlus', 'RS3_5_Tuerer_quattro_NavigationPlus', 'A3_5_Tuerer_gtron_NavigationPlus')] + ['menu_background.png']      # this one: saved by custom.sh
 TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8',
          'json': 'application/json', 'woff2': 'font/woff2'}
 CARD = LOOK + '/..'

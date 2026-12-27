@@ -18,7 +18,7 @@ needed on the card). The background of the menus is put back if Audi's is on the
    - a folder `a4carmenu/` in the card root with Audi's five original files, named exactly:
      `MAINWIZARD_AU492.orig.kzb`, `CARMENU_AU492.orig.kzb`, `MEKKA_COMPASS_AU492.orig.kzb`,
      `OPS_AU492.orig.kzb`, `ARA_AU492.orig.kzb`. Another car: the same names with its code
-     (sedan `AU491`, allroad `AU496` with `OPS_AU492`, A5 `AU493` `AU494` `AU495`, Q2 `AU276` without `ARA`, Q5 `AU426`, Q7 `AU736`). Several cars' files can be on it.
+     (sedan `AU491`, allroad `AU496` with `OPS_AU492`, A5 `AU493` `AU494` `AU495`, Q2 `AU276` without `ARA`, Q5 `AU426`, Q7 `AU736`, A3 `AU370` `AU371` `AU373` `AU375` without `ARA`, from v1.8 on). Several cars' files can be on it.
      From the installer's backup (`a4carmenu_backup/` on your M.I.B. card, made with `MODE` = `backup`):
      copy the five files and add `.orig` before `.kzb` (`CARMENU_AU492.kzb` -> `CARMENU_AU492.orig.kzb`).
      Only if you installed coloured light with v1.5-beta5: `menu_background.png` from the same backup too, under that name.

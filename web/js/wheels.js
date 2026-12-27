@@ -207,7 +207,7 @@ export function lean(bytes, model, opts, dy) {
   if (!slope) return bytes;
   const out = Uint8Array.from(bytes), dv = new DataView(out.buffer), src = new CarFile(bytes, model), L = src.meshLayout(TIRES), T = src.mesh(TIRES), E = src.mesh('Exterior');
   const centre = wheelCentres(T, MAT.RUBBER), wide = T.positions.reduce((q, v, i) => (i % 3 === 2 ? Math.max(q, v) : q), 0);
-  const shift = {}, tilt = {}, limit = {}, behind = {};
+  const shift = {}, tilt = {}, limit = {}, behind = {}, rise = src.rideHeight();
   for (const k of ['-11', '11']) {                               // the front and the rear wheel on the side z > 0
     const [cx, cy] = centre[k], n = Math.ceil((2.6 * cy) / CELL), x0 = cx - 1.3 * cy, skin = new Float32Array(n * n).fill(-9), wheel = new Float32Array(n * n).fill(-9);
     // the outermost point of each cell of a side view (paint), or the highest of a view from above (over)
@@ -231,7 +231,7 @@ export function lean(bytes, model, opts, dy) {
       for (let i = 0; i < indices.length; i += 3) {
         const v = [indices[i], indices[i + 1], indices[i + 2]], p = v.map((q) => corner(E, q));
         if (!near(p) || (p[0][2] + p[1][2] + p[2][2]) / 3 < wide - 0.22 || v.reduce((q, a) => q + E.normals[3 * a + 2] / 3, 0) < 0.45) continue;      // the outside of the wing, not the arch behind it
-        for (const q of p) q[1] += dy;
+        for (const q of p) q[1] += dy + rise;
         paint(skin, p);
       }
     }
@@ -258,7 +258,7 @@ export function lean(bytes, model, opts, dy) {
       for (let i = 0; i < indices.length; i += 3) {
         const v = [indices[i], indices[i + 1], indices[i + 2]], p = v.map((q) => corner(E, q));
         if (!near(p) || Math.min(p[0][1], p[1][1], p[2][1]) < cy || v.reduce((q, a) => q + E.normals[3 * a + 1] / 3, 0) < 0.12) continue;
-        over(roof, p.map(([x, y, z]) => [x, z, y + dy]));
+        over(roof, p.map(([x, y, z]) => [x, z, y + dy + rise]));
       }
     }
     limit[axle] = (x, z) => { let y = 9; for (let a = -4; a <= 4; a += 2) for (let b = -4; b <= 4; b += 2) { const X = Math.floor((x - x0) / CELL) + a, Z = Math.floor(z / CELL) + b, r = X >= 0 && Z >= 0 && X < n && Z < zn ? roof[Z * n + X] : -9; if (r > 0) y = Math.min(y, r); } return y - 7 * GAP; };

@@ -18,8 +18,8 @@ driver's seat.
 **[Which cars](#which-cars)** ·
 **[Undo it](#undo)**
 
-> **For one firmware only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7. You need an SD card with
-> M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
+> **For two firmwares only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7, or with
+> `MHI2_ER_AU37x_P5089_MU1326`, in an A3 or S3 (8V). You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
 
 ## This is what it looks like in the car
 
@@ -40,7 +40,7 @@ screenshots from the car: they match nearly pixel for pixel.
 |---|---|
 | **Paint** | eight presets or any colour, from satin to high gloss, with weak or strong reflections |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
-| **Rims** | nine designs in every size from 17 to 23 inch (Q2 to 22, Q5 and Q7 to 24) |
+| **Rims** | nine designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
@@ -82,7 +82,7 @@ Change it as often as you like, or tap *Put Audi's originals back*. The page can
 
 ## Which cars
 
-![The nine cars in different looks](docs/img/cars.jpg)
+![Nine of the cars in different looks](docs/img/cars.jpg)
 
 | Car | Rims | Lower by up to | State |
 |---|---|---|---|
@@ -90,15 +90,16 @@ Change it as often as you like, or tap *Put Audi's originals back*. The page can
 | A4 sedan (B9) | 17 to 23 inch | 20 cm (RS4: 17) | built and checked on a computer |
 | A4 allroad (B9) | 17 to 23 inch | 19 cm | built and checked on a computer |
 | A5 Sportback, Coupé, Cabriolet (F5) | 17 to 23 inch | 17 cm | built and checked on a computer |
+| A3 / S3 three-door, sedan, Sportback, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
 | Q2 | 17 to 22 inch | 24 cm | built and checked on a computer |
 | Q5 (FY) | 18 to 24 inch | 25 cm | built and checked on a computer |
 | Q7 (4M) | 20 to 24 inch | 31 cm | built and checked on a computer |
 
-Left- and right-hand drive. Not the plug-in hybrids of the Q5 and Q7 (e-tron): they have a car menu file of their own.
+Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron): they have a car menu file of their own.
 
 ![Audi drive select with each of the nine cars, every one in its own paint and rims](docs/img/cars-mmi.jpg)
 
-*All nine cars in Audi's own MMI software, running on a computer. Only the A4 Avant has been tried in a real car so far.*
+*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant has been tried in a real car so far.*
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
@@ -109,7 +110,7 @@ best with a few screenshots from the Tools page. A different model or firmware? 
 [only the backup](docs/install.md#2-copy-the-original-files-from-your-car-backup-mode), which changes nothing, and
 [post its log](https://github.com/wrngwrld/mmi-car-customizer/issues/new?template=my-car.yml).
 
-> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer from
+> **Which version?** Every car besides the A4 Avant and sedan, and the Tools page, need **v1.5** or newer, the A3s **v1.8**, from
 > [Releases](https://github.com/wrngwrld/mmi-car-customizer/releases).
 
 ## Before you start

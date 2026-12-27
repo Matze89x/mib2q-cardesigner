@@ -284,8 +284,20 @@ if (part('light')) {
     for (let i = 0; i < out.length; i += img.channels) if (img.data[i] > 100 && Math.abs(img.data[i] - img.data[i + 2]) < 12 && out[i + 2] > out[i] + 40) blue++;
     check(id + ' head-up display page: nothing turns blue', blue === 0, blue);
   }
+  // the A3's pages: Audi's silver trim lines go black with the black optic (and stay with it off), the red-ringed symbol stays
+  for (const [id, m] of Object.entries(MODELS)) {
+    if (m.scene !== 'A3') continue;
+    const c = open(id), silver = (d, n) => { let k = 0; for (let i = 0; i < d.length; i += n) if (d[i + 3] >= 200 && Math.max(d[i], d[i + 1], d[i + 2]) > 110 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 28) k++; return k; };
+    for (const name of Object.keys(m.doors)) {
+      const { img } = c.image(name), on = doorPicture(img, m.doors[name], { ...DEFAULTS, blackOptic: true }), off = doorPicture(img, m.doors[name], { ...DEFAULTS, blackOptic: false });
+      const was = silver(img.data, 4), a = silver(on, 4), b = silver(off, 4), kinds = new Set(m.doors[name].map(([k]) => k)), trim = ['chrome', 'dark', 'trim'].some((k) => kinds.has(k)), own = [...kinds].some((k) => k === 'grey' || k === 'paint');
+      // trims go black with the black optic only; what is left of the silver car ('grey') goes in every look, its painted parts ('paint') get the colour
+      check(`${id} ${name.split('/')[1]}: ${trim ? 'silver trim goes black, only with the black optic' : 'the silver car goes in every look'}`, trim ? a < 0.25 * was && (own ? b <= was && b > 2 * a : b === was) : a === b && b <= was && off.some((v, i) => v !== img.data[i]), `${was} ${a} ${b}`);
+    }
+  }
   // right-hand drive: pictures of the car's other side. The door is in the car's paint, or see-through with the 3D car's door behind it; the trims are dark with the black optic only
   for (const [id, m] of Object.entries(MODELS)) {
+    if (!m.fileOf.MAINWIZARD || m.scene === 'A3') continue;      // the A3 has no right-hand drive pages
     const c = open(id), hud = carPages(c).find((p) => p.id === 'HUD'), layers = Object.keys(c.entries).filter((n) => /\/overlays\/(HUD|Belegung_Lenkradtaste)[^/]*RHD[^/]*$/.test(n));
     if (m.cladding && id !== 'AU496') check(id + ' head-up display page: a lowered car is raised, also with right-hand drive', hud.at?.every(Number.isFinite) && hud.rhd?.at.every(Number.isFinite));
     let grey = '', trims = 0, late = 0;
@@ -525,9 +537,10 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) if (part('pictur
 
 /** the layers of a car menu file that lie on the pages and that nothing here knows: a page has its picture, and what polishes Audi's silver car is emptied */
 const unknownLayers = (car, pages) => {
-  const known = new Set([...pages.flatMap((p) => p.overlays.map((o) => o.img)), ...retouchPictures(car)]), at = `/Layers/carMenu_${car.model.scene || 'B9'}_root/carMenue_complete_offscreen/overlays/`;
+  const known = new Set([...pages.flatMap((p) => p.overlays.map((o) => o.img)), ...retouchPictures(car)]), at = `/Layers/carMenu_${car.model.layers || car.model.scene || 'B9'}_root/carMenue_complete_offscreen/overlays/`;
   const strange = Object.keys(car.entries).filter((p) => p.startsWith(at) && !/_RHD$|\/(Verbrauchstatistik|WeicheMaske)$/.test(p) && car.has(p, 'ImageLayerTexture') && car.layerPicture(p) && !known.has(car.layerPicture(p)));
-  return [...strange.map((p) => p.slice(at.length)), ...pages.filter((p) => p.overlays.every((o) => o.retouch) && !['0_Default_Position', 'Solardach'].includes(p.id)).map((p) => p.id + ' without a picture')].join();
+  return [...strange.map((p) => p.slice(at.length)), ...pages.filter((p) => (p.overlays.length || car.model.scene !== 'A3') && p.overlays.every((o) => o.retouch) &&      // the A3 cabriolet has no head-up display picture
+     !['0_Default_Position', 'Solardach'].includes(p.id)).map((p) => p.id + ' without a picture')].join();
 };
 // every car: its files are found by name, the names in models.js fit, and every look can be built
 if (part('cars')) {
@@ -574,8 +587,17 @@ if (part('cars')) {
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
 
+// the A3s: next to what keeps Audi's colours the windscreen's pillar is painted to its end, and the mirrors' glass is not
+for (const [id, pillar, mirror] of [['AU370', [905, 1631], [1460, 1980]], ['AU373', [901, 1626]], ['AU375', null, [1175, 1658]]]) if (part('car-' + id)) {
+  try {
+    const m = MODELS[id], region = atlasMasks(new CarFile(new Uint8Array(readFileSync(`${root}files/CARMENU_${id}.orig.kzb`)), m)), at = ([x, y]) => region[y * 2048 + x];
+    if (pillar) check(`${m.label}: windscreen pillar painted`, at(pillar) === 1, at(pillar));
+    if (mirror) check(`${m.label}: mirror glass not painted`, at(mirror) === 0, at(mirror));
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+}
+
 // the cars that came later: their files, places and pictures
-const PAGE_COUNT = { AU496: 35, AU493: 36, AU494: 36, AU495: 36, AU276: 27, AU426: 40, AU736: 43 };
+const PAGE_COUNT = { AU496: 35, AU493: 36, AU494: 36, AU495: 36, AU276: 27, AU426: 40, AU736: 43, AU370: 29, AU371: 29, AU373: 29, AU375: 29 };
 for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-' + m.id)) {
   const { createHash } = await import('node:crypto'), read = (p) => readFileSync(root + p, 'utf8');
   const installer = read('sd_package/mod/custom.sh'), server = read('wifi_card/server.py'), rescue = read('rescue_card/Launcher/stuff.sh');
@@ -585,7 +607,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   check(`${m.label} is a car of the installer and the server`, new RegExp(`\nCARS=".*\\b${m.id}\\b`).test(installer) && installer.includes(`        ${m.id}) LABEL=`) && server.includes(`'${m.id}'`));
   for (const n of m.bootFiles) check(`${n} in the installer and the server`, installer.includes(`${n}:${m.bootSums[n]}`) && server.includes(`'${n}'`));
   const strange = optionsFor(m, { ...DEFAULTS, lowerCm: 99, bumpers: 'rs4', wheels: 'a5', boot: 'a4', rimSize: 17, windowTint: 0.1 }), sizes = m.rims || SIZES;
-  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && (m.front ? strange.wheels === (['AU493', 'AU494', 'AU495'].includes(m.id) ? 'a4' : 'rA5') : strange.wheels === 'a5') && strange.lowerCm === lowest(m).max && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === stockTint(m));
+  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && (m.front ? strange.wheels === (['AU493', 'AU494', 'AU495'].includes(m.id) ? 'a4' : 'rA5') : strange.wheels === 'a5') && strange.lowerCm === lowest(m).max && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === Math.max(stockTint(m), 0.1));
   let files;
   try { files = Object.fromEntries([...m.files.map((n) => [n, n + '.orig.kzb']), ...m.bootFiles.map((n) => [n, n + '.canim'])].map(([n, f]) => [n, new Uint8Array(readFileSync(`${root}files/${f}`))])); } catch { console.log('skip ' + m.label + ': no files'); continue; }
   for (const n of m.files) check(`${n}: checksum, size on the rescue card`, createHash('sha256').update(files[n]).digest('hex') === m.sums[n] && rescue.includes(`${n}:${files[n].length}`));
@@ -596,9 +618,21 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   check(`${m.label} page pictures`, !bad, bad);
   check(`${m.label} pages: all layers known`, !unknownLayers(car, pages), unknownLayers(car, pages));
   check(`${m.label} materials`, ['Exterior', 'Glas', 'Interior', 'Tires'].every((k) => car.mesh(k).subs.every((s) => s.mat < 400 && (car.mats[s.mat] || s.mat < 300))));
-  check(`${m.label} size in drive select`, Math.abs(car.driveScale() - (m.scene?.[0] === 'Q' ? 0.9 : 0.936)) < 1e-3, car.driveScale());
+  check(`${m.label} size in drive select`, Math.abs(car.drivePose().s - (m.scene?.[0] === 'Q' ? 0.9 : m.scene === 'A3' ? 1.1 : 0.936)) < 1e-3, car.drivePose());
+  if (m.scene === 'A3') check(`${m.label} place in drive select`, car.drivePose().turn === 53 && Math.abs(car.drivePose().t[2] + 2.7) < 1e-3, car.drivePose());
+  if (m.scene === 'A3') {      // seen in the emulator: the car is drawn at 1.1, every page has its own place on the narrower screen, sedan and Cabriolet have clips of their own
+    const p = Object.fromEntries(pages.map((q) => [q.id, q])), own = { AU371: 70, AU375: 70 }[m.id] || 100;
+    check(`${m.label} pages: size and place`, pages.every((q) => q.size === 1.1 && Number.isFinite(q.x0)) && p.ACC.x0 === 160 && p.Einparkhilfe.x0 === 185, [p.ACC.size, p.ACC.x0, p.Einparkhilfe.x0]);
+    check(`${m.label} height by itself`, Math.abs(car.rideHeight() - (m.id === 'AU370' ? 0.04 : 0)) < 1e-6, car.rideHeight());
+    check(`${m.label} pages: its own clips`, p.ACC.body[0] === own, p.ACC.body);
+    // the cleaned pictures: on the ACC page nothing grey is left of the silver car, the green waves stay as they are
+    const name = p.ACC.overlays[0].img, was = car.image(name).img, now = doorPicture(was, m.doors[name], { ...DEFAULTS, blackOptic: true }), { width: w, channels: ch } = was;
+    let green = 0, changed = 0, left = 0; const boxes = m.doors[name].map(([, o]) => o);
+    for (let i = 0; i < now.length; i += ch) { const d = was.data, x = (i / ch) % w, y = Math.floor(i / ch / w), waves = d[i + 1] > d[i] + 60; if (waves) { green++; if (Math.abs(d[i + 1] - now[i + 1]) > 2) changed++; } else if (now[i] > 60 && boxes.some(([[a, b], , [c, e]]) => x > a + 1 && x < c - 1 && y > b + 1 && y < e - 1)) left++; }
+    check(`${m.label} ACC picture without the silver car`, green > 300 && !changed && !left, [green, changed, left]);
+  }
   const plain = optionsFor(m, { ...DEFAULTS, wheels: 'a4' }), polish = retouchPictures(car), mine = new CarFile(await buildCarmenu(files[name], m, plain, baseCar(files[name], m, plain, null, wheels)), m);
-  check(`${m.label} pictures that polish the silver car are empty`, polish.length === { AU276: 8, AU426: 1, AU736: 1, AU493: 4, AU494: 1, AU495: 5, AU496: 1 }[m.id], polish.length);
+  check(`${m.label} pictures that polish the silver car are empty`, polish.length === { AU276: 8, AU426: 1, AU736: 1, AU493: 4, AU494: 1, AU495: 5, AU496: 1, AU370: 8, AU371: 6, AU373: 7, AU375: 6 }[m.id], polish.length);
   check(`${m.label} no page loses its own picture`, pages.every((p) => p.overlays.every((o) => !!o.retouch === polish.includes(o.img))), pages.flatMap((p) => p.overlays.filter((o) => !!o.retouch !== polish.includes(o.img)).map((o) => p.id + ' ' + o.img)).join());
   check(`${m.label} nothing of them is left`, polish.every((n) => mine.image(n).img.data.every((v) => v === 0)));
   check(`${m.label} windows as light as thought`, Math.abs(car.material((m.windows || [344])[0]).blend - stockTint(m)) < 1e-3);
@@ -606,15 +640,15 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   for (const [k, look] of looks.entries()) {
     const full = { ...DEFAULTS, ...look, boot: 'quattro' }, b = await buildAll(files, m, wheels, full), now = new CarFile(b[name], m), what = `${m.label} ${look.paint} ${look.wheels}`;
     check(`${what}: sizes, all files changed`, m.files.every((n) => b[n].length === files[n].length && b[n].some((v, i) => v !== files[n][i])));
-    check(`${what}: lowered`, Math.abs(now.rideHeight() + (full.lowerCm * 0.136 / 9) * (m.unit ? 668.4 / m.unit : 1)) < 1e-5, now.rideHeight());
+    check(`${what}: lowered`, Math.abs(now.rideHeight() - car.rideHeight() + (full.lowerCm * 0.136 / 9) * (m.unit ? 668.4 / m.unit : 1)) < 1e-5, now.rideHeight());
     const T = now.mesh('Tires'), T0 = car.mesh('Tires'), top = (g) => g.positions.reduce((q, v, i) => (i % 3 === 1 ? Math.max(q, v) : q), 0);
     check(`${what}: tyres keep their size`, Math.abs(top(T) - top(T0)) < 0.002 && T.positions.every(Number.isFinite), top(T) - top(T0));
     if (k) continue;
     const at = now.image('ATLAS').img, was = car.image('ATLAS').img, S = at.width, px = (x, y) => [0, 1, 2].map((c) => at.data[at.channels * (y * S + x) + c]);
-    const [x0, y0, x1, y1] = m.keep[0], cx = Math.round(((x0 + x1) / 3000) * S), cy = Math.round(((y0 + y1) / 3000) * S);
+    const [x0, y0, x1, y1] = m.keep[0] || [0, 0, 0, 0], cx = Math.round(((x0 + x1) / 3000) * S), cy = Math.round(((y0 + y1) / 3000) * S);
     let painted = 0, lamp = 0;
     for (let i = 0; i < S * S; i++) if (at.data[at.channels * i] > at.data[at.channels * i + 2] + 30) painted++;
-    for (let y = cy - 10; y < cy + 10; y++) for (let x = cx - 10; x < cx + 10; x++) { const c = px(x, y); if (Math.max(...c) !== Math.min(...c) || Math.abs(c[0] - was.data[y * S + x]) > 4) lamp++; }
+    for (let y = cy - 10; y < cy + 10 && m.keep[0]; y++) for (let x = cx - 10; x < cx + 10; x++) { const c = px(x, y); if (Math.max(...c) !== Math.min(...c) || Math.abs(c[0] - was.data[y * S + x]) > 4) lamp++; }
     check(`${what}: body painted, headlight not`, painted / S / S > 0.1 && painted / S / S < 0.45 && lamp === 0, `${(painted / S / S).toFixed(3)} ${lamp}`);
     check(`${what}: windows darker`, (m.windows || [344]).every((id) => Math.abs(now.material(id).blend - full.windowTint) < 1e-6));
     check(`${what}: drive select's first lamp is above the car or stronger, the preview has the same`, (([a], [b]) => (!m.driveLamp || (m.driveLamp.pos ? a.pos[1] === 60 : a.att > 1)) && JSON.stringify(a) === JSON.stringify({ ...b, att: Math.fround(b.att) }))(now.lights('driveSelect'), lamps(car, DEFAULTS).driveSelect));
@@ -635,7 +669,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     for (const boot of Object.keys(m.boot)) {
       const wasB = readAnimation(files[m.boot[boot]]), nowB = readAnimation(await bootFile(files, m, wheels, { ...full, boot })), d = nowB.images[1].data;
       let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 20) red++;
-      check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [800, 1000].every((x) => d[4 * (300 * 1024 + x)] === wasB.images[1].data[4 * (300 * 1024 + x)]), red);
+      check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [0.78, 0.97].map((k) => Math.round(k * wasB.images[1].w)).every((x) => d[4 * (300 * wasB.images[1].w + x)] === wasB.images[1].data[4 * (300 * wasB.images[1].w + x)]), red);
     }
   }
   // Audi has packed the textures of some cars to the last byte: light and satin paints have to fit as well, and not only very coarsely
@@ -782,6 +816,7 @@ if (part('kept')) for (const model of Object.values(MODELS)) {
 }
 // the main menu's picture is kept as Audi keeps it: colours multiplied with the alpha, or its edge is a dotted white line in the MMI
 if (part('kept')) for (const model of Object.values(MODELS)) {
+  if (!model.fileOf.MAINWIZARD) continue;
   const o = optionsFor(model, { ...DEFAULTS, paint: '#ffffff' }), read = (n) => new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
   const p = pictures(read(model.fileOf.MAINWIZARD), model, 'MAINWIZARD')[0], d = carPicture(pictureCamera(baseCar(read('CARMENU_' + model.id), model, o, () => null, wheels), model, o), model, p, false);
   let above = 0;

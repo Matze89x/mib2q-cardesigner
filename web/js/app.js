@@ -244,7 +244,7 @@ let comparing = false, picturesLater = 0;
 function repaint() {
   if (!car || !shown || comparing) return;
   preview.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1);
-  preview.setLook({ materials: materials(car, opts), dy: -lowerUnits(opts, model), driveRefl: driveShine(car, opts), lights: lamps(car, opts), ...cubesFor(opts) });
+  preview.setLook({ materials: materials(car, opts), dy: car.rideHeight() - lowerUnits(opts, model), driveRefl: driveShine(car, opts), lights: lamps(car, opts), ...cubesFor(opts) });
   clearTimeout(picturesLater);
   picturesLater = setTimeout(() => { if (comparing) return; showPage(opts); drawPictures(opts); picturesLater = setTimeout(() => showBoot(opts), 250); }, 200);
 }
@@ -253,6 +253,13 @@ function repaint() {
 
 let pageId = '0_Default_Position';
 let overlayCache = {};
+/** the A3's pictures keep their colours under the transparent parts (as they are in Audi's file); the preview mixes them in with the colours already multiplied */
+const flat = (img) => {
+  if (!model.straight || img.channels !== 4) return img;
+  const data = new Uint8Array(img.data);
+  for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) data[i + c] = Math.round((data[i + c] * data[i + 3]) / 255);
+  return { ...img, data };
+};
 /** the interior with its ambient lights on, as Materials/Ambientlight_overlay adds them; here all in red */
 const AMBIENT = [1, 0.07, 0.05];
 function ambient(off, light) {
@@ -268,13 +275,13 @@ function ambient(off, light) {
 function showPage(o) {
   const page = pages.find((p) => p.id === pageId);
   preview.setPage?.(pageFor(page, o, model), page.overlays.filter((l) => !(o && l.retouch)).map(({ img: name, x, y, turn, scale, light }) => {
-    let img = overlayCache[name] ||= car.image(name).img;
+    let img = overlayCache[name] ||= flat(car.image(name).img);
     if (light) img = overlayCache[light] ||= ambient(img, car.image(light).img);
     return { x, y, turn, scale, img: o && model.doors[name] ? { ...img, data: doorPicture(img, model.doors[name], o) } : img };
   }));
 }
 function showDrive() {
-  preview.setDrive?.(drive[$('mode').value].map(([name, x, y, kind]) => ({ img: overlayCache[name] ||= car.image(name).img, x, y, kind })));
+  preview.setDrive?.(drive[$('mode').value].map(([name, x, y, kind]) => ({ img: overlayCache[name] ||= flat(car.image(name).img), x, y, kind })));
 }
 function setView(v) {
   markSeg('views', v);
@@ -313,13 +320,14 @@ function showBoot(o, play = false) {
   if (!on) return;
   if (o && !shown) return;         // not ready yet
   const anim = o ? bootLook(originals, model, o.boot, preview.photographer(car, viewsFor(model, o.bumpers), o.blackOptic)) : readAnimation(originals[model.boot[opts.boot]]);
-  const { order, duration, alpha } = bootFrames(anim), g = $('bootCanvas').getContext('2d');
+  const { order, duration, alpha } = bootFrames(anim), { w: W, h: H } = anim.images[0], g = $('bootCanvas').getContext('2d');
+  Object.assign($('bootCanvas'), { width: W, height: H });        // the A3's screen is narrower
   for (const l of order) {
     l.canvas = new OffscreenCanvas(l.img.w, l.img.h);
     l.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(l.img.data), l.img.w, l.img.h), 0, 0);
   }
   const draw = (t) => {
-    g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480);
+    g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
     for (const l of order) { g.globalAlpha = alpha(l, t); g.drawImage(l.canvas, l.x - l.img.w / 2, l.y - l.img.h / 2); }
   };
   if (!play) { draw(duration); return; }
@@ -360,7 +368,7 @@ function start() {
   preview.setMeshes?.(Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((m) => [m, car.mesh(m)])));
   const rgb = car.image('ATLAS_RGB').img, sh = car.image(car.exists('/Resource Files/Images/Car_Tex/Schatten.png') ? 'Car_Tex/Schatten.png' : 'Car_Tex/car_Schatten.png').img;
   if (preview.look) preview.look.materials = null;          // nothing is drawn before the paint is there
-  preview.setLook({ ...cubesFor(opts), lights: lamps(car, opts), driveScale: car.driveScale(), driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
+  preview.setLook({ ...cubesFor(opts), lights: lamps(car, opts), drivePose: car.drivePose(), screen: model.screen, driveRefl: driveShine(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, shadow: { w: sh.width, h: sh.height, data: greyOf(sh) } });
   const pic = (name) => car.image(name).img;
   preview.setScene?.({ grid: car.mesh('newGrid'), reflection: car.mesh('Reflection'), slant: car.slantOf('grid_new'),
     images: { grid: pic('Gridtexture/grid_new.png'), horizon: pic('Gridtexture/horizon_new.png'), shade: pic('Overlays_AU491/WeicheMaske2.png'), shadow: sh, pole: pic('Overlays_AU491/Saule_rechts.png') } });
@@ -409,7 +417,7 @@ function syncControls() {
   Object.assign($('rimSize'), { min: (model.rims || SIZES).min, max: (model.rims || SIZES).max });
   $('bumpersField').hidden = !model.bumpers;
   for (const b of $('boot').querySelectorAll('button')) { b.hidden = b.dataset.v !== 'off' && !model.boot[b.dataset.v]; if (b.dataset.v !== 'off') b.textContent = model.bootLabels?.[b.dataset.v] || BOOT[b.dataset.v].label; }
-  $('bootField').hidden = !model.bootFiles.length;
+  $('bootField').hidden = !model.bootFiles.length; $('boot').classList.toggle('two', Object.keys(model.boot).length > 2);
   if (car && !haveDonor) opts.wheels = 'a4';       // not before the files are loaded
   markSeg('wheels', opts.wheels); markSeg('otherRims', opts.wheels);
   $('wheelsHint').textContent = OWN[opts.wheels]
