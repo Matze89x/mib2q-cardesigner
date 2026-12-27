@@ -52,6 +52,10 @@ screenshots from the car: they match nearly pixel for pixel.
 lights come on too. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), so they are not for the A3 and S3. An earlier test version has run
 **in one real car**, an A4 Avant; everything else has only run in Audi's own MMI software on a computer. Make the [rescue card](rescue_card/README.md) of v1.9 (or v1.9-beta1) or newer first: older ones do not remove them.
 
+![Eight main menus with a black A4 Avant in them: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
+
+*Audi's own MMI software with the new menus, running on a computer.*
+
 **Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
 
 ![The nine rims: Audi's from the A4, A5, Q2, Q5 and Q7, and 5-Y-spoke, Rotor, 5-twin-spoke and 10-Y-spoke](docs/img/rims.jpg)
