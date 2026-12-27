@@ -10,7 +10,7 @@ public class OwnStatusbarRendererHigh extends StatusbarRendererHigh {
         super.applyProperties(rc); last = this;
         try {
             if (words == null) words = getEALManager().createNode3D(node.getParent(), "own_status", 1f, 1f, node.getNodeIndex());
-            words.setVisible(true); words.setPosition(node.getX(), node.getY(), 0f); words.setOpacity(node.getOpacity());
+            words.setVisible(true); words.setPosition(0f, 0f, 0f); /* what stands on the bar has its places on the screen, not on the bar */ words.setOpacity(node.getOpacity());
             plates();
         } catch (Throwable t) { OwnTheme.fail("status", t); }
     }

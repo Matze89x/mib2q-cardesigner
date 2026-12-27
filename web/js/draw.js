@@ -37,10 +37,11 @@ function sampleCube(faces, size, x, y, z, out) {
  * {data: Float32Array RGBA 0..1, colours multiplied with the alpha; lamps: 0..1, how much of a pixel the headlights cover}.
  * meshes: {Exterior, Glas, Interior, Tires}; look: {materials, atlas, rgb, cube, cubeWindow (six faces each), dy}
  * look.knee: from this brightness on the paint gets brighter ever more slowly and keeps its colour, instead of ending in white
- * mark: the material that `lamps` stands for, if not the headlights' glass
+ * mark: the material (or several) that `lamps` stands for, if not the headlights' glass
  * scene: {place(p) -> scene, turn(n) -> scene, project(scene) -> [x, y, depth], eye, lights: [{pos, color, att}], body, glass}
  */
 export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGHT_GLASS }) {
+  const marks = [].concat(mark);
   const W = w * ss, H = h * ss, depth = new Float32Array(W * H).fill(Infinity), px = new Float32Array(4 * W * H), lamp = new Uint8Array(W * H);
   const { eye, lights } = scene, t3 = [0, 0, 0], shine = [0, 0, 0], drawn = [W, H, 0, 0];           // drawn: the part of the picture with something in it
   const pass = (glass) => {
@@ -94,7 +95,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
               if (z >= depth[o]) continue;
               a *= z; b *= z; c *= z;
               const mix = (arr, s, q) => a * arr[s * i + q] + b * arr[s * j + q] + c * arr[s * k + q];
-              if (mat === mark) lamp[o] = 1; else if (!glass) lamp[o] = 0;
+              if (marks.includes(mat)) lamp[o] = 1; else if (!glass) lamp[o] = 0;
               if (!glass) { depth[o] = z; sample(tex, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1), t3); }
               if (flat) { for (let q = 0; q < 3; q++) px[4 * o + q] = t3[q]; px[4 * o + 3] = 1; continue; }
               let nx = mix(nrm, 3, 0), ny = mix(nrm, 3, 1), nz = mix(nrm, 3, 2);

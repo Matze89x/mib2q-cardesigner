@@ -6,9 +6,10 @@ import java.util.*;
 /** What one of the MMI's lists holds, as plain words: the lines round the chosen one, where the choice stands (between two lines while it moves), the chosen line's value. */
 public class OwnRows {
     public static final int ROUND = 5;
-    public int count; public float here; public final Map text = new HashMap(), off = new HashMap();
+    public int count, focus; /* the line that more and slider belong to; the list may still be on its way there */ public float here; public final Map text = new HashMap(), off = new HashMap();
     /** of the chosen line: words beside it, or 0..1 for a slider, or a switch */
     public String more, often; public float slider = -1f; public int check = -1;
+    /** every line in sight that is a switch: 0 or 1 by its number */ public final Map checks = new HashMap();
     /** the line that is in force (the drive mode, the station), -1 if none */
     public int active = -1;
     private final MenuController menu;
@@ -22,9 +23,9 @@ public class OwnRows {
         boolean b = rows(even); if (b && info != null && (more == null || off.containsKey(new Integer(Math.round(here))))) { more = info; if (off.containsKey(new Integer(Math.round(here)))) { slider = -1f; check = -1; } } return b;
     }
     private boolean rows(boolean even) {
-        text.clear(); off.clear(); more = null; often = null; slider = -1f; check = -1;
+        text.clear(); off.clear(); checks.clear(); more = null; often = null; slider = -1f; check = -1;
         if (!even && menu instanceof NowPlayingMenuController && ((NowPlayingMenuController) menu).isNowPlayingActive() || menu.isComboBoxMenu() || menu.isSDSActive() || menu.hasMoveItem() || !menu.hasFocusedItem()) return false;
-        MenuItemIndex f = menu.getFocusedIndex(); int focus = menu.getFlatIndex(f); if (focus < 0) return false;
+        MenuItemIndex f = menu.getFocusedIndex(); int focus = menu.getFlatIndex(f); if (focus < 0) return false; this.focus = focus;
         Map seen = new HashMap(); AbstractWidget cursor = menu.getChildOfRole(1); float c = 0f, best = -1f, below = -1f, yb = 0f, yh = 0f; int lo = -1, hi = -1;
         if (cursor instanceof AbstractWidgetController) c = ((AbstractWidgetController) cursor).getY();
         List items = menu.getLayout().getLayoutItems();
@@ -46,7 +47,7 @@ public class OwnRows {
             for (int k = Math.max(0, focus - ROUND - n); k < parts && n + k <= focus + ROUND; k++) {
                 Integer at = new Integer(n + k); AbstractWidgetController x = (AbstractWidgetController) (!list ? (k == 0 ? w : null) : seen.get(at));
                 String s = x == null ? null : name(x); if (s == null && list) s = cell(w, k, seen);
-                if (s != null) text.put(at, s); if (x != null && !x.isEnabled()) off.put(at, at);
+                if (s != null) text.put(at, s); if (x != null && !(x instanceof TouchController)) { CheckboxController b = box(x); if (b != null) checks.put(at, new Integer(b.getCheckMarkState() > .5f ? 1 : 0)); } if (x != null && !x.isEnabled()) off.put(at, at);
             }
             n += parts;
         }
@@ -109,7 +110,7 @@ public class OwnRows {
     private static String search(TouchController t) { String s = t.getEnteredString(); return !t.isSpellerClosed() || s != null && s.length() > 0 ? null : t.getInitialText(); }
     /** a line's name: its leftmost words; lines not shown yet have none, so by their number */
     private String name(AbstractWidgetController w) {
-        if (w instanceof TouchController) return part() <= 2 ? search((TouchController) w) : null;
+        if (w instanceof TouchController) return search((TouchController) w);
         int id = w instanceof MenuItemController ? ((MenuItemController) w).getLabelId() : -1;
         String s = id <= 0 ? null : menu.getInitContext().getScreenFactory().getText(id); if (s != null && s.trim().length() > 0) return s;
         LabelController l = piece(w) ? station(labels(w, 0), part() == 1) : null; if (l == null) l = left(w); return l == null ? null : l.getText();
@@ -125,6 +126,11 @@ public class OwnRows {
             LabelController l = left((AbstractWidgetController) o); int at = ((AbstractWidgetController) o).getX(); if (l != null && (best == null || at < x)) { best = l; x = at; }
         }
         return best;
+    }
+    private static CheckboxController box(AbstractWidgetController w) {
+        if (w instanceof CheckboxController) return (CheckboxController) w; if (w instanceof ComboBoxController) return null;
+        for (Iterator i = w.getChildren().iterator(); i.hasNext();) { Object o = i.next(); CheckboxController b = o instanceof AbstractWidgetController ? box((AbstractWidgetController) o) : null; if (b != null) return b; }
+        return null;
     }
     private Object first;
     private boolean value(AbstractWidgetController w) {

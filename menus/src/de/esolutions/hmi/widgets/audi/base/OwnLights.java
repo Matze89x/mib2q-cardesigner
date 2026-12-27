@@ -11,11 +11,11 @@ import org.osgi.util.tracker.*;
  *  Goes wrong on its own: the lamps then stay a fixed picture, the design stays on. With a file record.txt beside the pictures, what was heard is kept in HEARD (lamps only), to see what a car sends. */
 public final class OwnLights {
     /** who shows the lamps; called in the drawing thread */
-    public interface View { /** left, right: 0 = dark to STEPS = the whole row, it fills from the inside out */ boolean lights(boolean tail, boolean brake, int left, int right); }
+    public interface View { /** left, right: 0 = off; while it flashes from 1 to STEPS = the whole row, it fills from the inside out, and -1 = dark in between */ boolean lights(boolean tail, boolean brake, int left, int right); }
     public static final int STEPS = 6; private static final int FILL = 180;
     private static final String HEARD = System.getProperty("own.menu.lights", "/mnt/persist/var/own_lights.txt");
     private static final int MOST = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
-    private static boolean started, waiting; private static volatile View view;
+    private static boolean started, waiting; private static final java.util.List views = new java.util.ArrayList();
     private static int blink; private static long since; private static boolean brake, low, dimmed, tailKnown;
     private OwnLights() { }
 
@@ -103,20 +103,21 @@ public final class OwnLights {
     private static int b(boolean x) { return x ? 1 : 0; }
 
     // ---- showing
-    public static void show(View v) { if (view != v) { view = v; wake(); } }
-    public static void hide(View v) { if (view == v) view = null; }
+    public static void show(View v) { synchronized (OwnLights.class) { if (views.contains(v)) return; views.add(v); } wake(); }
+    public static synchronized void hide(View v) { views.remove(v); }
     /** asks the drawing thread for one look at the lamps; one at a time */
     private static void wake() { post(0L); }
     private static synchronized void post(long in) {
-        if (view == null || waiting) return; EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) return;
+        if (views.isEmpty() || waiting) return; EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) return;
         RunnableEvent e = new RunnableEvent(new Runnable() { public void run() { synchronized (OwnLights.class) { waiting = false; } look(); } });
         waiting = true; try { if (in > 0L) d.postEvent(e, in); else d.postEvent(e); } catch (RuntimeException t) { waiting = false; throw t; }
     }
     private static void look() {
-        View v = view; if (v == null) return; boolean t, b; int k, step; long next;
+        View[] all; synchronized (OwnLights.class) { all = (View[]) views.toArray(new View[views.size()]); } boolean t, b, seen = false; int k, step; long next;
         // a car that reports every flash and one that only says "indicating" look the same: a flash begins when the value comes and never lasts longer than ON
         synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; t = !tailKnown || low || dimmed; }
-        try { if (v.lights(t, b, (k & 1) != 0 ? step : 0, (k & 2) != 0 ? step : 0) && k != 0) post(Math.max(10L, next)); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(v); }
+        for (int i = 0; i < all.length; i++) try { seen |= all[i].lights(t, b, (k & 1) == 0 ? 0 : step == 0 ? -1 : step, (k & 2) == 0 ? 0 : step == 0 ? -1 : step); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(all[i]); }
+        if (seen && k != 0) post(Math.max(10L, next));
     }
 
     // ---- what was heard

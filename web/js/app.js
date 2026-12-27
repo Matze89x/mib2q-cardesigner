@@ -333,7 +333,7 @@ function menusReady({ pictures: made, places, error }) {
     const c = new OffscreenCanvas(img.width, img.height); c.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0); g.drawImage(c, x, y);
   };
   put(made[letter + '_menu']);
-  if (letter === 'c') put(made.c_lamp_tail, ...places.lamp_tail);
+  if (letter === 'c') put(made.c_lamp_tail, ...places.c_lamp_tail);
   const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px Archivo, sans-serif`; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
   g.fillStyle = '#fff';
   const [first, ...rest] = ['Car', 'Sound', 'Radio', 'Media', 'Telephone'], red = '#f50537';

@@ -172,8 +172,10 @@ async function exact() {
     const looks = id === 'AU492' ? LOOKS : [LOOKS[k % 4], LOOKS[(k + 1) % 4]];
     // (again: Chrome can take the graphics memory away in between, when the computer has a lot to do; then nothing that was drawn counts)
     for (const look of looks) for (let again = 0, lost = true; lost; again++) {
-      await p.goto(url); await p.evaluate((c, o) => { localStorage.setItem('a4carmenu.car', c); localStorage.setItem('a4carmenu.opts', JSON.stringify(o)); }, id, look);
+      await p.goto(url); await p.waitForFunction(() => window.a4); await p.evaluate((c, o) => { localStorage.setItem('a4carmenu.car', c); localStorage.setItem('a4carmenu.opts', JSON.stringify(o)); }, id, look);
       await p.reload(); await p.ready();
+      // the first time the browser may not have stored all files yet, and the page takes a car that it has whole: then once more
+      if (await p.$eval('#model', (e) => e.value) !== id && again < 3) { console.log(`${id}: not stored yet, once more`); continue; }
       const { points, ...r } = await p.evaluate(async (car, small) => {
         const T = await import('../tests/exact_view.js'), B = await import('./js/build.js'), { viewsFor } = await import('./js/carpics.js'), { MODELS } = await import('./js/models.js');
         const q = window.a4.preview, m = MODELS[car], get = async (n) => new Uint8Array(await (await fetch(`../files/${n}.orig.kzb`)).arrayBuffer());
@@ -197,6 +199,7 @@ async function exact() {
       lost = await p.evaluate(() => window.lost > 0 || window.a4.preview.gl.isContextLost());
       if (lost && again < 3) { console.log(`${id}: the graphics memory was taken away, once more`); continue; }
       check(`${id}: all of it drawn`, !lost); lost = false;
+      const shown = await p.$eval('#model', (e) => e.value); check(`${id}: the page shows this car`, shown === id, shown);
       // seen in what the MMI hands to its graphics chip for these two cars
       const want = { AU492: { body: '18.2 -6.4 134.5', glass: '-20 9 26' }, AU736: { body: '34.2 23.1 41', glass: '0 0 80' } }[id];
       if (want) check(`${id}: drive select's reflections are looked up from where the MMI does`, points.body === want.body && points.glass === want.glass, JSON.stringify(points));

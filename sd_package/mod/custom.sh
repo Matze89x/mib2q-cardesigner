@@ -376,7 +376,10 @@ check_all() {
         now=$(sha "$TDIR/$n.kzb")
         case " $OSHA $MSHA $OLD " in
             *" ${now:-none} "*) ;;
-            *) stat "$n unknown"; fail "$n on this unit is not the file this package was made for (sha256 $now)" ;;
+            *)  stat "$n unknown"
+                [ -n "$now" ] || fail "$n on this unit could not be read (no checksum)"
+                say "$n here has the sha256"; say "$now"        # on lines of their own: the MMI's screen cuts long ones
+                fail "$n on this unit is not the file this package was made for" ;;
         esac
         if [ "$now" = "$OSHA" ]; then say "$n: original"; stat "$n original"; else say "$n: modified"; stat "$n modified"; fi
         case $MODE in backup|wifi) continue ;; esac

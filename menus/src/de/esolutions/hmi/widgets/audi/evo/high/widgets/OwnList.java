@@ -6,17 +6,18 @@ import de.esolutions.hmi.widgets.audi.evo.widgets.AbstractPlaceholderMenuControl
 import java.util.*;
 /** A turning list of words: the chosen one large on a fixed line, the others smaller above and below, a bar in the function's colour on the edge. */
 class OwnList {
-    float mid = 257, up = 64, down = 62, step = 40, left = 68; int smallSize = 25, bigSize = 50;
-    private static final float[] SEEN = { 1f, .85f, .6f, .36f, 0f };
+    float mid = 261, up = 78, down = 54, step = 42, left = 68; int smallSize = 26, bigSize = 60; /* the same places as on the pages (OwnPage) */
+    private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f };
     final int made = OwnTheme.now(); boolean flat, road; float grow = 1f; /* 0: the chosen line is no larger than the others */ float gap = 40; final IWrappedNode3D root; private final EALManager m; private final Object owner;
-    IWrappedNode3DImage bar; private IWrappedFont small, big; private final Map rows = new IdentityHashMap(); private int color;
-    private static class Row { IWrappedNode3DText small, big, huge; String text; float w1, hugeW; int hugeZ; IWrappedNode3D strip; IWrappedNode3DImage pic; int no; }
+    OwnLamps lamps; IWrappedNode3DImage bar; private IWrappedFont small, big; private final Map rows = new IdentityHashMap(); private int color;
+    private static class Row { IWrappedNode3DText small, big, huge; String text; float w1, hugeW; int hugeZ; IWrappedNode3D strip, on; IWrappedNode3DImage pic; int no; }
 
     OwnList(EALManager m, IWrappedNode3D parent, int index, String name, Object owner) {
         this.m = m; this.owner = owner; if (parent == null) throw new IllegalStateException("no parent for " + name);
         root = m.createNode3D(parent, "own_" + name, 1024f, 480f, index); if (root == null) throw new IllegalStateException("no node " + name);
     }
     IWrappedNode3DImage image(String name, int format, int index) { return image(m, root, name, format, index, owner); }
+    private IWrappedNode3D[] ons = {}; private IWrappedNode3D group(IWrappedNode3D in, int index) { IWrappedNode3D n = m.createNode3D(in, "own_on", 1024f, 480f, index); if (n == null) throw new IllegalStateException("no group"); return n; }
     static IWrappedNode3DImage image(EALManager m, IWrappedNode3D parent, String name, int format, int index, Object owner) {
         IWrappedNode3DImage n = m.createImage3D(parent, "own_" + name, m.createTextureDescription(new HMIImage(OwnTheme.file(name), format), null, false), index, true, owner);
         if (n == null) throw new IllegalStateException("no picture " + name);
@@ -64,8 +65,8 @@ class OwnList {
         int k = all.size(); here = Math.max(0f, Math.min(k - 1f, here)); float slim = k < 2 ? 0f : (1024f - WIDE - GAP * (k - 1)) / (k - 1), x = 0f;
         for (int n = 0; n < k; n++) {
             AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); Row r = words(s); float near = Math.max(0f, 1f - Math.abs(n - here)), w = slim + (WIDE - slim) * near; if (r == null) { x += w + GAP; continue; }
-            if (r.strip == null || r.no != n) { gone(r); r.no = n; r.strip = m.createNode3D(root, "own_strip", w, TALL, 1); if (r.strip == null) throw new IllegalStateException("no strip"); r.strip.setClipping(true); r.pic = image(m, r.strip, "strip" + (n % 6 + 1) + ".png", HMIImage.PIXEL_FORMAT_RGB888, 0, owner); }
-            r.strip.setVisible(true); r.strip.setSize(w, TALL); r.strip.setPosition(x, 0f, 0f); r.pic.setPosition((w - r.pic.getUnscaledWidth()) / 2f, 0f, 0f); r.pic.setOpacity(.55f + .45f * near);
+            if (r.strip == null || r.no != n) { gone(r); r.no = n; r.strip = m.createNode3D(root, "own_strip", w, TALL, 1); if (r.strip == null) throw new IllegalStateException("no strip"); r.strip.setClipping(true); r.pic = image(m, r.strip, "strip" + (n % 6 + 1) + ".png", HMIImage.PIXEL_FORMAT_RGB888, 0, owner); r.on = group(r.strip, 1); lamps.add(r.on, "strip" + (n % 6 + 1), 0, 0f, 0f); }
+            r.strip.setVisible(true); r.strip.setSize(w, TALL); r.strip.setPosition(x, 0f, 0f); r.pic.setPosition((w - r.pic.getUnscaledWidth()) / 2f, 0f, 0f); r.pic.setOpacity(.55f + .45f * near); r.on.setPosition((w - r.pic.getUnscaledWidth()) / 2f, 0f, 0f); lamps.limit(r.on, (r.pic.getUnscaledWidth() - w) / 2f, (r.pic.getUnscaledWidth() + w) / 2f); r.on.setOpacity(.55f + .45f * near);
             float seen = !s.isEnabled() || locking && s.getItem().isLockable() ? .5f : 1f, a = Math.max(0f, 1f - 2f * near), b = Math.max(0f, 2f * near - 1f);
             r.small.setRotationZ(-90f); r.small.setPosition(x + w / 2f + 8f, 412f, 0f); r.small.setOpacity(.85f * seen * a); r.small.setColor(EALManager.createColorCode(-1)); r.small.setVisible(a > .01f);
             r.big.setPosition(x + 26f, 398f, 0f); r.big.setOpacity(seen * b); r.big.setColor(EALManager.createColorCode(-1)); r.big.setVisible(b > .01f);
@@ -74,7 +75,7 @@ class OwnList {
         }
     }
     /** Stage: the list always stands on the same height at the left, the rest of the screen shows the car, from another side for every function */
-    void stage() { way = STAGE; left = 68; smallSize = 26; bigSize = 46; m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3); size(bar, 5f, 68f); bar.setPosition(0f, 206f, 0f); views = new IWrappedNode3DImage[9]; }
+    void stage() { way = STAGE; left = 68; smallSize = 26; bigSize = 46; m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3); size(bar, 5f, 68f); bar.setPosition(0f, 206f, 0f); views = new IWrappedNode3DImage[9]; ons = new IWrappedNode3D[9]; }
     private static final float[] STAGE_SEEN = { 1f, .8f, .5f, .26f, .12f, 0f };
     /** how far from the chosen line's middle a line stands */
     static float away(float d) { float a = Math.abs(d), y = a < 1f ? 62f * a : 62f + 48f * (a - 1f); return d < 0f ? -y : y; }
@@ -82,8 +83,8 @@ class OwnList {
         int k = all.size(); here = Math.max(0f, Math.min(k - 1f, here));
         for (int n = 0; n < views.length; n++) {
             float near = 0f; for (int i = n; i < k; i += views.length) near = Math.max(near, 1f - Math.abs(i - here));
-            if (near > 0f && views[n] == null) { views[n] = image("view" + (n + 1) + ".png", HMIImage.PIXEL_FORMAT_RGB888, 1); views[n].setPosition(1024f - views[n].getUnscaledWidth(), 0f, 0f); }
-            if (views[n] != null) { views[n].setVisible(near > .01f); views[n].setOpacity(Math.min(1f, 1.5f * near)); }
+            if (near > 0f && views[n] == null) { views[n] = image("view" + (n + 1) + ".png", HMIImage.PIXEL_FORMAT_RGB888, 1); views[n].setPosition(1024f - views[n].getUnscaledWidth(), 0f, 0f); ons[n] = group(root, 2); ons[n].setPosition(1024f - views[n].getUnscaledWidth(), 0f, 0f); lamps.add(ons[n], "view" + (n + 1), 0, 0f, 0f); }
+            if (views[n] != null) { views[n].setVisible(near > .01f); views[n].setOpacity(Math.min(1f, 1.5f * near)); ons[n].setVisible(near > .01f); ons[n].setOpacity(Math.min(1f, 1.5f * near)); }
         }
         for (int n = 0; n < k; n++) {
             float d = n - here, a = Math.abs(d), y = 240f + away(d); AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); if (a < .5f) tint(rc, s); if (a >= STAGE_SEEN.length - 1 || y < 16f || y > 424f) continue;
@@ -91,12 +92,12 @@ class OwnList {
             show(s, r, z, left, y + z * .35f, between(STAGE_SEEN, a), locking, near > .5f);
         }
     }
-    private void gone(Row r) { m.destroy(r.pic); m.destroy(r.strip); r.pic = null; r.strip = null; }
-    void bar(String name) { bar = image(name, HMIImage.PIXEL_FORMAT_RGBA8888, 1); bar.setPosition(0f, mid - 49f, 0f); }
+    private void gone(Row r) { m.destroy(r.pic); m.destroy(r.on); m.destroy(r.strip); r.pic = null; r.on = null; r.strip = null; }
+    void bar(String name) { bar = image(name, HMIImage.PIXEL_FORMAT_RGBA8888, 1); bar.setPosition(0f, 240f - bar.getUnscaledHeight() / 2f, 0f); }
     void drop() {
         for (Iterator i = rows.values().iterator(); i.hasNext();) { Row r = (Row) i.next(); gone(r); m.destroy(r.small); m.destroy(r.big); m.destroy(r.huge); }
         for (int i = 0; i < dots.length; i++) m.destroy(dots[i]);
-        for (int i = 0; i < views.length; i++) m.destroy(views[i]);
+        for (int i = 0; i < views.length; i++) { m.destroy(views[i]); m.destroy(ons[i]); }
         rows.clear(); m.destroy(bar); m.destroy(root);
     }
     /** the MMI only hands out the entries its ring has room for: from one of them the view's start is known, the others follow */
@@ -176,6 +177,6 @@ class OwnList {
         if (a >= SEEN.length - 1) return; Row r = words(s); if (r == null) return;
         float near = Math.max(0f, 1f - a), side = d < 0 ? -(a < 1f ? up * a : up + step * (a - 1f)) : (a < 1f ? down * a : down + step * (a - 1f));
         int k = (int) a; float seen = SEEN[k] + (SEEN[k + 1] - SEEN[k]) * (a - k);
-        show(s, r, near, left, mid + side, seen, locking);
+        float z = smallSize + (Math.min(bigSize, smallSize * 400f / Math.max(1f, r.w1)) - smallSize) * near; show(s, r, z, left, mid + side - (bigSize - z) * .35f * near, seen, locking, near > .5f);
     }
 }

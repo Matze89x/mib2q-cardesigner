@@ -4,7 +4,7 @@ import de.esolutions.hmi.widgets.audi.evo.high.RedrawContextHigh;
 import de.esolutions.hmi.widgets.audi.evo.high.widgets.*;
 import de.esolutions.hmi.widgets.audi.evo.widgets.*;
 import de.esolutions.hmi.widgets.audi.evo.widgets.menu.*;
-/** Every page's list. In the theme "Front" it is drawn large (OwnPage); lists it does not suit stay as the MMI draws them. */
+/** Every page's list. In our designs it is drawn large (OwnPage); lists it does not suit stay as the MMI draws them. */
 public class OwnMenuRendererHigh extends MenuRendererHigh {
     private static final int[] LIST = { 1, 2, 3, 4, 5 };
     private final MenuController menu; private final OwnRows rows; private OwnPage page; private final OwnTitle title; private OwnPlayer player; private boolean drawn;
@@ -25,8 +25,8 @@ public class OwnMenuRendererHigh extends MenuRendererHigh {
             if (picture) { if (player == null) player = new OwnPlayer(getEALManager(), node, getInheritedFont(), this); player.draw(play ? title : null, covers == null ? null : covers.front(), menu.getX(), menu.getY(), color); }
             for (int i = 0; i < LIST.length; i++) if (nodes[LIST[i]] != null) nodes[LIST[i]].setVisible(!drawn);
             if (!big) { if (page != null) page.fade(play ? 1f - title.seen : 0f); return; }
-            if (page == null) page = new OwnPage(getEALManager(), node, getInheritedFont(), getInitContext().getScreenID(), this);
-            page.picture(picture && covers.front() != null && covers.front().getTexture() != null); page.draw(rows, menu.getX(), menu.getY(), color);
+            if (page == null) page = new OwnPage(getEALManager(), node, getInheritedFont(), getInitContext().getScreenID(), this, menu);
+            page.draw(rows, menu.getX(), menu.getY(), color);
         } catch (Throwable t) { OwnTheme.fail("page", t); try { drop(); for (int i = 0; i < LIST.length; i++) if (nodes[LIST[i]] != null) nodes[LIST[i]].setVisible(true); } catch (Throwable x) { OwnTheme.say("while clearing: " + x); } }
     }
     private OwnCoverStackRendererKanziHigh covers() { java.util.List l = menu.getChildren(); for (int i = 0; i < l.size(); i++) if (l.get(i) instanceof CoverStackController) { Object r = ((CoverStackController) l.get(i)).getRenderer(); return r instanceof OwnCoverStackRendererKanziHigh ? (OwnCoverStackRendererKanziHigh) r : null; } return null; }
