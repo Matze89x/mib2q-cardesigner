@@ -175,6 +175,7 @@ export class CarFile {
   /** how large drive select shows the car: the Q models a little smaller than the A4 and A5 */
   driveScale() {
     const s = this.model.scene || 'B9', gyro = `/Scenes/${s}_driveSelect/Gyro`, size = (n) => this.prop(n, P.SRT)[1];
+    if (!this.exists(gyro)) { const objects = `/Scenes/${s}_driveSelect/DriveselectObjects`; return size(objects) * size(objects + '/B9_instance'); }       // the A3 has no tilt display
     return size(gyro) * size(`${gyro}/Gyro_back/Disk/plate_pivot/DriveselectObjects/${s}_instance`);
   }
 
@@ -190,7 +191,10 @@ export class CarFile {
   }
 
   /** how sharp a texture is kept where it is seen at a slant (anisotropy; 0: not at all) */
-  slantOf(name) { return this.dv.getFloat32(this.body('/Textures/' + name)[0] + 20, true); }
+  slantOf(name) {
+    const at = this.exists('/Textures/' + name) ? this.body('/Textures/' + name)[0] : this.texturesOf('Gridtexture/' + name + '.png')[0];      // the A3's has another name
+    return this.dv.getFloat32(at + 20, true);
+  }
 
   /** a picture's width, without unpacking it (PNG) */
   widthOf(name) { return this.dv.getUint32(this.body(IMAGES + (this.model.images[name] || name))[0] + 16); }

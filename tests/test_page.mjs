@@ -128,7 +128,7 @@ async function page() {
   await p.tap('#menus [data-v=off]'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
 
   // the other cars have their own sizes, tints and choices
-  for (const [id, size, tint] of [['AU736', '22″', '0.6'], ['AU494', '20″', '0.3'], ['AU276', '19″', '0.6'], ['AU496', '20″', '0.6']]) {
+  for (const [id, size, tint] of [['AU736', '22″', '0.6'], ['AU494', '20″', '0.3'], ['AU276', '19″', '0.6'], ['AU496', '20″', '0.6'], ['AU371', '18″', '0'], ['AU370', '18″', '0']]) {
     await p.select('#model', id); await p.ready();
     check(`${id}: its own choices`, await p.text('rimOut') === size && await p.$eval('#windowTint', (e) => e.min) === tint && await p.$eval('#bumpersField', (e) => e.hidden), await p.text('rimOut'));
   }

@@ -8,7 +8,8 @@
 #   mod/a4carmenu/MODE = backup   -> only copy the unit's original files to the card (changes nothing on the
 #                                    unit; for the customizer, works without any .kzb on the card)
 #
-# Only for MHI2Q_ER_AUG22_P5092 (MU1329): every file on the unit must be exactly the original
+# For MHI2Q_ER_AUG22_P5092 (MU1329) and, for the A3 / S3 (8V), MHI2_ER_AU37x_P5089 (MU1326; its car files are in the folder
+# HMISystemEvoHighScale, found by itself): every file on the unit must be exactly the original
 # or exactly one of our modified ones (SHA-256), otherwise nothing is changed.
 # Before the first install the unit's own files are saved to <card>/a4carmenu_backup/.
 # Writes go to a temporary name, are checked, and only then replace the real file.
@@ -28,10 +29,12 @@ TDIR=${A4_TDIR:-/mnt/app/eso/hmi/lsd/kzbs/HMISystemEvoHigh}
 if [ -z "${A4_TDIR:-}" ] && [ ! -d /mnt/app/eso/hmi/lsd ] && [ -d /net/mmx/mnt/app/eso/hmi/lsd ]; then
     exec on -f mmx /bin/sh "$D/custom.sh" ${1+"$@"}
 fi
+# The A3 / S3's firmware keeps the car files in the folder of the smaller screen (800 x 480)
+if [ -z "${A4_TDIR:-}" ] && [ ! -d "$TDIR" ] && [ -d "${TDIR}Scale" ]; then TDIR=${TDIR}Scale; fi
 
 # The car this package is for (the customizer fills in the one that was chosen); backup mode copies all cars' files.
 CAR=AU492
-CARS="AU492 AU491 AU496 AU493 AU494 AU495 AU276 AU426 AU736"
+CARS="AU492 AU491 AU496 AU493 AU494 AU495 AU276 AU426 AU736 AU370 AU371 AU373 AU375"
 # car C: sets NAMES and LABEL. Compass, parking aid, trailer assist, car menu + drive select, main menu (needed at
 # start-up: last)
 car() {
@@ -39,6 +42,7 @@ car() {
     case $1 in
         AU496) NAMES="MEKKA_COMPASS_$1 OPS_AU492 ARA_$1 CARMENU_$1 MAINWIZARD_$1" ;;      # the allroad has no parking aid file of its own
         AU276) NAMES="MEKKA_COMPASS_$1 OPS_$1 CARMENU_$1 MAINWIZARD_$1" ;;                # no trailer assist
+        AU370|AU371|AU373|AU375) NAMES="CARMENU_$1" ;;                                    # the A3: only the 3D car so far
     esac
     case $1 in
         AU492) LABEL="A4 Avant" ;;
@@ -50,6 +54,10 @@ car() {
         AU276) LABEL="Q2" ;;
         AU426) LABEL="Q5" ;;
         AU736) LABEL="Q7" ;;
+        AU370) LABEL="A3 3-door" ;;
+        AU371) LABEL="A3 sedan" ;;
+        AU373) LABEL="A3 Sportback" ;;
+        AU375) LABEL="A3 Cabriolet" ;;
     esac
 }
 car $CAR
@@ -168,6 +176,15 @@ info() {
             MSHA= ;;
         MAINWIZARD_AU736) OSHA=6032d32baf14e45c63578c685fe24c582ecbaf86a25725afe0f374c4ffbdcbb5
             MSHA= ;;
+        # the A3 (the same files in the Harman MHI2 firmware P5089 and the Delphi one, which has no M.I.B.)
+        CARMENU_AU370) OSHA=3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8
+            MSHA= ;;
+        CARMENU_AU371) OSHA=9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27
+            MSHA= ;;
+        CARMENU_AU373) OSHA=2aa53aa0c6a7670a9fab5196a458bd277b2797b9100ab804288372f05785cddd
+            MSHA= ;;
+        CARMENU_AU375) OSHA=3e83b326b2055e2936f95ad33a884af93296ad2f4dc95ca36ec618e33579b596
+            MSHA= ;;
     esac
     # earlier builds of this repo, so a car that has one can be updated or restored
     # (one line each: the hashes are matched between spaces)
@@ -217,6 +234,10 @@ info() {
         ARA_AU736) OLD="" ;;
         CARMENU_AU736) OLD="" ;;
         MAINWIZARD_AU736) OLD="" ;;
+        CARMENU_AU370) OLD="" ;;
+        CARMENU_AU371) OLD="" ;;
+        CARMENU_AU373) OLD="" ;;
+        CARMENU_AU375) OLD="" ;;
     esac
     # and whatever this card installed before (e.g. other colours made with the customizer)
     if [ -f "$INSTALLED" ]; then

@@ -29,12 +29,14 @@ except ImportError:
 
 ADDRESS, PORT, SECONDS, WEB, BACKUP, LOOK = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]
 UNIT, BOOTS = (sys.argv + ['', ''])[7:9]         # the MMI's own files: only read, for cars that are not in the backup yet
-CARS = ('AU492', 'AU491', 'AU496', 'AU493', 'AU494', 'AU495', 'AU276', 'AU426', 'AU736')
+CARS = ('AU492', 'AU491', 'AU496', 'AU493', 'AU494', 'AU495', 'AU276', 'AU426', 'AU736', 'AU370', 'AU371', 'AU373', 'AU375')
 FILES = ('MEKKA_COMPASS', 'OPS', 'ARA', 'CARMENU', 'MAINWIZARD')
 
 
 def files_of(car):
     """the names of a car's files: the allroad shares the Avant's parking aid, the Q2 has no trailer assist"""
+    if car in ('AU370', 'AU371', 'AU373', 'AU375'):         # the A3: only the car menu file so far
+        return ['CARMENU_' + car]
     return [f + '_' + ('AU492' if car == 'AU496' and f == 'OPS' else car) for f in FILES if car != 'AU276' or f != 'ARA']
 
 

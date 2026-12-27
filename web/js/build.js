@@ -33,7 +33,7 @@ export const DEFAULTS = {
 };
 
 /** how dark Audi's windows are: the A5's are lighter */
-export const stockTint = (model) => model.tint || 0.6;
+export const stockTint = (model) => model.tint ?? 0.6;
 
 /** do two cars have the same rim in their files? */
 const sameRim = (a, b) => { const design = (id) => ({ AU491: 'AU492', AU496: 'AU492', AU494: 'AU493', AU495: 'AU493' }[id] || id); return design(a) === design(b); };
@@ -48,6 +48,7 @@ export function optionsFor(model, opts) {
   if (a4 && o.wheels === 'rA5') o.wheels = 'a5';                       // there the tyre comes too
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
+  if (model.noMenus) o.menus = 'off';                                  // the A3's screen is 800 x 480: the own menus are made for 1024 x 480
   o.rimSize = rimSize(o, model.rims);
   o.lowerCm = Math.min(lowest(model, o.bumpers).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);

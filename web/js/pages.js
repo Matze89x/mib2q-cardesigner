@@ -8,14 +8,14 @@
 const PAGES = [
   ['0_Default_Position', 'Start page', [], ['Default_RET', 'DefaultPos']],
   ['Reifendruckkontrolle', 'Tyre pressure', ['Reifendruckkontrolle_overlay']],
-  ['Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay'], ['Aussenbeleuchtung_RET']],
+  ['Aussenbeleuchtung', 'Exterior lighting', ['Aussenbeleuchtung_overlay'], ['Aussenbeleuchtung_RET', 'Aussenbeleuchtung_overlay_RET']],
   ['Ambientebeleuchtung', 'Ambient lighting', ['Ambientbeleuchtung_overlay']],
   ['AmbientlightWizard', 'Ambient lighting colours', ['AmbientlightOverlays']],
   ['Sitze', 'Seats', ['Sitze_overlay']],
   ['Einparkhilfe', 'Parking aid', ['Einparkhilfe_overlay'], ['Einparkhilfe_ret']],
   ['ACC', 'Adaptive cruise control', ['ACC_overlay']],
   ['Abstandwarner', 'Distance warning', ['Abstandwarner_overlay']],
-  ['Stauassistenz', 'Traffic jam assist', ['Stauassistent_overlay']],
+  ['Stauassistenz', 'Traffic jam assist', ['Stauassistent_overlay'], ['Stauassistent_overlay_RET']],
   ['Lane_Assist', 'Lane assist', ['Laneassist_overlay'], ['Laneassist_ret']],
   ['Audi_Sideassist', 'Side assist', ['Sideassist_overlay'], ['Sideassist_RET']],
   ['Audi_Pre_Sense', 'Pre sense', ['Presense_overlay']],
@@ -23,22 +23,22 @@ const PAGES = [
   ['Verkehrszeichen', 'Traffic signs', ['Verkehrszeichen_overlay']],
   ['Tempowarnung', 'Speed warning', ['Tempowarnung_overlay'], ['Tempowarnung_RET', 'Tempowarnung_ret']],
   ['PEA', 'Efficiency assist', ['PEA']],
-  ['Pausenempfehlung', 'Rest recommendation', ['Pausenempfehlung_overlay']],
+  ['Pausenempfehlung', 'Rest recommendation', ['Pausenempfehlung_overlay'], ['Pausenempfehlung_overlay_RET']],
   ['HUD', 'Head-up display', ['HUD_overlay']],
   ['Belegung_Lenkradtaste', 'Steering wheel button', ['Belegung_Lenkradtaste_overlay']],
   ['Umluftautomatik', 'Air recirculation', ['Umluftautomatik_overlay']],
   ['Zuheizer', 'Auxiliary heater', ['Zuheizer_overlay']],
-  ['Zentralverriegelung', 'Central locking', ['Zentralverriegelung_overlay']],
+  ['Zentralverriegelung', 'Central locking', ['Zentralverriegelung_overlay'], ['Zentralverriegelung_overlay_RET']],
   ['Garagentoroeffner', 'Garage door opener', ['Garagentoroeffner_overlay']],
   ['Garagentor_Anlernen_Scheinwerfer_Links', 'Garage door: teach-in, left headlight', ['Garagentor_Anlernen_Scheinwerfer_Links']],
   ['Garagentor_Anlernen_Audiringe', 'Garage door: teach-in, rings', ['Garagentor_Anlernen_Audiringe']],
   ['Garagentor_Anlernen_Scheinwerfer_Rechts', 'Garage door: teach-in, right headlight', ['Garagentor_Anlernen_Scheinwerfer_rechts']],
   ['Garagentor_Anlernen_Innenspiegel', 'Garage door: teach-in, mirror', ['Garagentor_Anlernen_Innenspiegel']],
-  ['Regensensor', 'Rain sensor', ['Regensensor_overlay'], ['Regensensor_RET']],
-  ['Wischerwechsel', 'Wiper change', ['Wischerwechsel_overlay'], ['Wischerwechsel_RET']],
+  ['Regensensor', 'Rain sensor', ['Regensensor_overlay'], ['Regensensor_RET', 'Regensensor_overlay_RET']],
+  ['Wischerwechsel', 'Wiper change', ['Wischerwechsel_overlay'], ['Wischerwechsel_RET', 'Wischerwechsel_overlay_RET']],
   ['Oelstand', 'Oil level', ['Oelstand_overlay']],
   ['AdBlue', 'AdBlue', ['Adblue_overlay']],
-  ['Serviceintervalle', 'Service intervals', ['ServiceIntervalle_Vorne', 'ServiceIntervalle_Hinten', 'Laptop'], ['ServiceIntervalle_Gill', 'ServiceintervalleRetusche', 'Service_Kontrolle_Grill']],
+  ['Serviceintervalle', 'Service intervals', ['ServiceIntervalle_Vorne', 'ServiceIntervalle_Hinten', 'Laptop'], ['ServiceIntervalle_Gill', 'ServiceintervalleRetusche', 'Service_Kontrolle_Grill', 'ServiceIntervalle_RET']],
   ['Fahrzeuginfo', 'Vehicle information', ['Fahrzeuginfo_overlay'], ['Fahrzeuginfo_RET', 'Fahrzeuginfo_Retusche']],
   ['Datum_Uhrzeit', 'Date and time', ['Datum_Uhrzeit'], ['Datum_Uhrzeit_RET', 'Datum_Uhrzeit_Retusche']],
   // only some cars have these
@@ -50,14 +50,14 @@ const PAGES = [
   ['Luftfeder_Anhaenger', 'Air suspension: trailer', ['Anhaenger_Luftfeder_overlay']],
   ['Anhaengermodus', 'Trailer mode', ['Anhaenger_overlay']],
   ['Feedback_Fahrpedal', 'Accelerator feedback', ['Feedback_Fahrpedal_overlay']],
-  ['Fahrschulmodus', 'Driving school mode', ['Fahrschulmodus_overlay'], ['Fahrschulmodus_RET']],
+  ['Fahrschulmodus', 'Driving school mode', ['Fahrschulmodus_overlay'], ['Fahrschulmodus_RET', 'Fahrschulmodus_overlay_RET']],
 ];
 // the Q models' files spell some clips differently
 const SPELT = { Garagentor_Anlernen_: 'Garagentor_Anlehrnen_' };
 // pages whose picture does not touch the car: icons, things on the road, pictures that cover everything
 const APART = new Set(['0_Default_Position', 'Tempowarnung', 'Fahrzeuginfo', 'Datum_Uhrzeit', 'PEA', 'Lane_Assist', 'Audi_Pre_Sense',
   'HUD', 'Garagentor_Anlernen_Innenspiegel']);
-const root = (car) => `/Layers/carMenu_${car.model.scene || 'B9'}_root/`, OVERLAYS = 'carMenue_complete_offscreen/overlays/';
+const root = (car) => `/Layers/carMenu_${car.model.layers || car.model.scene || 'B9'}_root/`, OVERLAYS = 'carMenue_complete_offscreen/overlays/';
 const CHANNEL = { TRANSLATION_X: 'tx', TRANSLATION_Y: 'ty', TRANSLATION_Z: 'tz', ROTATION_X: 'rx', ROTATION_Y: 'ry', ROTATION_Z: 'rz', VectorX: 'att' };
 const round = (v) => Math.round(v * 1e4) / 1e4 + 0;
 
@@ -157,7 +157,7 @@ const MODES = { comfort: ['overlays/Comfort', 'overlays/Shadow'], efficiency: ['
 /** Audi drive select: for each mode [picture, x, y, kind], x and y in the group of the pictures */
 export function driveModes(car) {
   const cents = (v) => Math.round(v * 100) / 100;
-  return Object.fromEntries(Object.entries(MODES).map(([mode, layers]) => [mode, layers.map((n) => {
+  return Object.fromEntries(Object.entries(MODES).map(([mode, layers]) => [mode, layers.filter((n) => car.exists(root(car) + DRIVE + n)).map((n) => {      // the A3 has no shadow and no top picture
     const { img, x, y } = layer(car, root(car) + DRIVE + n);
     return [img, cents(x), cents(y), n.includes('Shadow') ? 'shadow' : n.includes('_top') ? 'top' : 'floor'];
   })]));

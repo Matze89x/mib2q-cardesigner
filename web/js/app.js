@@ -486,10 +486,10 @@ function syncControls() {
     ? `Needs ${model.bootFiles.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/. Add them above.`
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
-  if (car && !originals[MENU.name] && !loading) opts.menus = 'off';
+  if ((car && !originals[MENU.name] && !loading) || model.noMenus) opts.menus = 'off';
   markSeg('menus', opts.menus);
-  for (const b of $('menus').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !originals[MENU.name];
-  $('menusHint').textContent = !originals[MENU.name] ? `Own designs need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
+  for (const b of $('menus').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && (!originals[MENU.name] || !!model.noMenus);
+  $('menusHint').textContent = model.noMenus ? `Not for the ${model.label}: its screen is smaller (800 x 480).` : !originals[MENU.name] ? `Own designs need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : opts.menus === 'off' ? 'Own designs for main menu, settings, drive select, radio and media, with your car in them.'
     : "The design it starts with. All three and Audi's can be changed in the MMI: MENU, MMI settings, Design. They have run in an emulator, but never in a car yet. Make the rescue card of this version before you install them: older ones do not know these menus.";
   const ground = lowest(model, opts.bumpers).max;
