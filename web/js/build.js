@@ -481,10 +481,10 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}, step
   for (const node of model.nodes) {
     const [off] = car.record(node, P.SRT);
     const srt = Array.from({ length: 10 }, (_, i) => src.dv.getFloat32(off + 4 * i, true));
-    if (srt.slice(1, 4).some((v) => Math.abs(v) !== 1) || srt.slice(7, 10).some((v) => v !== 0)) {
+    if (srt.slice(1, 4).some((v) => Math.abs(v) !== 1) || srt[7] !== 0 || srt[9] !== 0) {
       throw new Error(node + ': unexpected transform');
     }
-    car.dv.setFloat32(off + 32, -lower, true);
+    car.dv.setFloat32(off + 32, srt[8] - lower, true);      // the A3 three-door sits 0.04 up from the ground by itself
   }
   if (model.driveShine) model.nodes.forEach((node, i) => {                  // body, glass and inside, first left-hand then right-hand drive
     if (!car.has(node, 'ReflectionAdjustment_DS')) return;

@@ -493,6 +493,151 @@ export const MODELS = {
         F: 1698.25, cx: 250.5, cy: 237.02 },
     },
   },
+
+  // A3 / S3 (8V): the same files sit in the Harman MHI2 firmware (AU37x) and in the Delphi MHS2 one. Only the 3D car so far, no page pictures. Folder there: HMISystemEvoHighScale
+  AU375: {
+    id: 'AU375', key: 'a3', label: 'A3 sedan', tried: false, scene: 'A3',
+    sums: { CARMENU_AU375: '3e83b326b2055e2936f95ad33a884af93296ad2f4dc95ca36ec618e33579b596' }, boot: {}, bootSums: {},
+    meshes: { Exterior: 'AU375_PA_Exterior', Glas: 'AU375_PA_Glass', Interior: 'AU375_PA_Interior', Tires: 'AU375_PA_Tires', Reflection: 'AU375_PA_Reflektion' },
+    images: { ATLAS: 'Car_Tex/375/AU375_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/375/AU375_Atlas_RGB.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
+    nodes: ['AU375_PA', 'AU375_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
+    mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
+      344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
+    trims: [335, 350], windows: [344], keep: [], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {}, views: {}, menu: { scale: 1, dx: 0, dy: 0 },
+  },
+
+  AU370: {
+    id: 'AU370', key: 'au370', label: 'AU370', tried: false, scene: 'A3',
+    sums: { CARMENU_AU370: '3eaa4f892309a36a4c05d02940d58955715e388873ff901520587d86858031d8' }, boot: {}, bootSums: {},
+    meshes: { Exterior: 'AU370_PA_Exterior', Glas: 'AU370_PA_Glass', Interior: 'AU370_PA_Interior', Tires: 'AU370_PA_Wheels', Reflection: 'AU370_PA_Reflection' },
+    images: { ATLAS: 'Car_Tex/370/AAAAAAAAAAA_A370_PA_BW_Atlas_8bit_V1-0_2015-05-07.png', ATLAS_RGB: 'Car_Tex/370/AU370_PA_RGB_Atlas_8bit_2048_V1-0_2015-05-07.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
+    nodes: ['AU370_PA', 'AU370_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
+    mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
+      344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
+    trims: [335, 350], windows: [344], keep: [], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {}, views: {}, menu: { scale: 1, dx: 0, dy: 0 },
+  },
+
+  AU371: {
+    id: 'AU371', key: 'au371', label: 'AU371', tried: false, scene: 'A3',
+    sums: { CARMENU_AU371: '9bb86a4f709e877054f6fef36479038f985a8b6d0b26913a06084c1451f19c27' }, boot: {}, bootSums: {},
+    meshes: { Exterior: 'AU371_Exterieur', Glas: 'AU371_Glass', Interior: 'AU371_Interieur', Tires: 'AU371_Tires', Reflection: 'AU371_Reflection' },
+    images: { ATLAS: 'Car_Tex/371/AU371_A3_Limo_BW_Atlas_8bit_2048.png', ATLAS_RGB: 'Car_Tex/371/AU371_A3_Limo_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
+    nodes: ['/Prefabs/AU371_PA/Q7/Au491/AU491_Exterior', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Glass', '/Prefabs/AU371_PA/Q7/Au491/AU37X_Interior', ...['Exterior', 'Glass', 'Interior'].map((n) => `/Prefabs/AU371_PA_RHD/Q7/AU37X/AU37X_${n}`)],
+    mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
+      344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
+    trims: [335, 350], windows: [344], keep: [], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {}, views: {}, menu: { scale: 1, dx: 0, dy: 0 },
+  },
+
+  AU373: {
+    id: 'AU373', key: 'au373', label: 'AU373', tried: false, scene: 'A3',
+    sums: { CARMENU_AU373: '2aa53aa0c6a7670a9fab5196a458bd277b2797b9100ab804288372f05785cddd' }, boot: {}, bootSums: {},
+    meshes: { Exterior: 'AU_373_Exterior', Glas: 'AU_373_Glass', Interior: 'AU_373_Interior', Tires: 'AU_373_Tires', Reflection: 'AU_373_Reflection' },
+    images: { ATLAS: 'Car_Tex/373/A370_1_PA_BW_Atlas_8bit_V1-0_2015-05-11.png', ATLAS_RGB: 'Car_Tex/373/A3_SB_RGB_Atlas_8bit_2048.png', 'Overlays_AU491/Saule_rechts.png': 'Overlays_AU370/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png' },
+    nodes: ['AU373_PA', 'AU373_PA_RHD'].flatMap((p) => ['Exterior', 'Glas', 'Interior'].map((n) => `/Prefabs/${p}/Q7/Au491/AU491_${n}`)),
+    mats: { 335: SHADER + 'B9_Alu', 336: SHADER + 'B9_CarPaintMaterial', 337: SHADER + 'B9_Plastic', 338: SHADER + 'B9_Plastic_darker', 339: SHADER + 'B9_RearLights', 340: SHADER + 'B9_rim', 341: SHADER + 'B9_Rubber',
+      344: 'GlassShader/Glass_Front_Back', 345: 'GlassShader/Scheinwerfer_Glass', 350: SHADER + 'B9_Framematerial' },
+    trims: [335, 350], windows: [344], keep: [], rails: [], frame: [0, 0, 0, 0], doors: {}, pictures: {}, views: {}, menu: { scale: 1, dx: 0, dy: 0 },
+  },
+
+  AU276: {
+    id: 'AU276', ...GLOSSY, key: 'q2', label: 'Q2', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU276: '091bbc6b5f07e59b8cfd09a63188191148dbfabe355b297bc903807c5a9bfa1f',
+      OPS_AU276: '72100d3278a129c353fc9ab3225bd78735e05bde6db19593e0c87757bccf4cdf',
+      CARMENU_AU276: '5210f0b6b022917e3949b485bd0144ca360d106ea30f2c83f3c8500b49846418',
+      MAINWIZARD_AU276: '80c00ea8b22d0c36fe2be8085b0b567b5d6732e8b24afeb410e49ba48348774b',
+    },
+    boot: { a4: 'Q2_NavigationPlus', quattro: 'Q2_quattro_NavigationPlus' },
+    bootSums: {
+      Q2_NavigationPlus: 'ca9e9a31dfe8694c98c0ffb014d1f1121331397a2e68be33b60548b93f7c868f',
+      Q2_quattro_NavigationPlus: 'e6d372860a13f3602319a6fa2e7ee155b44db256f74e556e05c340a2706a8357' },
+    ...Q, dull: [[1002, 1484, 1011, 1500, [0.27, -0.91, 0.32]], [1060, 1403, 1083, 1427, [0.71, -0.71, 0]]], scene: 'Q2', unit: 574.7, low: { max: 24, lean: 14, by: 3 }, rims: { min: 17, max: 22, audi: 19, start: 19 }, front: { x: 174.8, y: 702.4 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: 0, quattro: -69 }, bootLabels: { a4: 'Q2', quattro: 'Q2 quattro' },
+    meshes: { Exterior: 'AU276_Exterieur', Glas: 'AU276_Glass', Interior: 'AU276_Interior', Tires: 'AU276_Tires', Reflection: 'AU276_Reflection' },
+    images: { ...CUBE, 'Overlays_AU491/Saule_rechts.png': 'Overlays/Saule_rechts.png', 'Overlays_AU491/WeicheMaske2.png': 'Maske/WeicheMaske2.png', ATLAS: 'Car_Tex/Q1_Atlas_BW_1024.png', ATLAS_RGB: 'Car_Tex/Q1_Atlas_RGB_1024.jpg' },
+    nodes: nodes(['AU276_car/Q7/Q2/AU276_', 'AU276_car_RHD/Q7/AU276_'], ['Exterior', 'Glass', 'Interior']),
+    mats: { ...Q_MATS, 335: SHADER + 'Chrome', 344: 'GlassShader/Glass_New' },
+    keep: [[671, 543, 1075, 700], [590, 562, 676, 770], [671, 705, 902, 762], [783, 1099, 935, 1131], [1036, 1393, 1165, 1449], [1103, 1108, 1225, 1132]],      // headlights, rear and brake lights, badge, trims at the front
+    doors: {},
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU276/car_ref_Q1.png', [313, 222], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_276.png', [152, 135], 'rear')],
+      OPS: [pic('perspective/ops_car_au276.png', [125, 189], 'top'),
+        pic('liegend/ops_car_au276.png', [297, 148], 'top'),
+        pic('ops_car_au276.png', [113, 227], 'top')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.56329, -0.04428, 0.82507, -0.22466], [0.1355, 0.9801, 0.14511, -0.51449], [0.81507, -0.19354, 0.54607, 31.48088]],
+        F: 1558, cx: 156.5, cy: 111 },
+      MEKKA_COMPASS0: { M: [[0.00077, 0.00098, -1, 0.0078], [-0.10895, 0.99404, 0.00089, -1.11141], [-0.99404, -0.10895, -0.00087, 27.76181]],
+        F: 1227.44, cx: 76, cy: 67.5 },
+      OPS0: { M: [[0.0005, 0.0027, -1, -0.0053], [-0.66838, 0.74382, 0.00167, -0.70831], [-0.74382, -0.66837, -0.00217, 27.37408]],
+        F: 940.85, cx: 62.5, cy: 94.5 },
+      OPS1: { M: [[0.99999, -0.00457, 0.00012, 0.29894], [0.00009, -0.00512, -0.99998, 0.00742], [-0.00457, -0.99998, 0.00512, 22.58358]],
+        F: 869.21, cx: 148.5, cy: 74, side: true },
+      OPS2: { M: [[0.00006, -0.00649, -0.99998, 0.0103], [-0.99955, 0.02977, -0.00024, -0.32271], [-0.02977, -0.99954, 0.00649, 36.70476]],
+        F: 1102.51, cx: 56.5, cy: 113.5 },
+      boot: { M: [[0, 0, 1, 0], [0.11922, 0.99286, 0, -1.0079], [0.99286, -0.11922, 0, 16.20754]],
+        F: 1735.23, cx: 246.25, cy: 198.6 },
+    },
+  },
+
+  AU426: {
+    id: 'AU426', driveLamp: STRONGER, key: 'q5', label: 'Q5', tried: false,
+    sums: {
+      MEKKA_COMPASS_AU426: 'ae95c9cdc083b383043475b4141e7bab9328b4536a1713e1c875026b0c7bc410',
+      OPS_AU426: 'ce41f4572062634c2605aa1167d98050fd7994f2488ccdf3350c8a91b32a0541',
+      ARA_AU426: '0fdf2493730de3854d98ba2f29c62da267f4cd9b7656636243ed088d59b14830',
+      CARMENU_AU426: '8c5c2df80a02fb945cad2848a88329d74e73f63389ac8b23adda1fefbff5e980',
+      MAINWIZARD_AU426: 'fd6e690e8608393390c4632ba6b7d370f8c5cc2cf9f7ec44b8f520c779ed4472',
+    },
+    boot: { a4: 'Q5_NavigationPlus', quattro: 'Q5_quattro_NavigationPlus' },
+    bootSums: {
+      Q5_NavigationPlus: 'dee071cea6f4a9a287c898642bd00f5129a04def704df9c1ffef08b3befa0e9f',
+      Q5_quattro_NavigationPlus: '08dbb005398fbf4070942bdf686e1d5cc76b035cb0b10e07abb836ce62d83722' },
+    ...Q, scene: 'Q5', unit: 615.8, low: { max: 25, lean: 14, by: 3 }, rims: { min: 18, max: 24, audi: 20, start: 21 }, front: { x: 339.6, y: 1448.5 }, bootBox: { x: 88, y: 36, w: 492, h: 386 }, bootDx: { a4: -16, quattro: -71 }, bootLabels: { a4: 'Q5', quattro: 'Q5 quattro' },
+    meshes: { Exterior: 'AU426_Exterieur', Glas: 'AU426_Glass', Interior: 'AU426_Interior', Tires: 'AU426_Tires', Reflection: 'AU426_Reflection' },
+    driveShine: [[16, 19.5, 36.5], [0, 0, 80]],         // Audi's own from the right-hand drive car: the other one shows hardly any reflections
+    images: { ...CUBE, ATLAS: 'Car_Tex/AU426_Atlas_BW.png', ATLAS_RGB: 'Car_Tex/AU426_Atlas_RGB.png' },
+    nodes: nodes(['Q5_car/Q5/Q5_new/Q5_', 'Q5_car_RHD/Q5/Q5_'], ['Exterior', 'Glass', 'Interior']),
+    mats: { ...Q_MATS, 335: SHADER + 'Chrom', 350: SHADER + 'Singleframe', 351: SHADER + 'Q7_Grillstreben', 352: SHADER + 'Reiling', 360: SHADER + 'Scheinwerfer_dunkler',
+      361: SHADER + 'Q7_Alu_diffusor', 362: SHADER + 'CarLack_Shader_darker', 344: 'GlassShader/Glass_Sides', 346: 'GlassShader/Glass_Rear', 347: 'GlassShader/Glass_front_rear' },
+    trims: [335, 350, 351, 352], windows: [344, 347], white: { mats: [352], at: [0.4407, 0.4099] },
+    keep: [[1000, 1424, 1203, 1440], [1031, 1443, 1109, 1484], [1264, 1486, 1274, 1500]],      // brake light, badge, a dark tone
+    dull: [[1079, 1444, 1104, 1467, [0.5, -0.87, 0]]], clearLamps: true,      // the mirrors' glass
+    doors: {                                  // pictures with the silver car's roof, pillars, grille and fog lights in them, to polish the 3D car's
+      'Fahrzeuginfo.png': [['cut', [[-4, 42], [190, 42], [190, 52], [292, 52], [292, 238], [-4, 238]]]],
+      'datum_uhrzeit.png': [['cut', [[-4, 90], [162, 90], [162, 100], [278, 100], [278, 298], [-4, 298]]]],
+      'zentralverriegelung.png': [['cut', [[30, -4], [204, -4], [204, 16], [92, 16], [104, 66], [97, 66], [80, 16], [66, 9], [30, 6]]], ['cut', [[201, 105], [328, 105], [328, 201], [201, 201]]]],
+      'PEA.png': [['cut', [[95, -4], [262, -4], [262, 26], [142, 26], [145, 98], [110, 98], [95, 10]]], ['cut', [[132, 122], [356, 122], [356, 182], [324, 192], [198, 192], [132, 180]]]],
+      'Ambientlight.png': [['cut', [[-4, 95], [246, 95], [246, 185], [-4, 185]]]],
+      'Wischerwechsel.png': [['cut', [[-4, 125], [249, 125], [249, 219], [-4, 219]]]],
+      'zuheizer.png': [['cut', [[-4, 101], [347, 101], [347, 197], [-4, 197]]]],
+    },
+    pictures: {
+      MAINWIZARD: [pic('decorators/AU426/car_ref_Q5.png', [311, 220], 'ground')],
+      MEKKA_COMPASS: [pic('mekka_car_426.png', [143, 134], 'ground')],
+      OPS: [pic('perspective/ops_car_au426.png', [113, 192], 'top'),
+        pic('liegend/ops_car_au426.png', [291, 146], 'top'),
+        pic('ops_car_au426.png', [109, 227], 'top')],
+      ARA: [pic('ara_car_backdrop_q5_g22.png', [1024, 440], 'floor')],
+    },
+    views: {
+      MAINWIZARD0: { M: [[-0.58083, -0.02929, 0.8135, -0.31814], [0.12593, 0.98409, 0.12534, -0.59129], [0.80423, -0.17525, 0.56789, 27.73727]],
+        F: 1381.63, cx: 155.5, cy: 110 },
+      MEKKA_COMPASS0: { M: [[-0.00098, -0.00018, -1, 0.00403], [-0.10723, 0.99423, -0.00007, -1.05433], [-0.99423, -0.10723, 0.001, 29.299]],
+        F: 1209.27, cx: 71.5, cy: 67 },
+      OPS0: { M: [[-0.0006, 0.01512, -0.99989, -0.00358], [-0.74224, 0.67004, 0.01058, -0.66672], [-0.67013, -0.74216, -0.01082, 45.82929]],
+        F: 1446.35, cx: 56.5, cy: 96 },
+      OPS1: { M: [[0.99987, -0.01658, -0.00031, 0.24843], [0.00015, 0.02803, -0.99961, -0.02561], [-0.01658, -0.99947, -0.02804, 13.19315]],
+        F: 464.42, cx: 145.5, cy: 73, side: true },
+      OPS2: { M: [[0.00027, -0.02057, -0.99978, 0.02463], [-0.99667, 0.08145, -0.00194, -0.26003], [-0.08146, -0.99647, 0.02048, 43.56238]],
+        F: 1279.77, cx: 54.5, cy: 113.5 },
+      ARA0: { M: [[0, 0, -1, 0], [-0.77851, 0.62764, 0, 2.2485], [-0.62764, -0.77851, 0, 9.2454]],
+        F: 957.31, cx: 509.6, cy: 113.55 },
+      boot: { M: [[0, 0, 1, 0], [0.11893, 0.9929, 0, -0.94499], [0.9929, -0.11893, 0, 15.26475]],
+        F: 1668.99, cx: 247.75, cy: 209.65 },
+    },
+  },
 };
 // bits of Audi's silver car in the other cars' pictures. flap: the open fuel flap of the AdBlue page, the same picture at another place
 const flap = (x, y) => ['paint', [[1, 44], [8, 26], [6, 14], [11, 2], [18, 2], [18, 38], [7, 50]].map(([a, b]) => [a + x, b + y])];
