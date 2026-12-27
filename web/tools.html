@@ -51,6 +51,15 @@
     <p class="hint" id="putState" role="status" aria-live="polite"></p>
   </section>
 
+  <section class="block" aria-labelledby="hLook">
+    <h2 id="hLook">Install a ready-made look</h2>
+    <p class="hint">A look that was built on a computer: in the customizer there, <b>Build package</b>, and choose the zip here. The phone draws nothing,
+      it only sends the files, so this is quick even with the own menus.</p>
+    <input type="file" id="lookzip" accept=".zip,application/zip" hidden>
+    <div class="row"><button id="lookPick" class="button">Choose the file</button><button id="lookPut" class="button metal" hidden></button></div>
+    <p class="hint" id="lookState" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="block" aria-labelledby="hLogs">
     <h2 id="hLogs">Logs</h2>
     <div id="logs"></div>

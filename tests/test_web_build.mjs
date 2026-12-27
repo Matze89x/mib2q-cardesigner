@@ -12,7 +12,7 @@ import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes, retouchPictures } from '../web/js/pages.js';
 import { colourHeader, decodePng, encodePng, encodePngExact } from '../web/js/png.js';
 import { maxFilter, polyBox, polyMask } from '../web/js/raster.js';
-import { readCard } from '../web/js/car.js';
+import { readCard, readLook } from '../web/js/car.js';
 import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
@@ -416,6 +416,17 @@ if (part('basics')) {
   check('other zips refused', /not the Wi-Fi card/.test(says({ ...card, 'mod/a4carmenu/MODE': enc('backup\n') })) && /not the Wi-Fi card/.test(says({ 'Launcher/stuff.sh': enc('x') })));
   const part2 = Object.fromEntries(Object.entries(card).filter(([n]) => n !== 'mod/custom.sh'));
   check('zips that are not whole refused', /custom.sh is missing/.test(says(part2)) && /not a whole zip/.test(says(zipSync(card).slice(0, 90000))) && /not a whole zip/.test(says(enc('nothing'))));
+  // Tools, a ready-made look from a computer: the zip of "Build package"
+  { const look = { 'mod/custom.sh': enc('x'), 'mod/a4carmenu/CARMENU_AU492.mod.kzb': enc('car'), 'mod/a4carmenu/MAINWIZARD_AU492.mod.kzb': enc('main'), 'mod/a4carmenu/OPS_AU492.mod.kzb': enc('ops'), 'mod/a4carmenu/CARMENU_AU492.orig.kzb': enc('orig'),
+      'mod/a4carmenu/own_menus.pack': enc('pack'), 'mod/a4carmenu/boot.canim': enc('boot'), 'mod/a4carmenu/menu_background.mod.png': enc('png'), 'mod/a4carmenu/options.json': enc('{}'), 'mod/a4carmenu/MODE': enc('install\n') };
+    const got = await readLook(zipSync(look)), says = async (z) => { try { await readLook(z); return 'fine'; } catch (e) { return e.message; } };
+    check('a look from a zip: car and files', got.car === 'AU492' && got.files.map(([n]) => n).sort().join() === 'CARMENU_AU492.mod.kzb,MAINWIZARD_AU492.mod.kzb,OPS_AU492.mod.kzb,boot.canim,menu_background.mod.png,own_menus.pack');
+    check('a look from a zip: checksums', got.files.every(([, b, h]) => /^[0-9a-f]{64}$/.test(h)) && got.files.find(([n]) => n === 'boot.canim')[2] === (await import('node:crypto')).createHash('sha256').update('boot').digest('hex'));
+    const mac = readLook(zipSync({ ...Object.fromEntries(Object.entries(look).map(([n, b]) => ['a folder/' + n, b])), '__MACOSX/a folder/mod/a4carmenu/._OPS_AU492.mod.kzb': enc('x') }));
+    check('a look from a zip packed again on a Mac', (await mac).files.length === 6);
+    check('a look: two cars or none refused', /no finished look/.test(await says(zipSync({ ...look, 'mod/a4carmenu/OPS_AU491.mod.kzb': enc('x') }))) && /no finished look/.test(await says(zipSync({ 'mod/custom.sh': enc('x') }))) && /not a zip/.test(await says(enc('nothing'))));
+    check('a look: without the menus refused', /missing the car menu/.test(await says(zipSync(Object.fromEntries(Object.entries(look).filter(([n]) => !n.includes('MAINWIZARD')))))));
+  }
   check('versions in order', order.every((a, i) => order.every((b, j) => newer(a, b) === i > j)));
   check('odd versions', newer('v1.4', '') && !newer('nonsense', '') && !newer('v1.4', 'v1.4-3-gabc1234') && newer('v1.5-beta1', 'v1.4-3-gabc1234') && !newer('v1.5-beta1', 'v1.5-beta1-2-gabc1234'));
   check('betas known', isBeta('v1.5-beta1') && !isBeta('v1.5') && !isBeta('v1.4-3-gabc1234') && !isBeta(''));

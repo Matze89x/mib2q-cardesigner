@@ -124,6 +124,20 @@ export function readCard(zip) {
   return { version: text('a4carmenu/VERSION'), files };
 }
 
+/**
+ * A look that was built on a computer ("Build package" in the customizer, the SD card zip), to send to the MMI from the Tools page
+ * without drawing anything on the phone. -> {car, files: [[name, bytes, sha256]]} for install()
+ */
+export async function readLook(zip) {
+  let all;
+  try { all = unzipSync(zip, { filter: (f) => /(^|\/)mod\/a4carmenu\/[^/]+$/.test(f.name) && !/(^|\/)(__MACOSX\/|\._|\.DS_Store)/.test(f.name) && f.originalSize < 4e7 }); } catch { throw new Error('This file is not a zip that the customizer made.'); }
+  const mine = Object.entries(all).map(([n, b]) => [n.slice(n.lastIndexOf('/') + 1), b]).filter(([n]) => /\.mod\.kzb$|^(boot\.canim|menu_background\.mod\.png|own_menus\.pack)$/.test(n));
+  const cars = [...new Set(mine.map(([n]) => (n.match(/_(AU\d{3})\.mod\.kzb$/) || [])[1]).filter(Boolean))];
+  if (cars.length !== 1) throw new Error('This zip has no finished look in it. Take the one from "Build package" on the customizer\'s page.');
+  if (!mine.some(([n]) => n === `CARMENU_${cars[0]}.mod.kzb`) || !mine.some(([n]) => n === `MAINWIZARD_${cars[0]}.mod.kzb`)) throw new Error('This zip is missing the car menu or the main menu.');
+  return { car: cars[0], files: await Promise.all(mine.map(async ([n, b]) => [n, b, await sha256(b)])) };
+}
+
 /** sends a version to the card and has it put in place. files: [[place in mod/, bytes]] */
 export async function send(version, files, progress) {
   for (const [i, [to, bytes]] of files.entries()) {

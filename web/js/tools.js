@@ -1,7 +1,7 @@
 // The Tools page in the car (tools.html): what is installed, screenshots, logs, a report to share, restart. It stands on its
 // own, so that it also works when the customizer does not. The other side is tools() in wifi_card/server.py.
 import { strToU8, zipSync } from '../vendor/fflate.js';
-import { readCard, send, watchPin } from './car.js';
+import { install, readCard, readLook, send, watchPin } from './car.js';
 import { newer } from './versions.js';
 
 const $ = (id) => document.getElementById(id);
@@ -155,6 +155,28 @@ async function choose() {
   } catch (e) { say(e.message); }
 }
 
+/** a look made on a computer: sent as it is, nothing is drawn on the phone */
+async function chooseLook() {
+  const file = $('lookzip').files[0], say = (t) => { $('lookState').textContent = t; };
+  $('lookzip').value = ''; $('lookPut').hidden = true;
+  if (!file) return;
+  try {
+    if (file.size > 6e7) throw new Error('This file is too large to be a look.');
+    const { car, files } = await readLook(new Uint8Array(await file.arrayBuffer()));
+    say(`A look for the ${CARS[car] || car}: ${files.map(([n]) => n.replace(/\.mod\.kzb$/, '').replace(/_AU\d+$/, '')).join(', ')}.`);
+    Object.assign($('lookPut'), { hidden: false, disabled: false, textContent: 'Install this look on the MMI' });
+    $('lookPut').onclick = async () => {
+      $('lookPut').disabled = $('lookPick').disabled = true;
+      clearTimeout(timer);
+      try {
+        await install(car, files, (n, all) => say(`Sending to the MMI: ${Math.round((100 * n) / all)} %`));
+        $('lookPut').hidden = true;
+        say('Your look is on its way. The MMI installs it and restarts by itself.');
+      } catch (e) { say(`Not installed: ${e.message}`); $('lookPut').disabled = $('lookPick').disabled = false; }
+    };
+  } catch (e) { say(e.message); }
+}
+
 let sure = false;
 async function restart() {
   if (!sure) { sure = true; $('restart').textContent = 'Yes, restart now'; $('no').hidden = false; return; }
@@ -173,6 +195,7 @@ if (typeof document !== 'undefined') {
   $('more').onclick = () => { shown += 24; showShots(); };
   $('close').onclick = () => $('view').close();
   $('pick').onclick = () => $('zip').click(); $('zip').onchange = choose;
+  $('lookPick').onclick = () => $('lookzip').click(); $('lookzip').onchange = chooseLook;
   $('report').onclick = report; $('restart').onclick = restart; $('no').onclick = calm;
   fetch('/version').then((r) => { if (r.status === 403) location.href = '/'; else if (!r.ok) throw new Error(); $('tools').hidden = false; watchPin(); return refresh(); }).catch(() => { if ($('tools').hidden) $('away').hidden = false; else lost(); });
 }
