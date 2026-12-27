@@ -1,0 +1,33 @@
+# The web page: https://wrngwrld.github.io/mmi-car-customizer/ is what is on main, .../develop/ what is on develop.
+# GitHub has one page per project, so every push to one of the two branches puts both together again (tools/make_pages.sh).
+name: pages
+
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: tools/make_pages.sh site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
