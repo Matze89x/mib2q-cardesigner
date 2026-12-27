@@ -36,15 +36,16 @@ check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lam
 check "designs with an indicator" "$(sed -n 's/^\([a-h]\)_.*_left[1-6]*=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" abcefgh
 check "nothing but places in the list" "$(grep -vc '^[a-h]_[a-z0-9_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 0
 missing=; for n in $(sed 's/=.*//' "$PICS/lamps.txt"); do [ -f "$PICS/$n.png" ] || missing="$missing $n"; done; check "every lamp's picture" "$missing" ""
-cp "$PICS/b_menu.png" "$T/before.png"; echo theme=3 > "$T/persist/own_theme.txt"
+cp "$PICS/b_menu.png" "$T/before.png"; printf '#Mon Dec 28\nstarts=3\ntheme=5\n' > "$T/persist/own_theme.txt"
 use "$T/two"; check "another look rc" "$(run install)" 0; check "another look is there" "$(there)" yes
 check "its pictures" "$(cmp -s "$PICS/b_menu.png" "$T/before.png" && echo old || echo new)" new
-check "starts with Horizon" "$(cat "$PICS/own.txt") $(ls "$T/persist")" "theme=3 "
+check "the design chosen in the MMI stays, the count begins again" "$(tr '\n' ' ' < "$T/persist/own_theme.txt")$(ls "$T/persist")" "theme=5 starts=0 own_theme.txt"
+printf 'theme=9\n' > "$T/persist/own_theme.txt"; check "a broken choice rc" "$(run install)" 0; check "a broken choice goes" "$(cat "$PICS/own.txt") $(ls "$T/persist")" "theme=3 "
 echo "1 lamp" > "$T/persist/own_lights.txt"; : > "$T/card/mod/a4carmenu/LIGHTS"
 check "install again rc" "$(run install)" 0; check "lamps' record on the card" "$(cat "$T/card/a4carmenu_lights.txt")" "1 lamp"; check "recording on" "$(ls "$PICS/record.txt" 2>/dev/null)" "$PICS/record.txt"
 use "$T/none"; check "a look without them rc" "$(run install)" 0; check "a look without them: gone" "$(gone)" yes
 use "$T/one"; run install >/dev/null; check "back again" "$(there)" yes
-check "restore rc" "$(run restore)" 0; check "restore: gone" "$(gone)" yes; check "restore twice rc" "$(run restore)" 0
+check "restore rc" "$(run restore)" 0; check "restore: gone" "$(gone) $(ls "$T/persist")" "yes "; check "restore twice rc" "$(run restore)" 0
 
 # problems: the look is installed all the same, the menus stay Audi's
 ok() { check "$1: rc" "$(run install)" 0; check "$1: gone" "$(gone)" yes; check "$1: says so" "$(said "own menus: not installed, the menus are Audi's")" yes; check "$1: the car is installed" "$(cmp -s "$T/unit/CARMENU_AU492.kzb" "$T/card/mod/a4carmenu/CARMENU_AU492.mod.kzb" && echo yes)" yes; }

@@ -21,6 +21,7 @@ import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#f6f6f4'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
+const DEFAULT_DESIGN = 'front';                  // the MMI starts with it the first time, then with the one chosen there
 const MIRRORS = { body: 'body colour', alu: 'aluminium', black: 'black', own: 'own colour' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
@@ -65,6 +66,7 @@ function loadOpts() {
     const kept = JSON.parse(localStorage.getItem('a4carmenu.opts') || '{}'), o = { ...DEFAULTS, ...kept };
     if (kept.wheels && !kept.rimSize) o.rimSize = rimSize({ wheels: kept.wheels });      // from before sizes could be chosen: as it was
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
+    o.menus = DESIGNS[o.menus] ? DEFAULT_DESIGN : 'off';                      // v1.9-beta1 to 8 let one choose the design here
     if (!MIRRORS[o.mirrors]) o.mirrors = DEFAULTS.mirrors;
     delete o.track; delete o.rims; delete o.rearLights; delete o.finish;  // options of v1.0, v1.1 and v1.5-beta2
     o.light = DEFAULTS.light; o.lightStrength = DEFAULTS.lightStrength;   // v1.5-beta5 let one choose them; not offered for now (docs/how-it-works.md)
@@ -328,25 +330,26 @@ function drawPictures(o) {
 
 // ------------------------------------------------------------------ the own menus
 
+let design = Object.keys(DESIGNS)[0];             // the one in the picture, only to look at: which one is on is chosen in the MMI
 let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
-/** the main menu in the chosen design. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
+/** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
 function showMenus() {
-  const on = !!DESIGNS[opts.menus] && !!originals[MENU.name] && !IN_CAR && !!shown;
+  const on = opts.menus !== 'off' && !!originals[MENU.name] && !IN_CAR && !!shown;
   $('menusBox').hidden = !on;
   if (!on) return;
   const there = $('menusBox').dataset.of === lookKey();
-  $('menusCaption').textContent = `Main menu, ${DESIGNS[opts.menus].label}${there ? '. The other pages follow the design.' : ': drawing …'}`;
+  $('menusCaption').textContent = `Main menu, ${DESIGNS[design].label} (${DESIGNS[design].no} of ${LETTERS.length})${there ? '' : ': drawing …'}`;
   if (designing) { designNext = true; return; }
   if (there) return;
   designing = lookKey(); designNext = false;
-  worker.postMessage({ design: { car: model.id, opts: { ...opts } } });
+  worker.postMessage({ design: { car: model.id, opts: { ...opts, menus: design } } });
 }
-const lookKey = () => JSON.stringify([model.id, opts]);
+const lookKey = () => JSON.stringify([model.id, { ...opts, menus: design }]);
 function menusReady({ pictures: made, places, error }) {
   const key = designing, [id, look] = JSON.parse(key); designing = null;
   if (designNext) { designNext = false; if (key !== lookKey()) { showMenus(); return; } }          // something else was chosen meanwhile: that one
   if (error) { $('menusCaption').textContent = 'The main menu could not be drawn: ' + error; return; }
-  if (id !== model.id || look.menus !== opts.menus) return;
+  if (id !== model.id || look.menus !== design) return;
   const g = $('menusCanvas').getContext('2d'), { letter } = DESIGNS[look.menus];
   const put = (img, x = 0, y = 0) => {
     const n = img.width * img.height, rgba = new Uint8ClampedArray(4 * n), ch = img.channels;
@@ -514,11 +517,10 @@ function syncControls() {
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
   if ((car && !originals[MENU.name] && !loading) || model.noMenus) opts.menus = 'off';
-  markSeg('menus', opts.menus);
-  for (const b of $('menus').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && (!originals[MENU.name] || !!model.noMenus);
-  $('menusHint').textContent = model.noMenus ? `Not for the ${model.label}: its screen is smaller (800 x 480).` : !originals[MENU.name] ? `Own designs need ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
-    : opts.menus === 'off' ? 'Own designs for main menu, settings, drive select, radio and media, with your car in them.'
-    : "The design it starts with. All eight and Audi's can be changed in the MMI: MENU, MMI settings, Design. So far they have been seen in one car, an A4 Avant. Make the rescue card of this version before you install them: older ones do not know these menus.";
+  $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !originals[MENU.name] || !!model.noMenus;
+  $('menusHint').textContent = model.noMenus ? `Not for the ${model.label}: its screen is smaller (800 x 480).` : !originals[MENU.name] ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
+    : 'Eight designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
+      + (opts.menus === 'off' ? '' : ' So far they have been seen in one car, an A4 Avant. Make the rescue card of this version first: older ones do not know these menus.');
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;
@@ -554,7 +556,8 @@ function controls() {
   $('mirrorColour').oninput = (e) => { opts.mirrorColour = e.target.value; update(); };
   $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
-  $('menus').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.menus = e.target.dataset.v; saveOpts(); syncControls(); showMenus(); } };
+  $('menus').onchange = (e) => { opts.menus = e.target.checked ? DEFAULT_DESIGN : 'off'; saveOpts(); syncControls(); showMenus(); };
+  $('menusNext').onclick = () => { const all = Object.keys(DESIGNS); design = all[(all.indexOf(design) + 1) % all.length]; showMenus(); };
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   $('model').append(...Object.values(MODELS).map((m) => new Option(m.label, m.id)));
@@ -631,7 +634,7 @@ function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [`own menus ${DESIGNS[o.menus].label}`] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? ['own menus'] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */

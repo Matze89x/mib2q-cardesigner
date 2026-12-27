@@ -120,16 +120,16 @@ async function page() {
   await p.ready();
 
   // the own menus: drawn with this car in it, and in the package; the picture goes with the switch
-  const drawn = () => p.waitForFunction(() => !document.getElementById('menusBox').hidden && /follow the design/.test(document.getElementById('menusCaption').textContent));
+  const drawn = () => p.waitForFunction(() => !document.getElementById('menusBox').hidden && /of 8\)$/.test(document.getElementById('menusCaption').textContent));
   await p.select('#model', 'AU492'); await p.ready();
   const menus = {};
-  for (const d of ['front', 'silhouette', 'wheel', 'night', 'letters', 'strips', 'stage', 'horizon']) { await p.$eval(`#menus [data-v=${d}]`, (e) => e.click()); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
+  for (const d of ['front', 'silhouette', 'horizon', 'wheel', 'night', 'letters', 'strips', 'stage']) { if (d === 'front') await p.tap('#menus'); else await p.tap('#menusNext'); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
   check('eight designs', new Set(Object.values(menus)).size === 8);
   if (process.env.SHOTS) for (const [d, u] of Object.entries(menus)) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/${d}.png`, Buffer.from(u.split(',')[1], 'base64'));
-  await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.horizon);
+  await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.stage);
   await p.click('#build'); await built(); info = await p.text('zipInfo');
-  check('own menus in the package', /own menus Horizon/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));
-  await p.tap('#menus [data-v=off]'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
+  check('own menus in the package', /, own menus/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));
+  await p.tap('#menus'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
 
   // the other cars have their own sizes, tints and choices
   for (const [id, size, tint] of [['AU736', '22″', '0.6'], ['AU494', '20″', '0.3'], ['AU276', '19″', '0.6'], ['AU496', '20″', '0.6'], ['AU371', '18″', '0'], ['AU370', '18″', '0']]) {
@@ -278,7 +278,7 @@ async function car() {
   await p.waitForFunction(() => window.a4); await p.select('#model', 'AU276'); await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
-  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]'); await p.tap('#menus [data-v=silhouette]');
+  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]'); await p.tap('#menus');
   check('no choice of light', await p.$('#lights') === null);
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));

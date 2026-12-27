@@ -716,7 +716,12 @@ own_on() {
     want=$(sha "$OWNPICS/own_menus.jar")
     cat "$OWNPICS/own_menus.jar" > "$OWNJAR.new" 2>/dev/null; chmod 644 "$OWNJAR.new" 2>/dev/null; flush
     [ -n "$want" ] && [ "$(sha "$OWNJAR.new")" = "$want" ] || { own_off; ERR="own_menus.jar did not verify (no space?)"; return 1; }
-    rm -f "$OWNPICS/own_menus.jar" "$OWNKEEP/own_theme.txt" "$OWNKEEP/own_theme.txt.new" 2>/dev/null
+    rm -f "$OWNPICS/own_menus.jar" "$OWNKEEP/own_theme.txt.new" 2>/dev/null
+    # the design chosen in the MMI stays; only the count of starts that broke off begins again
+    t=
+    [ -f "$OWNKEEP/own_theme.txt" ] && while read -r a; do case $a in theme=[0-8]) t=$a ;; esac; done < "$OWNKEEP/own_theme.txt"
+    if [ -n "$t" ]; then { echo "$t"; echo starts=0; } > "$OWNKEEP/own_theme.txt.new" 2>/dev/null && mv -f "$OWNKEEP/own_theme.txt.new" "$OWNKEEP/own_theme.txt" 2>/dev/null
+    else rm -f "$OWNKEEP/own_theme.txt" 2>/dev/null; fi
     mv -f "$OWNJAR.new" "$OWNJAR" 2>/dev/null; flush
     [ "$(sha "$OWNJAR")" = "$want" ] || { own_off; flush; ERR="own_menus.jar did not verify in its place"; return 1; }
 }

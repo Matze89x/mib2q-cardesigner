@@ -73,7 +73,7 @@
     <div id="pics" class="pics"></div>
     <figure id="menusBox" class="boot" hidden>
       <canvas id="menusCanvas" width="1024" height="480" aria-label="Main menu in the chosen design"></canvas>
-      <figcaption><span id="menusCaption"></span></figcaption>
+      <figcaption><span id="menusCaption"></span><button id="menusNext" class="button quiet small">Next design</button></figcaption>
     </figure>
     <p id="stays" class="hint" hidden></p>
     <figure id="bootBox" class="boot" hidden>
@@ -149,15 +149,9 @@
       </div>
       <p class="hint" id="bootHint"></p></div>
 
-    <div class="field" id="menusField"><div class="label"><span>Menus of the MMI</span><output>test version</output></div>
-      <div class="seg two" id="menus">
-        <button data-v="off">Audi's</button><button data-v="front">Front</button>
-        <button data-v="silhouette">Silhouette</button><button data-v="horizon">Horizon</button>
-        <button data-v="wheel">Wheel</button><button data-v="night">Night</button>
-        <button data-v="letters">Letters</button><button data-v="strips">Strips</button>
-        <button data-v="stage">Stage</button>
-      </div>
-      <p class="hint" id="menusHint"></p></div>
+    <label class="field toggle" id="menusField"><input type="checkbox" id="menus">
+      <span><span class="label"><span>Install own menus</span><output>test version</output></span>
+      <span class="hint" id="menusHint"></span></span></label>
 
     <button id="reset" class="button quiet small">Reset to the defaults</button>
 
