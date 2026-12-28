@@ -700,7 +700,7 @@ own_off() {
     rm -f "$OWNJAR" "$OWNJAR.new" 2>/dev/null
     [ ! -f "$OWNJAR" ] || { ERR="$OWNJAR could not be deleted: run the script again, or use the rescue card"; return 1; }
     [ -d "$OWNPICS" ] || return 0
-    rm -f "$OWNPICS"/*.png "$OWNPICS"/*.txt "$OWNPICS/own_menus.jar" 2>/dev/null; rmdir "$OWNPICS" 2>/dev/null; return 0
+    rm -f "$OWNPICS"/*.png "$OWNPICS"/*.ttf "$OWNPICS"/*.txt "$OWNPICS/own_menus.jar" 2>/dev/null; rmdir "$OWNPICS" 2>/dev/null; return 0
 }
 own_on() {
     [ -d "$LSD/jars" ] || { ERR="$LSD/jars not found"; return 1; }

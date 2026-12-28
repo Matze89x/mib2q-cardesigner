@@ -19,7 +19,7 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for n in ['META-INF/MANIFEST.MF'] + names:
         z.writestr(zipfile.ZipInfo(n, (2027, 1, 1, 0, 0, 0)), b'Manifest-Version: 1.0\r\n\r\n' if n.startswith('META') else open(os.path.join(root, n), 'rb').read(), zipfile.ZIP_DEFLATED)
 P
-cp menus/pictures/*.png "$T/pack/"
+cp menus/pictures/*.png menus/fonts/*.ttf "$T/pack/"
 node --input-type=module -e '
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 const { packFiles } = await import(process.argv[1] + "/web/js/menus.js"), d = process.argv[2] + "/";

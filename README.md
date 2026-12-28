@@ -250,6 +250,8 @@ rims, the bumpers, the boot animation, the tests and how to add a car.
 - [HightowerxXXx](https://github.com/HightowerxXXx) for working out how parts are found in the car menu's files, and the format of the
   [boot animation](https://github.com/HightowerxXXx/MHI2Q_Startanimation)
 - [fflate](https://github.com/101arrowz/fflate) (MIT) and the [Archivo](https://github.com/Omnibus-Type/Archivo) typeface (OFL)
+- the typefaces of the own menus, all OFL: Archivo, [Montserrat](https://github.com/JulietaUla/Montserrat), [Saira](https://github.com/Omnibus-Type/Saira),
+  [Jost](https://github.com/indestructible-type/Jost), [Barlow](https://github.com/jpt/barlow) and [Sora](https://github.com/sora-xor/sora-font), cut down by [menus/fonts.py](menus/fonts.py)
 
 ## License
 

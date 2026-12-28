@@ -10,6 +10,8 @@ import { gaussianBlur } from './raster.js';
 export const DESIGNS = { front: { no: 1, letter: 'b', label: 'Front' }, silhouette: { no: 2, letter: 'a', label: 'Silhouette' }, horizon: { no: 3, letter: 'c', label: 'Horizon' },
   wheel: { no: 4, letter: 'd', label: 'Wheel' }, night: { no: 5, letter: 'e', label: 'Night' }, letters: { no: 6, letter: 'f', label: 'Letters' }, strips: { no: 7, letter: 'g', label: 'Strips' }, stage: { no: 8, letter: 'h', label: 'Stage' }, halo: { no: 9, letter: 'i', label: 'Halo' } };
 export const W = 1024, H = 480;
+/** words in a design's own typeface: all are in one file, each on characters of its own (menus/fonts.py, OwnFont.java); small: for small words */
+export const lettering = (s, letter, small) => [...s].map((c) => { const n = c.charCodeAt(0), k = 'abcdefgh'.indexOf(letter); return k < 0 || n < 0x20 || n > 0x7e ? c : String.fromCharCode(0xe000 + (2 * k + (small ? 1 : 0)) * 0x160 + n - 0x20); }).join('');
 
 const rad = (a) => (a * Math.PI) / 180, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const smooth = (t) => t * t * (3 - 2 * t);

@@ -9,8 +9,8 @@ class OwnList {
     float mid = 261, up = 78, down = 54, step = 42, left = 68; int smallSize = 26, bigSize = 60; /* the same places as on the pages (OwnPage) */
     private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f };
     final int made = OwnTheme.now(); boolean flat, road; float grow = 1f; /* 0: the chosen line is no larger than the others */ float gap = 40; final IWrappedNode3D root; private final EALManager m; private final Object owner;
-    OwnLamps lamps; IWrappedNode3DImage bar; private IWrappedFont small, big; private final Map rows = new IdentityHashMap(); private int color;
-    private static class Row { IWrappedNode3DText small, big, huge; String text; float w1, hugeW; int hugeZ; IWrappedNode3D strip, on; IWrappedNode3DImage pic; int no; }
+    OwnLamps lamps; IWrappedNode3DImage bar; private IWrappedFont like; private final Map rows = new IdentityHashMap(); private int color;
+    private static class Row { IWrappedNode3DText small, big, huge; IWrappedFont low, high; String text; float w1, hugeW; int hugeZ; IWrappedNode3D strip, on; IWrappedNode3DImage pic; int no; }
 
     OwnList(EALManager m, IWrappedNode3D parent, int index, String name, Object owner) {
         this.m = m; this.owner = owner; if (parent == null) throw new IllegalStateException("no parent for " + name);
@@ -54,7 +54,7 @@ class OwnList {
         bar.setPosition(512f + (here - k / 2f) * 62f + 6f, 420f, 0f);
         for (int n = 0; n < k; n++) {
             float d = n - here, a = Math.abs(d); if (a >= .7f) continue; AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); Row r = words(s); if (r == null) continue; if (a < .5f) tint(rc, s);
-            if (r.huge == null) { r.hugeZ = r.w1 * HUGE / smallSize > 960f ? 120 : HUGE; IWrappedFont huge = new WrappedFont(r.hugeZ, small.getFontGroup()); r.huge = m.createText3D(root, "own_h", r.text, huge, 2); if (r.huge == null) throw new IllegalStateException("no text"); r.hugeW = m.getTextWidth(r.text, huge); }
+            if (r.huge == null) { r.hugeZ = r.w1 * HUGE / smallSize > 960f ? 120 : HUGE; IWrappedFont huge = OwnFont.of(r.hugeZ, r.text, like); r.huge = OwnFont.text(m, root, "own_h", r.text, huge, 2); if (r.huge == null) throw new IllegalStateException("no text"); r.hugeW = OwnFont.width(m, r.text, huge); }
             float z = Math.min(MOST, r.hugeZ * 940f / Math.max(1f, r.hugeW)), q = z / r.hugeZ, seen = 1f - a / .7f; if (!s.isEnabled() || locking && s.getItem().isLockable()) seen *= .5f;
             r.huge.setScale(q, q, 1f); r.huge.setPosition(512f - r.hugeW * q / 2f + d * 420f, TOP + z * .72f, 0f); r.huge.setOpacity(seen); r.huge.setColor(EALManager.createColorCode(color(rc, s))); r.huge.setVisible(true);
         }
@@ -110,10 +110,11 @@ class OwnList {
             float a = Math.abs(n - here), near = big[n], x = 512f + at[n] - mid - w[n] / 2f, edge = Math.min(x, 1024f - x - w[n]), seen = between(SIDE_SEEN, a) * Math.max(0f, Math.min(1f, edge / 30f)); if (a >= SIDE_SEEN.length - 1) continue; AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); Row r = words(s); if (r == null) continue;
             float z = smallSize * w[n] / Math.max(1f, r.w1), y = 421f + 5f * near; show(s, r, z, x, y, seen, locking, near > .5f); if (a >= .5f) continue; float lit = 2f * near - 1f;
             OwnPage.size(shine, w[n] + 220f, 120f); shine.setPosition(x - 110f, y - 72f, 0f); shine.setOpacity(.55f * lit); shine.setModulateColor(EALManager.createColorCode(light)); shine.setVisible(true);
-            if (r.huge == null) { r.huge = m.createText3D(root, "own_m", r.text, this.big, 2); if (r.huge == null) throw new IllegalStateException("no text"); }
+            if (r.huge == null) { r.huge = OwnFont.text(m, root, "own_m", r.text, r.high, 2); if (r.huge == null) throw new IllegalStateException("no text"); }
             float q = z / bigSize; r.huge.setScale(q, -q * .65f, 1f); r.huge.setPosition(x, y + 5f, 0f); r.huge.setOpacity(.2f * lit * (s.isEnabled() ? 1f : .5f)); r.huge.setColor(EALManager.createColorCode(OwnHalo.mix(light, -1, .35f))); r.huge.setVisible(true);
         }
     }
+    static String capitals(String s) { for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '\u00df' || s.charAt(i) > 0x24f) return s; return s.toUpperCase(); }
     /** wide capitals; a script whose letters belong together stays as it is */
     static String wide(String s) {
         StringBuffer o = new StringBuffer(); for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); if (c > 0x24f) return s; if (i > 0) o.append(' '); o.append(c == '\u00df' ? "S S" : String.valueOf(Character.toUpperCase(c))); } return o.toString();
@@ -128,7 +129,7 @@ class OwnList {
     }
     /** the MMI only hands out the entries its ring has room for: from one of them the view's start is known, the others follow */
     void draw(IWrappedFont font, List slots, AbstractPlaceholderMenuController.Cursor cursor, float bounce, RedrawContextHigh rc, boolean locking) {
-        if (small == null) { small = new WrappedFont(smallSize, font.getFontGroup()); big = new WrappedFont(bigSize, font.getFontGroup()); }
+        like = font;
         for (Iterator i = rows.values().iterator(); i.hasNext();) { Row r = (Row) i.next(); r.small.setVisible(false); r.big.setVisible(false); if (r.huge != null) r.huge.setVisible(false); if (r.strip != null) r.strip.setVisible(false); }
         for (int i = 0; i < slots.size(); i++) {
             AbstractPlaceholderMenuController.Slot s = (AbstractPlaceholderMenuController.Slot) slots.get(i);
@@ -180,14 +181,15 @@ class OwnList {
         int[] own = s.getItem().getColorIndices(), all = rc.getActiveColorPlate();
         return own != null && own.length > 0 && all != null && all.length > own[0] ? all[own[0]] : rc.getColor(0);
     }
+    private void fonts(Row r) { r.low = OwnFont.of(smallSize, r.text, like); r.high = OwnFont.of(bigSize, r.text, like); }
     private Row words(AbstractPlaceholderMenuController.PlaceholderItemEntry s) {
-        String text = s.getLabelText(); if (text == null) return null; if (way == HALO) text = wide(text);
+        String text = s.getLabelText(); if (text == null) return null; if (way == HALO) text = wide(text); else if (way == LETTERS) text = capitals(text);
         Row r = (Row) rows.get(s);
         if (r == null) {
-            r = new Row(); r.text = text; r.small = m.createText3D(root, "own_s", text, small, 2); r.big = m.createText3D(root, "own_b", text, big, 2);
+            r = new Row(); r.text = text; fonts(r); r.small = OwnFont.text(m, root, "own_s", text, r.low, 2); r.big = OwnFont.text(m, root, "own_b", text, r.high, 2);
             if (r.small == null || r.big == null) throw new IllegalStateException("no text");
-            r.small.setVisible(false); r.big.setVisible(false); rows.put(s, r); r.w1 = m.getTextWidth(text, small);
-        } else if (!text.equals(r.text)) { r.small.setText(text, small); r.big.setText(text, big); m.destroy(r.huge); r.huge = null; r.text = text; r.w1 = m.getTextWidth(text, small); }
+            r.small.setVisible(false); r.big.setVisible(false); rows.put(s, r); r.w1 = OwnFont.width(m, text, r.low);
+        } else if (!text.equals(r.text)) { r.text = text; fonts(r); OwnFont.set(r.small, text, r.low); OwnFont.set(r.big, text, r.high); m.destroy(r.huge); r.huge = null; r.w1 = OwnFont.width(m, text, r.low); }
         return r;
     }
     private void show(AbstractPlaceholderMenuController.PlaceholderItemEntry s, Row r, float near, float x, float y, float seen, boolean locking) { show(s, r, smallSize + (bigSize - smallSize) * near * grow, x, y, seen, locking, near > .5f); }
@@ -203,6 +205,6 @@ class OwnList {
         if (a >= SEEN.length - 1) return; Row r = words(s); if (r == null) return;
         float near = Math.max(0f, 1f - a), side = d < 0 ? -(a < 1f ? up * a : up + step * (a - 1f)) : (a < 1f ? down * a : down + step * (a - 1f));
         int k = (int) a; float seen = SEEN[k] + (SEEN[k + 1] - SEEN[k]) * (a - k);
-        float z = smallSize + (Math.min(bigSize, smallSize * 400f / Math.max(1f, r.w1)) - smallSize) * near; show(s, r, z, left, mid + side - (bigSize - z) * .35f * near, seen, locking, near > .5f);
+        float z = smallSize + (Math.min(bigSize, smallSize * 345f / Math.max(1f, r.w1)) - smallSize) * near; show(s, r, z, left, mid + side - (bigSize - z) * .35f * near, seen, locking, near > .5f);
     }
 }

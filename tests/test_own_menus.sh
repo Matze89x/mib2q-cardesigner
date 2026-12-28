@@ -32,7 +32,7 @@ for n in MEKKA_COMPASS OPS ARA CARMENU MAINWIZARD; do cp "$ROOT/files/${n}_AU492
 use "$T/one"
 check "backup rc" "$(run backup)" 0; check "backup installs nothing" "$(gone)" yes
 check "install rc" "$(run install)" 0; check "installed" "$(there)" yes; check "says how to change it" "$(said 'MMI settings, Design')" yes
-check "starts with Front" "$(cat "$PICS/own.txt")" theme=1
+check "all typefaces are in one file" "$(ls "$PICS" | grep ttf)" fonts.ttf; check "starts with Front" "$(cat "$PICS/own.txt")" theme=1
 check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 14
 check "designs with an indicator" "$(sed -n 's/^\([a-i]\)_.*_left[1-6]*=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" abcefghi
 check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 6

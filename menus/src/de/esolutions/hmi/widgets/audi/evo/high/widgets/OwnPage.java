@@ -16,11 +16,11 @@ public class OwnPage {
     private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f }, SEEN_NIGHT = { 1f, .42f, .26f, .14f, 0f };
     public final int made = OwnTheme.now(); private final int full; private final boolean below;
     private final EALManager m; private final IWrappedNode3D root; private final Object owner; private IWrappedNode3DImage back, bar, line, glow, key; private final IWrappedNode3DImage track, fill;
-    private IWrappedNode3DText more; private String said; private final IWrappedFont small, big; private final Map rows = new HashMap(); private int color; private final OwnLamps lamps; private final AbstractWidgetController page;
+    private IWrappedNode3DText more; private String said; private final IWrappedFont like; private final Map rows = new HashMap(); private int color; private final OwnLamps lamps; private final AbstractWidgetController page;
     private static class Row { IWrappedNode3DText small, big; IWrappedNode3DImage dot; final IWrappedNode3DImage[] sw = new IWrappedNode3DImage[2]; String text; float w, s; }
     public OwnPage(EALManager m, IWrappedNode3D parent, IWrappedFont font, int screen, Object owner, final AbstractWidgetController page) {
         this.page = page;        this.m = m; this.owner = owner; root = m.createNode3D(parent, "own_big", 1024f, 480f, 42); /* over the station's picture (OwnPlayer) */ if (root == null) throw new IllegalStateException("no page node");
-        full = made == LETTERS ? 84 : made == STAGE ? 48 : 60; small = new WrappedFont(SMALL, font.getFontGroup()); big = new WrappedFont(full, font.getFontGroup()); below = made == LINE || made == ROAD || made == NIGHT || made == HALO;
+        full = made == LETTERS ? 84 : made == STAGE ? 48 : 60; like = font; below = made == LINE || made == ROAD || made == NIGHT || made == HALO;
         lamps = new OwnLamps(m, owner) { boolean seen() { return page.shouldRender() && root.isVisible(); } AbstractWidgetController page() { return page; } };
         if (screen / 100000 == 11 && new File(OwnTheme.file("page_11.png")).exists()) { back = OwnList.image(m, root, "page_11.png", HMIImage.PIXEL_FORMAT_RGB888, 0, owner); lamps.add(root, made == ROAD ? "lamp" : "page_11", 1, made == ROAD ? 256f : 0f, 0f); }
         if (made == HALO && screen / 100000 == 11) { halo = new OwnHalo(m, root, 1, "page", OwnHalo.PAGE, owner); lamps.add(root, "page_11", 2, 0f, 0f); }
@@ -55,7 +55,7 @@ public class OwnPage {
         track.setVisible(slide); fill.setVisible(slide);
         if (slide) { float at = below ? UNDER + 13f : 270f; size(track, 340f, 5f); size(fill, Math.max(1f, 340f * slider), 5f); track.setPosition(LEFT, at, 0f); fill.setPosition(LEFT, at, 0f); track.setOpacity(.25f * still); fill.setOpacity(still); }
         String s = slide ? Math.round(slider * 100f) + " %" : value;
-        if (s != null && !s.equals(said)) { said = s; s = OwnPlayer.cut(m, s, small, WIDE); if (more == null) more = m.createText3D(root, "own_more", s, small, 4); else more.setText(s, small); }
+        if (s != null && !s.equals(said)) { said = s; IWrappedFont small = OwnFont.of(SMALL, s, like); s = OwnPlayer.cut(m, s, small, WIDE); if (more == null) more = OwnFont.text(m, root, "own_more", s, small, 4); else OwnFont.set(more, s, small); }
         if (more != null) { more.setVisible(s != null); more.setOpacity(.75f * still); more.setColor(EALManager.createColorCode(-1)); more.setPosition(slide ? LEFT + 356f : LEFT, slide ? (below ? UNDER + 25f : 282f) : below ? UNDER + 32f : 288f, 0f); }
         if (key == null && r.options) key = OwnList.image(m, root.getParent(), "more.png", HMIImage.PIXEL_FORMAT_RGBA8888, 43, owner);
         options = r.options; if (key != null) { key.setPosition(1004f - key.getUnscaledWidth() - x, 240f - key.getUnscaledHeight() / 2f - y, 0f); key.setOpacity(1f); key.setVisible(options); key.setModulateColor(EALManager.createColorCode(color)); }
@@ -76,18 +76,18 @@ public class OwnPage {
     /** words that are too long are cut: small beside the chosen one, large as the chosen one */
     private Row row(Integer at, String text) {
         Row o = (Row) rows.get(at); if (o != null && text.equals(o.text)) return o;
-        String low = OwnPlayer.cut(m, text, small, WIDE), high = OwnPlayer.cut(m, text, big, (float) WIDE * full / 32f);
+        IWrappedFont small = OwnFont.of(SMALL, text, like), big = OwnFont.of(full, text, like); String low = OwnPlayer.cut(m, text, small, WIDE), high = OwnPlayer.cut(m, text, big, (float) WIDE * full / 32f);
         if (o == null) { // unseen until it has its place: else it flashes in the upper left corner
-            o = new Row(); o.small = m.createText3D(root, "own_s", low, small, 4); o.big = m.createText3D(root, "own_b", high, big, 4); o.dot = image("dot.png", 4); if (o.small == null || o.big == null) throw new IllegalStateException("no text"); hide(o); rows.put(at, o);
-        } else { o.small.setText(low, small); o.big.setText(high, big); }
-        o.text = text; o.w = m.getTextWidth(high, big); o.s = m.getTextWidth(low, small); return o;
+            o = new Row(); o.small = OwnFont.text(m, root, "own_s", low, small, 4); o.big = OwnFont.text(m, root, "own_b", high, big, 4); o.dot = image("dot.png", 4); if (o.small == null || o.big == null) throw new IllegalStateException("no text"); hide(o); rows.put(at, o);
+        } else { OwnFont.set(o.small, low, small); OwnFont.set(o.big, high, big); }
+        o.text = text; o.w = OwnFont.width(m, high, big); o.s = OwnFont.width(m, low, small); return o;
     }
     private static float between(float[] v, float a) { if (a >= v.length - 1) return v[v.length - 1]; int k = (int) a; return v[k] + (v[k + 1] - v[k]) * (a - k); }
     private static float in(float v) { return Math.max(0f, Math.min(1f, v)); }
     /** a line in its place; returns how wide its words are */
     private float put(Row o, Integer at, OwnRows r, float two) {
         float d = at.intValue() - r.here, a = Math.abs(d), near = Math.max(0f, 1f - a); if (a >= SEEN.length - 1) return 0f; Integer check = (Integer) r.checks.get(at);
-        float z = SMALL + (Math.min(full, full * ((made == LETTERS ? 330f : MOST) - (check == null ? 0f : 40f)) / Math.max(1f, o.w)) - SMALL) * near, lift = below ? 0f : two, up = 180f - 14f * lift, first = 322f + 34f * two, mid = 240f + z * .35f - 15f * lift; // the middle: with a value below it a little higher
+        float z = SMALL + (Math.min(full, full * ((made == LETTERS ? 330f : made == FRONT ? 350f : MOST) - (check == null ? 0f : 40f)) / Math.max(1f, o.w)) - SMALL) * near, lift = below ? 0f : two, up = 180f - 14f * lift, first = 322f + 34f * two, mid = 240f + z * .35f - 15f * lift; // the middle: with a value below it a little higher
         if (below) mid = Math.min(mid, UNDER - 16f);
         float y = d < 0f ? (a < 1f ? mid + (up - mid) * a : up - 42f * (a - 1f)) : a < 1f ? mid + (first - mid) * a : first + 42f * (a - 1f), x = LEFT + (made == WHEEL ? 5f * a * a : 0f);
         float seen = between(made == NIGHT ? SEEN_NIGHT : SEEN, a) * in((y - 104f) / 20f) * in((434f - y) / 14f); if (r.off.containsKey(at)) seen *= .5f;

@@ -4,7 +4,7 @@ import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
-import { DESIGNS, LAMPS, LETTERS } from './menus.js';
+import { DESIGNS, LAMPS, LETTERS, lettering, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
@@ -331,6 +331,10 @@ function drawPictures(o) {
 // ------------------------------------------------------------------ the own menus
 
 let design = Object.keys(DESIGNS)[0];             // the one in the picture, only to look at: which one is on is chosen in the MMI
+/** the designs' own typefaces, as the MMI gets them */
+function typefaces(pack) {
+  const f = new FontFace('Own menus', unpackFiles(pack)['fonts.ttf']); document.fonts.add(f); return f.load();
+}
 let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
 /** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
 function showMenus() {
@@ -358,11 +362,11 @@ function menusReady({ pictures: made, places, error }) {
   };
   if (letter !== 'i') put(made[letter + '_menu']);
   if (letter === 'c') put(made.c_lamp_tail, ...places.c_lamp_tail);
-  const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px Archivo, sans-serif`; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
+  const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px 'Own menus', Archivo, sans-serif`; s = lettering(s, letter, size < 34); g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
   g.fillStyle = '#fff';
   const [first, ...rest] = ['Car', 'Sound', 'Radio', 'Media', 'Telephone'], red = '#f50537';
   if (letter === 'd') { [first, ...rest].slice(0, 3).forEach((s, i) => { const a = (15 * i * Math.PI) / 180, z = i ? 23 : 46; word(s, 700 - 338 * Math.cos(a) - (i ? 14 : 26), 240 + 338 * Math.sin(a) + z * 0.35, z, [1, 0.7, 0.4][i], 'right'); }); g.fillStyle = red; g.fillRect(368, 210, 6, 60); }
-  else if (letter === 'f') { g.fillStyle = red; word(first, 512, 224, 250, 1, 'center'); put(made.f_car, 120, 34); g.fillRect(240, 420, 50, 3); }
+  else if (letter === 'f') { g.fillStyle = red; word(first.toUpperCase(), 512, 219, 250, 1, 'center'); put(made.f_car, 120, 34); g.fillRect(240, 420, 50, 3); }
   else if (letter === 'g') {
     const slim = (1024 - 440 - 4 * 5) / 4;
     [first, ...rest].forEach((s, i) => {
@@ -783,7 +787,7 @@ async function build() {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
   const [own, sline, rs4] = await Promise.all(['wheels', 'sline', 'rs4'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
   common = { wheels: { ...own, sline, rs4 }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) };
-  worker.postMessage(common);
+  worker.postMessage(common); if (!IN_CAR) await typefaces(common.menus).catch(() => {});
   opts = loadOpts();
   controls();
   syncControls();

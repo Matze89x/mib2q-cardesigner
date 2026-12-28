@@ -24,7 +24,7 @@ public class OwnRotaryBigRendererHigh extends RotaryBigRendererHigh {
         if (own == null) {
             made = OwnTheme.now(); own = m.createNode3D(node.getParent(), "own_dial", 1f, 1f, node.getNodeIndex()); if (own == null) throw new IllegalStateException("no dial node");
             track = OwnList.image(m, own, "white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 0, this); fill = OwnList.image(m, own, "white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 1, this); knob = OwnList.image(m, own, "dot.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2, this);
-            font = new WrappedFont(72, getInheritedFont().getFontGroup()); said = null; OwnTheme.say("dial at " + dial.getX() + " " + dial.getY() + ", " + dial.getMinPosition() + " to " + dial.getMaxPosition() + " by " + dial.getStep() + " middle " + dial.getMedPositon() + (middle ? " shown" : ""));
+            font = OwnFont.of(72, null, getInheritedFont()); said = null; OwnTheme.say("dial at " + dial.getX() + " " + dial.getY() + ", " + dial.getMinPosition() + " to " + dial.getMaxPosition() + " by " + dial.getStep() + " middle " + dial.getMedPositon() + (middle ? " shown" : ""));
         }
         super.applyVisibility(false); own.setVisible(true); own.setPosition(node.getX() + CX, node.getY(), 0f); own.setOpacity(node.getOpacity());
         int lo = dial.getMinPosition(), hi = dial.getMaxPosition(), v = Math.max(lo, Math.min(hi, dial.getValue())), mid = middle ? dial.getMedPositon() : lo, step = Math.max(1, dial.getStep()), n = Math.round((v - mid) / (float) step);
@@ -32,8 +32,8 @@ public class OwnRotaryBigRendererHigh extends RotaryBigRendererHigh {
         size(track, W, 4f); track.setPosition(-W / 2f, Y, 0f); track.setOpacity(.25f); size(fill, w, 4f); fill.setPosition(x, Y, 0f);
         size(knob, 18f, 18f); knob.setPosition(b - 9f, Y + 2f - 9f, 0f); int c = EALManager.createColorCode(color()); fill.setModulateColor(c); knob.setModulateColor(c);
         String s = middle ? (n > 0 ? "+" + n : String.valueOf(n)) : Math.round(100f * (v - lo) / (hi - lo)) + " %";
-        if (number == null) number = m.createText3D(own, "own_number", s, font, 2); else if (!s.equals(said)) number.setText(s, font);
-        said = s; number.setColor(EALManager.createColorCode(-1)); number.setPosition(-m.getTextWidth(s, font) / 2f, 128f, 0f);
+        if (number == null) number = OwnFont.text(m, own, "own_number", s, font, 2); else if (!s.equals(said)) OwnFont.set(number, s, font);
+        said = s; number.setColor(EALManager.createColorCode(-1)); number.setPosition(-OwnFont.width(m, s, font) / 2f, 128f, 0f);
     }
     /** the function's colour, as the chosen line of the lists has it: the second of the page's palette that is not a grey, else white */
     private int color() {

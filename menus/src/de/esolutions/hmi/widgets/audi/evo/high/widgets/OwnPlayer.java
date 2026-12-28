@@ -6,12 +6,12 @@ import de.esolutions.hmi.widgets.audi.evo.widgets.menu.*;
 /** The piece that is playing and the running station's picture, in all designs alike: a cover fills the right side and fades into the black, the words large
  *  beside it. A station's logo, which is wider than high, stands there whole. */
 public class OwnPlayer {
-    public final int made = OwnTheme.now(); private final EALManager m; private final IWrappedNode3D root; private final IWrappedFont big, small;
+    public final int made = OwnTheme.now(); private final EALManager m; private final IWrappedNode3D root; private final IWrappedFont like;
     private final IWrappedNode3DImage cover, shade, behind, track, fill; private final Words[] words = { new Words(), new Words(), new Words(), new Words(), new Words() }; private int color;
     private static class Words { IWrappedNode3DText n; String is, said; float w; }
     public OwnPlayer(EALManager m, IWrappedNode3D parent, IWrappedFont font, Object owner) {
         this.m = m; this.owner = owner; root = m.createNode3D(parent, "own_player", 1024f, 480f, 41); if (root == null) throw new IllegalStateException("no player node");
-        big = new WrappedFont(60, font.getFontGroup()); small = new WrappedFont(28, font.getFontGroup());
+        like = font;
         behind = image("white.png", 0); behind.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(behind, 1024f, 480f); cover = image("white.png", 1); shade = image(made == OwnTheme.HALO ? "mask.png" : "cover_left.png", 2); if (made == OwnTheme.HALO) halo = new OwnHalo(m, root, 3, null, OwnHalo.COVER, owner); track = image("white.png", 2); fill = image("white.png", 3);
         OwnTheme.say("player");
     }
@@ -43,14 +43,14 @@ public class OwnPlayer {
     /** words with their base line at y; at = 0: from x on, 1: round x, 2: up to x; smaller if too long, and cut if that is not enough */
     private void put(int i, String s, float x, float y, float z, float wide, float seen, int at) {
         Words o = words[i]; if (s == null) { if (o.n != null) o.n.setVisible(false); return; }
-        boolean large = z > 30f; float full = large ? 60f : 28f, least = large ? .52f : .8f; IWrappedFont f = large ? big : small;
-        if (!s.equals(o.is)) { o.is = s; o.said = cut(m, s, f, wide / (z * least) * full); if (o.n == null) o.n = m.createText3D(root, "own_words", o.said, f, 5); else o.n.setText(o.said, f); if (o.n == null) throw new IllegalStateException("no words"); o.w = m.getTextWidth(o.said, f); o.n.setColor(EALManager.createColorCode(-1)); }
+        boolean large = z > 30f; float full = large ? 60f : 28f, least = large ? .52f : .8f; IWrappedFont f = OwnFont.of(large ? 60 : 28, s, like);
+        if (!s.equals(o.is)) { o.is = s; o.said = cut(m, s, f, wide / (z * least) * full); if (o.n == null) o.n = OwnFont.text(m, root, "own_words", o.said, f, 5); else OwnFont.set(o.n, o.said, f); if (o.n == null) throw new IllegalStateException("no words"); o.w = OwnFont.width(m, o.said, f); o.n.setColor(EALManager.createColorCode(-1)); }
         float q = Math.min(z / full, wide / Math.max(1f, o.w)); o.n.setScale(q, q, 1f); o.n.setPosition(x - o.w * q * at / 2f, y, 0f); o.n.setOpacity(seen); o.n.setVisible(true);
     }
     static String cut(EALManager m, String s, IWrappedFont f, float wide) {
         wide = Math.min(wide, 1000f); // the MMI draws no wider words
-        if (m.getTextWidth(s, f) <= wide) return s; int a = 0, b = s.length();
-        while (b - a > 1) { int k = (a + b) / 2; if (m.getTextWidth(s.substring(0, k).trim() + "\u2026", f) <= wide) a = k; else b = k; }
+        if (OwnFont.width(m, s, f) <= wide) return s; int a = 0, b = s.length();
+        while (b - a > 1) { int k = (a + b) / 2; if (OwnFont.width(m, s.substring(0, k).trim() + "\u2026", f) <= wide) a = k; else b = k; }
         return s.substring(0, a).trim() + "\u2026";
     }
     public void drop() { if (halo != null) halo.drop(); for (int i = 0; i < words.length; i++) m.destroy(words[i].n); m.destroy(cover); m.destroy(behind); m.destroy(shade); m.destroy(track); m.destroy(fill); m.destroy(root); }
