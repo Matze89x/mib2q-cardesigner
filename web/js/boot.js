@@ -25,7 +25,8 @@ export function readAnimation(bytes) {
 }
 
 /** the A3's animation keeps the car and the floor as a grey picture (one byte a pixel): as a colour one (four) it can take the car's paint.
- *  The pictures' places are given from the end of the commands on, so the ones after it move on. */
+ *  The pictures' places are given from the end of the commands on, so the ones after it move on. In front of the first one is
+ *  the size of them all: the MMI plays nothing (an empty screen) if that is not exactly what follows. */
 function widen(raw) {
   const { cmds, images } = parse(raw), pics = cmds.filter((c) => c.op === 17), k = images.findIndex((m) => m.ch === 1);
   if (k < 0) return raw;
@@ -37,6 +38,8 @@ function widen(raw) {
     if (j === k) o.setUint32(c.at + 4 + 4 * 3, 4, true);
     else if (images[j].off > grey.off) o.setUint32(c.at + 4 + 4 * 4, c.args[4] + 3 * n, true);
   });
+  const size = cmds[cmds.length - 1].at + 8;
+  o.setUint32(size, o.getUint32(size, true) + 3 * n, true);
   return out;
 }
 

@@ -673,6 +673,8 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
     for (const boot of Object.keys(m.boot)) {
       const wasB = readAnimation(files[m.boot[boot]]), nowB = readAnimation(await bootFile(files, m, wheels, { ...full, boot })), d = nowB.images[1].data;
       let red = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 20) red++;
+      const at = nowB.cmds[nowB.cmds.length - 1].at + 8;                    // the MMI plays it only if this is exactly what follows
+      check(`${what} boot ${boot}: the pictures' size`, nowB.dv.getUint32(at, true) === nowB.raw.length - at - 4, `${nowB.dv.getUint32(at, true)} ${nowB.raw.length - at - 4}`);
       check(`${what} boot ${boot}`, wasB.raw.length === nowB.raw.length && red > 15000 && [0.78, 0.97].map((k) => Math.round(k * wasB.images[1].w)).every((x) => d[4 * (300 * wasB.images[1].w + x)] === wasB.images[1].data[4 * (300 * wasB.images[1].w + x)]), red);
     }
   }
