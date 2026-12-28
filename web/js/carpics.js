@@ -1,6 +1,7 @@
 // The pictures of the car on the MMI's other screens (main menu, navigation compass, parking aid, trailer assist, boot
 // animation), drawn from the MMI's 3D model, with the same paint, light and reflections as in the car menu. Audi's
 // pictures are renders of the same model: their cameras (models.js, views) were found by fitting the model's outline to them.
+import { guideOf } from './guides.js';
 import { drawCar } from './draw.js';
 import { MAT } from './kzb.js';
 import { carPages } from './pages.js';
@@ -38,6 +39,14 @@ export function viewScene(car, model, name, h = 0, low = 0) {
   return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my - lift, lift,
     lights: car.lights('carMenu').map((l, i) => ({ ...l, pos: at(page.lights[i].pos), att: page.lights[i].att })),
     body: (name === 'MAINWIZARD0' && model.menuShine) || SHINE[name], soft: name.startsWith('OPS'), glass: page.glass.map((v, i) => v + EYE[i]) };
+}
+
+/** Audi's main menu, as the own menus' free views see it: {eye, C, F, cx, cy (seen from the standing car), w, h: the picture, at: where it lies on the screen, alone: see guides.js}, or null */
+export function menuView(car, model, low) {
+  if (!model.menuAt) return null;
+  const [w, h] = model.pictures.MAINWIZARD[0].size, { R, t, C: K, eye, F, cx, cy } = viewScene(car, model, 'MAINWIZARD0', h, low), back = (v) => [0, 1, 2].map((i) => R[i] * v[0] + R[3 + i] * v[1] + R[6 + i] * v[2]);
+  const axes = [0, 1, 2].map((k) => back([K[k], K[3 + k], K[6 + k]]));
+  return { eye: back(eye.map((v, i) => v - t[i])), C: [0, 1, 2].flatMap((i) => axes.map((a) => a[i])), F, cx, cy, w, h, at: model.menuAt, alone: !!guideOf(model.id)?.alone };
 }
 
 // Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them: [scale, x, y]
@@ -82,7 +91,7 @@ export function cpuCamera(car, model, look, blackOptic) {
   const materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
   const drawn = { rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
-  return { dy, small: model.small, meshes, paint, materials: look.materials,
+  return { dy, small: model.small, meshes, paint, materials: look.materials, menu: menuView(car, model, dy),
     /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy; materials: others than the car's; knee: see draw.js}; mark: see draw.js */
     free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee }, w, h, mark, ss = 2) {
       return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: own, knee, dy: dy + rise, guide: look.guide }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),

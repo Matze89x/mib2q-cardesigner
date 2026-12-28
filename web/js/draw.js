@@ -41,7 +41,7 @@ function sampleCube(faces, size, x, y, z, out) {
  * meshes: {Exterior, Glas, Interior, Tires}; look: {materials, atlas, rgb, cube, cubeWindow (six faces each), dy}
  * look.knee: from this brightness on the paint gets brighter ever more slowly and keeps its colour, instead of ending in white
  * mark: the material (or several) that `lamps` stands for, if not the headlights' glass
- * look.guide: a map over the grey texture (guides.js); then also line and edge: how much of a pixel shows its 1 and its 2
+ * look.guide: a map over the grey texture (guides.js); then also line and edge: how much of a pixel shows its 1 and its 2, and with guide.rear, the map over the coloured one, strip: its 3
  * scene: {place(p) -> scene, turn(n) -> scene, project(scene) -> [x, y, depth], eye, lights: [{pos, color, att}], body, glass}
  */
 export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGHT_GLASS }) {
@@ -101,7 +101,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
               const mix = (arr, s, q) => a * arr[s * i + q] + b * arr[s * j + q] + c * arr[s * k + q];
               if (marks.includes(mat)) lamp[o] = 1; else if (!glass) lamp[o] = 0;
               if (!glass) {
-                if (guide) mark2[o] = tex === look.atlas ? texel(guide, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : 0;
+                if (guide) mark2[o] = tex === look.atlas ? texel(guide, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : guide.rear && mat === MAT.REAR ? texel(guide.rear, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : 0;
                 depth[o] = z; sample(tex, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1), t3); }
               if (flat) { for (let q = 0; q < 3; q++) px[4 * o + q] = t3[q]; px[4 * o + 3] = 1; continue; }
               let nx = mix(nrm, 3, 0), ny = mix(nrm, 3, 1), nz = mix(nrm, 3, 2);
@@ -127,14 +127,14 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
     }
   };
   pass(false); pass(true);
-  const data = new Float32Array(4 * w * h), lamps = new Float32Array(w * h), f = 1 / (ss * ss), line = guide && new Float32Array(w * h), edge = guide && new Float32Array(w * h);
+  const data = new Float32Array(4 * w * h), lamps = new Float32Array(w * h), f = 1 / (ss * ss), line = guide && new Float32Array(w * h), edge = guide && new Float32Array(w * h), strip = guide?.rear && new Float32Array(w * h);
   for (let y = drawn[1]; y < drawn[3]; y++) {
     for (let x = drawn[0]; x < drawn[2]; x++) {
       const o = y * W + x, i = Math.floor(y / ss) * w + Math.floor(x / ss);
       for (let c = 0; c < 4; c++) data[4 * i + c] += px[4 * o + c] * f;
       if (lamp[o]) lamps[i] += f;
-      if (guide && mark2[o]) (mark2[o] === 1 ? line : edge)[i] += f;
+      if (guide && mark2[o]) (mark2[o] === 1 ? line : mark2[o] === 2 ? edge : strip)[i] += f;
     }
   }
-  return guide ? { data, lamps, line, edge } : { data, lamps };
+  return guide ? { data, lamps, line, edge, ribbed: guide.ribbed, ...(strip && { strip }) } : { data, lamps };
 }

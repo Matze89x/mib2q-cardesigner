@@ -6,7 +6,7 @@ import { CarFile, MAT, P } from './kzb.js';
 import { colourHeader, decodePng, encodePng, encodePngExact, NATIVE } from './png.js';
 import { inScene, PAGE, Preview } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
-import { carPicture, cpuCamera, viewsFor } from './carpics.js';
+import { carPicture, cpuCamera, viewsFor, menuView } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, smooth, uvMask } from './raster.js';
 import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
@@ -670,7 +670,7 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts));
   if (guideOf(model.id)) p.setGuide(guideOf(model.id));
   p.look.materials = own;                    // last: nothing is drawn before the paint is there
-  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, free: (...view) => p.free(...view) };
+  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, menu: menuView(car, viewsFor(model, opts.bumpers), dy), free: (...view) => p.free(...view) };
 }
 
 /** one file's pictures, drawn anew. camera: from pictureCamera */

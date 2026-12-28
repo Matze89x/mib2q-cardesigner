@@ -85,7 +85,7 @@ const OPS_AVANT = {
 
 export const MODELS = {
   AU492: {
-    id: 'AU492', driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
+    id: 'AU492', menuAt: [91, 111], driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'avant', label: 'A4 Avant', tried: true, bumpers: true,          // tried in a car
     sums: {       // the five files, in the installer's order
       MEKKA_COMPASS_AU492: '94882add6a0fd8868cd9a9ed7a74d04c7ec1863fc02d7f79b66d81f7db01efdb',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
@@ -137,7 +137,7 @@ export const MODELS = {
   },
 
   AU491: {
-    id: 'AU491', driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
+    id: 'AU491', menuAt: [91, 115], driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'sedan', label: 'A4 sedan', tried: false, bumpers: true,
     sums: {
       MEKKA_COMPASS_AU491: '07365d364e83e6cdc01599734919abdc0ac14b1b618ebfc5bd1bf56db43e1851',
       OPS_AU491: 'b1f0bc9ee135fd88047922456aa6f2d90d753b0fc08790eb4295813ae7b072e0',
@@ -184,7 +184,7 @@ export const MODELS = {
   },
 
   AU496: {
-    id: 'AU496', driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'allroad', label: 'A4 allroad', tried: false,
+    id: 'AU496', menuAt: [91, 110], driveLamp: ABOVE, pageShine: SEATS_A4, ...ACROSS, key: 'allroad', label: 'A4 allroad', tried: false,
     sums: {
       MEKKA_COMPASS_AU496: 'c8188f9ab9fc78ccd8898fcfd86e2b77b50228758585deec89ea5bba4818c6ff',
       OPS_AU492: 'a20910067f4e7b56e4b4843faedeb488bd6cda2918c0b10bf56cf9537cfe56a9',
@@ -226,7 +226,7 @@ export const MODELS = {
   },
 
   AU493: {
-    id: 'AU493', ...GLOSSY, key: 'a5-sportback', label: 'A5 Sportback', tried: false,
+    id: 'AU493', menuAt: [86, 118], ...GLOSSY, key: 'a5-sportback', label: 'A5 Sportback', tried: false,
     sums: {
       MEKKA_COMPASS_AU493: '25603f67fee42f54cabc6a864c67b968301365cd9a57ee29ef7affae876e5bf2',
       OPS_AU493: 'fe223eb67e187b83caa33b7b24f08942a130429f50921a27ff0f5004e9696ba9',
@@ -274,7 +274,7 @@ export const MODELS = {
   },
 
   AU494: {
-    id: 'AU494', ...GLOSSY, key: 'a5-coupe', label: 'A5 Coupé', tried: false,
+    id: 'AU494', menuAt: [88, 121], ...GLOSSY, key: 'a5-coupe', label: 'A5 Coupé', tried: false,
     sums: {
       MEKKA_COMPASS_AU494: '74a42f2830184af0d497374f100eadf03f47f7d1a438994d24971857c5b5587c',
       OPS_AU494: 'fc461d6d98839de33089682087b363a7ae45d33b40a65fd615469bf44a17696b',
@@ -318,7 +318,7 @@ export const MODELS = {
   },
 
   AU495: {
-    id: 'AU495', ...GLOSSY, key: 'a5-cabrio', label: 'A5 Cabriolet', tried: false,
+    id: 'AU495', menuAt: [89, 119], ...GLOSSY, key: 'a5-cabrio', label: 'A5 Cabriolet', tried: false,
     sums: {
       MEKKA_COMPASS_AU495: '9cc9fd36f7fdb247953a0c79423e147a8d87485a3385c255be78bd7d7d2aa2b1',
       OPS_AU495: '461707894d0271d987f40eb09b69d0d3f9250c08c1820cb2c572185a82c9fd71',
@@ -362,7 +362,7 @@ export const MODELS = {
   },
 
   AU276: {
-    id: 'AU276', ...GLOSSY, key: 'q2', label: 'Q2', tried: false,
+    id: 'AU276', menuAt: [96, 113], ...GLOSSY, key: 'q2', label: 'Q2', tried: false,
     sums: {
       MEKKA_COMPASS_AU276: '091bbc6b5f07e59b8cfd09a63188191148dbfabe355b297bc903807c5a9bfa1f',
       OPS_AU276: '72100d3278a129c353fc9ab3225bd78735e05bde6db19593e0c87757bccf4cdf',
@@ -404,7 +404,7 @@ export const MODELS = {
   },
 
   AU426: {
-    id: 'AU426', driveLamp: STRONGER, key: 'q5', label: 'Q5', tried: false,
+    id: 'AU426', menuAt: [102, 111], driveLamp: STRONGER, key: 'q5', label: 'Q5', tried: false,
     sums: {
       MEKKA_COMPASS_AU426: 'ae95c9cdc083b383043475b4141e7bab9328b4536a1713e1c875026b0c7bc410',
       OPS_AU426: 'ce41f4572062634c2605aa1167d98050fd7994f2488ccdf3350c8a91b32a0541',
@@ -462,7 +462,7 @@ export const MODELS = {
   },
 
   AU736: {
-    id: 'AU736', driveLamp: STRONGER, key: 'q7', label: 'Q7', tried: false,
+    id: 'AU736', menuAt: [92, 103], driveLamp: STRONGER, key: 'q7', label: 'Q7', tried: false,
     sums: {
       MEKKA_COMPASS_AU736: '83a1a77aad9c76defe4422bebb6a26d1e13499eb73f0b18a0d68bbc09b6b5a46',
       OPS_AU736: '8754ab0f033d9384e553b77a539686a35e000809b02a15e2d6df10c15120859b',

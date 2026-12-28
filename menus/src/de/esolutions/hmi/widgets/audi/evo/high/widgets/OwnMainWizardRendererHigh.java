@@ -4,21 +4,41 @@ import de.esolutions.hmi.widgets.audi.base.eal.*;
 import de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController;
 import de.esolutions.hmi.widgets.audi.evo.high.RedrawContextHigh;
 import de.esolutions.hmi.widgets.audi.evo.widgets.MainWizardController;
-/** Own main menu. The knob, the choice and what a press does stay with the MMI, only the drawing is new. */
+/** Own main menu. The knob, the choice and what a press does stay with the MMI, only the drawing is new. In the MMI's own design the car's lamps come on top. */
 public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
     private final MainWizardController menu; private OwnList list; private OwnLamps lamps;
     public OwnMainWizardRendererHigh(MainWizardController c) { super(c); menu = c; }
     public void render(RedrawContext rc) {
         OwnLights.start();
-        if (OwnTheme.on()) try { draw((RedrawContextHigh) rc); return; } catch (Throwable t) { fail(t); }
+        if (OwnTheme.on()) try { if (over != null) overDrop(); draw((RedrawContextHigh) rc); return; } catch (Throwable t) { fail(t); }
         if (list != null) try { drop(); } catch (Throwable t) { fail(t); }
         super.render(rc);
+        if (!given) try { over((RedrawContextHigh) rc); } catch (Throwable t) { giveUp(t); }
     }
     public void inOutPositionChanged() {
         if (OwnTheme.on()) try { fade(); return; } catch (Throwable t) { fail(t); }
-        super.inOutPositionChanged();
+        super.inOutPositionChanged(); if (!given) try { overFade(); } catch (Throwable t) { giveUp(t); }
     }
-    public void disconnect() { try { drop(); } catch (Throwable t) { OwnTheme.fail("clearing", t); } super.disconnect(); }
+    // ---- the MMI's own menu: only the car's lamps, over its picture of the car, which stands still. If that goes wrong, just without them.
+    // That menu is a project of its own over the layer of all screens (130), so the lamps need a layer too: over the menu, below all messages (190)
+    private static final int LAYER = 185; private static boolean given; private IWrappedLayer top; private IWrappedNode3D over; private OwnLamps overLamps;
+    private void giveUp(Throwable t) { given = true; OwnTheme.say("no lamps in the MMI's menu: " + t); try { overDrop(); } catch (Throwable x) { OwnTheme.say("while clearing: " + x); } }
+    private void overDrop() { if (overLamps != null) overLamps.drop(); overLamps = null; IWrappedNode3D n = over; over = null; if (n != null) getEALManager().destroy(n); IWrappedLayer l = top; top = null; if (l != null) getEALManager().destroy(l); }
+    private void over(RedrawContextHigh rc) {
+        if (!menu.shouldRender()) { overFade(); return; }
+        if (over == null) {
+            if (!OwnLamps.has("menu") || !isLTR()) { given = true; return; }
+            top = getEALManager().createLayer("own_lamps", LAYER, 1024, 480); if (top == null) throw new IllegalStateException("no layer"); over = getEALManager().createNode3D(top.getNode(), "own_lamps", 1024f, 480f, 0); if (over == null) throw new IllegalStateException("no node");
+            overLamps = new OwnLamps(getEALManager(), this) { boolean seen() { return over != null && !OwnTheme.on() && menu.shouldRender() && menu.getInOutPosition() > 0f; } AbstractWidgetController page() { return menu; } };
+            overLamps.add(over, "menu", 1, 0f, 0f); OwnTheme.say("lamps in the MMI's menu");
+        }
+        if (menu.getInOutPosition() > 0f) overLamps.show(); overFade();
+    }
+    private void overFade() {
+        if (over == null) return; float f = Math.max(0f, menu.getInOutPosition() * 4f - 3f); boolean on = f > 0f && menu.shouldRender() && Math.abs(menu.getMainWizardScaling() - 1f) < .001f;
+        over.setVisible(on); top.getMainNode().setVisible(on); top.getNode().setVisible(on); top.getViewport().setVisible(on); if (on) { over.setPosition(menu.getX(), menu.getY(), 0f); over.setOpacity(f * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening())); }
+    }
+    public void disconnect() { try { drop(); overDrop(); } catch (Throwable t) { OwnTheme.fail("clearing", t); } super.disconnect(); }
     private void fail(Throwable t) { OwnTheme.fail("main menu", t); try { drop(); } catch (Throwable x) { OwnTheme.say("while clearing: " + x); } }
     private void drop() { if (lamps != null) lamps.drop(); lamps = null; OwnList l = list; list = null; if (l != null) l.drop(); }
     private void fade() {

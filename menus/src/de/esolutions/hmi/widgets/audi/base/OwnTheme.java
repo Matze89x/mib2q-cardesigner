@@ -28,8 +28,8 @@ public final class OwnTheme {
         if (theme >= 0) return;
         if ("swdl".equals(System.getProperty("RUN_MODE"))) { theme = 0; silent = true; say("software update, off"); return; }
         int want = number("theme", 1), bad = number("starts", 0); if (want < 0 || want >= NAMES.length || !there(want)) want = 0;
-        if (want > 0 && bad >= TRIES) { theme = 0; silent = true; say("off after " + bad + " starts that broke off"); return; }
-        theme = want; if (want == 0) return;
+        if (bad >= TRIES) { theme = 0; silent = true; say("off after " + bad + " starts that broke off"); return; }
+        theme = want;
         keep(want, bad + 1);
         Thread t = new Thread("OwnTheme") { public void run() { try { sleep(CALM); } catch (InterruptedException e) { return; } synchronized (OwnTheme.class) { keep(chosen, 0); } } }; chosen = want; t.setDaemon(true); t.start();
     }

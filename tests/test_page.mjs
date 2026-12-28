@@ -180,7 +180,7 @@ async function exact() {
       await p.reload(); await p.ready();
       // the first time the browser may not have stored all files yet, and the page takes a car that it has whole: then once more
       if (await p.$eval('#model', (e) => e.value) !== id && again < 3) { console.log(`${id}: not stored yet, once more`); continue; }
-      const { points, ...r } = await p.evaluate(async (car, small, k0) => {
+      const { points, strip, ...r } = await p.evaluate(async (car, small, k0) => {
         const T = await import('../tests/exact_view.js'), B = await import('./js/build.js'), { viewsFor } = await import('./js/carpics.js'), { MODELS } = await import('./js/models.js');
         const q = window.a4.preview, m = MODELS[car], get = async (n) => new Uint8Array(await (await fetch(`../files/${n}.orig.kzb`)).arrayBuffer());
         const json = async (n) => (await fetch(`data/${n}.json`)).json(), out = {}, W = 1024, H = 480, views = ['driveSelect', 'carMenu'];
@@ -196,6 +196,10 @@ async function exact() {
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));
           if (!m.noMenus) {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
             const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
+            if (chip && (await import('./js/guides.js')).guideOf(car).rear) {        // the Q models' rear indicator, marked in the texture: the same strip both ways
+              const strip = (c) => { const { pictures: all, places } = menuPictures(c, floor, 'e'), p = all.e_page_11_left; let n = 0; for (let i = 0; i < p.width * p.height; i++) n += p.data[4 * i + 3] > 128; return [n, p.width, p.height, ...places.e_page_11_left]; };
+              out.strip = [chip, cameras[1]].map(strip);
+            }
             for (const l of car === 'AU492' ? LETTERS : [LETTERS[k0 % 8], LETTERS[(k0 + 4) % 8]]) out['menus ' + l] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, floor, l))) : { mean: 99, over: 1 };
           }
         }
@@ -207,6 +211,7 @@ async function exact() {
       lost = await p.evaluate(() => window.lost > 0 || window.a4.preview.gl.isContextLost());
       if (lost && again < 3) { console.log(`${id}: the graphics memory was taken away, once more`); continue; }
       check(`${id}: all of it drawn`, !lost); lost = false;
+      if (strip) check(`${id}: the rear indicator is the same with and without the graphics chip`, strip[1][0] > 300 && strip[0].every((v, i) => Math.abs(v - strip[1][i]) <= (i ? 6 : 0.1 * strip[1][0])), JSON.stringify(strip));
       const shown = await p.$eval('#model', (e) => e.value); check(`${id}: the page shows this car`, shown === id, shown);
       // seen in what the MMI hands to its graphics chip for these two cars
       const want = { AU492: { body: '18.2 -6.4 134.5', glass: '-20 9 26' }, AU736: { body: '34.2 23.1 41', glass: '0 0 80' } }[id];

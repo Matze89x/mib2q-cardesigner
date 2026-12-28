@@ -25,6 +25,8 @@ abstract class OwnLamps implements OwnLights.View {
             if (place(side + OwnLights.STEPS) == null) one(in, side + "2", index + 1, dx, dy, FLASH, k == 1, 0); else for (int i = 1; i <= OwnLights.STEPS; i++) one(in, side + i, index + 1, dx, dy, STEP, k == 1, i);
         }
     }
+    /** are there any for that picture in this design? */
+    static boolean has(String picture) { return place(picture + "_tail") != null; }
     private static String place(String name) { return places().getProperty(OwnTheme.NAMES[OwnTheme.now()] + "_" + name); }
     private void one(IWrappedNode3D in, String name, int index, float dx, float dy, int what, boolean right, int step) {
         String s = place(name); if (s == null) return; StringTokenizer t = new StringTokenizer(s); Lamp l = new Lamp(); l.in = in; l.what = what; l.right = right; l.step = step; l.x = Integer.parseInt(t.nextToken()) + dx; l.y = Integer.parseInt(t.nextToken()) + dy; l.fill = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : 0;

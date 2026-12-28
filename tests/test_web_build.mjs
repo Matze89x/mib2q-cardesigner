@@ -17,6 +17,7 @@ import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
 import { guideOf } from '../web/js/guides.js';
+import { menuPictures } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { RIMS } from '../web/js/rims.js';
 import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
@@ -889,14 +890,29 @@ if (part('basics')) {
   check('the time that is left follows the real pace', at.left > 19 && at.left < 22 && at.part > 0.45 && at.part < 0.5, JSON.stringify(at));
 }
 
-// the front indicators: the marks lie on the bright line in Audi's picture of the headlight, for every car with own menus
+// the front indicators: the marks lie on the bright line in Audi's picture of the headlight, for every car with own menus (the Q7's on the ribbed band below that line)
 if (part('basics')) for (const m of Object.values(MODELS).filter((x) => !x.noMenus)) {
   const file = root + `files/CARMENU_${m.id}.orig.kzb`, g = guideOf(m.id);
   check(`${m.label}: the front indicator is marked`, !!g);
   if (!g || !existsSync(file)) continue;
   const { img } = new CarFile(new Uint8Array(readFileSync(file)), m).image('ATLAS'), ch = img.channels; let on = 0, sum = 0, around = 0, n = 0;
   for (let y = 40; y < g.size - 40; y++) for (let x = 40; x < g.size - 40; x++) { if (g.data[y * g.size + x] !== 1) continue; on++; sum += img.data[ch * (y * g.size + x)]; for (const [a, b] of [[36, 0], [-36, 0], [0, 36], [0, -36]]) if (!g.data[(y + b) * g.size + x + a]) { around += img.data[ch * ((y + b) * g.size + x + a)]; n++; } }
-  check(`${m.label}: and it is the bright line`, g.size === img.width && on > 1500 && sum / on > 100 && sum / on > 1.8 * (around / n), `${on} texels, ${(sum / on).toFixed(0)} against ${(around / n).toFixed(0)}`);
+  check(`${m.label}: and it is the bright line`, g.size === img.width && on > 1500 && (m.id === 'AU736' ? sum / on > 40 && sum / on < 160 : sum / on > 100 && sum / on > 1.8 * (around / n)), `${on} texels, ${(sum / on).toFixed(0)} against ${(around / n).toFixed(0)}`);
+}
+// the rear ones: a strip of its own in the Q models' lamps, along the upper edge in the A4 and A5; and the lamps for Audi's own main menu: where Audi's picture of the car lies
+if (part('basics')) {
+  for (const m of Object.values(MODELS)) {
+    check(`${m.label}: place of the car in Audi's main menu`, m.noMenus ? !m.menuAt : m.menuAt?.length === 2);
+    if (!m.noMenus) check(`${m.label}: the rear indicator`, !!guideOf(m.id).rear === ['AU276', 'AU426', 'AU736'].includes(m.id));
+  }
+  for (const id of ['AU492', 'AU736']) {
+    const m = MODELS[id], file = root + `files/CARMENU_${id}.orig.kzb`, ground = root + 'files/menu_background.png';
+    if (![file, ground].every(existsSync)) continue;
+    const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), 'b');
+    // amber: how many pixels, and in which part of the lamp's height they are
+    const amber = (name) => { const p = pictures[name], c = p?.channels; let n = 0; for (let i = 0; p && i < p.width * p.height; i++) if (p.data[c * i + 3] > 128 && p.data[c * i] > 180 && p.data[c * i + 2] < 90) n++; return n; };
+    check(`${m.label}: lamps for Audi's main menu`, ['tail', 'brake', 'left', 'right', 'left_off', 'right_off'].every((k) => pictures['Audi_menu_' + k]) && amber('Audi_menu_left') > 2 && amber('Audi_menu_right') > 30, Object.keys(pictures).filter((k) => /^Audi/.test(k)).join() + ' ' + amber('Audi_menu_left') + ' ' + amber('Audi_menu_right'));
+  }
 }
 
 // the mirrors' caps: found in every car, nothing else changes with them, and a coloured cap still fits into the file

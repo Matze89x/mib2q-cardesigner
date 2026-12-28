@@ -34,7 +34,8 @@ check "install rc" "$(run install)" 0; check "installed" "$(there)" yes; check "
 check "starts with Front" "$(cat "$PICS/own.txt")" theme=1
 check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 14
 check "designs with an indicator" "$(sed -n 's/^\([a-h]\)_.*_left[1-6]*=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" abcefgh
-check "nothing but places in the list" "$(grep -vc '^[a-h]_[a-z0-9_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 0
+check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 6
+check "nothing but places in the list" "$(grep -v '^Audi_menu_' "$PICS/lamps.txt" | grep -vc '^[a-h]_[a-z0-9_]*=[0-9]* [0-9]*\( -*1\)*$')" 0
 missing=; for n in $(sed 's/=.*//' "$PICS/lamps.txt"); do [ -f "$PICS/$n.png" ] || missing="$missing $n"; done; check "every lamp's picture" "$missing" ""
 cp "$PICS/b_menu.png" "$T/before.png"; printf '#Mon Dec 28\nstarts=3\ntheme=5\n' > "$T/persist/own_theme.txt"
 use "$T/two"; check "another look rc" "$(run install)" 0; check "another look is there" "$(there)" yes
