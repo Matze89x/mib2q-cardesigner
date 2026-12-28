@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes the release title and notes for TAG from release_notes/TAG.md:
-# its first line is a one-line summary for this folder only, the rest the notes. The title is just the version.
+# its first line is a one-line summary for this folder only, the rest the notes. The title is just the name and the version.
 # The install section and the link to all changes are added here.
 # Usage: tools/release_notes.sh TAG REPO OUTDIR   -> OUTDIR/title.txt, OUTDIR/notes.md
 set -eu
@@ -12,7 +12,7 @@ F=$ROOT/release_notes/$V.md
 SUMMARY=$(head -n 1 "$F")
 [ -n "$SUMMARY" ] || { echo "release_notes/$V.md: the first line must be the one-line summary" >&2; exit 1; }
 mkdir -p "$OUT"
-printf '%s\n' "$TAG" > "$OUT/title.txt"
+printf 'MMI car customizer %s\n' "$TAG" > "$OUT/title.txt"
 prev=$(git -C "$ROOT" describe --tags --abbrev=0 --exclude '*-beta*' "$TAG^" 2>/dev/null || true)      # the last finished one
 DL=https://github.com/$REPO/releases/download/$TAG
 {
