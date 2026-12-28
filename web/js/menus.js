@@ -476,15 +476,17 @@ function cutOut(name, a, w, h, left, top, [x0, y0, x1, y1] = bounds(a, w, h)) {
 
 /**
  * [{name, x, y, fill, img}] for a picture that shows the car. drawn: what camera.free() returned for it, `lamps` being the glass of the lamps in it, w x h large.
- * shade(x): how much of the picture is seen there, where it fades into the dark. rear: they are the rear lamps. left(x): whether what stands there is on the car's left. As on the real car (A4 with matrix LED): at the front the indicator is the
+ * far: how much stronger the high beams' light around the lamps is than usual. shade(x): how much of the picture is seen there, where it fades into the dark. rear: they are the rear lamps. left(x): whether what stands there is on the car's left. As on the real car (A4 with matrix LED): at the front the indicator is the
  * upper line of the daytime running light and fills from the inside out (fill: 1 = to the right); that line and the light's outer edge are dark
  * between the flashes (_off), the arrow below stays white. At the rear it is a thin line along the lamp's upper edge (A4, A5) or
  * where guides.js has marked it (strip: Q2, Q5, Q7)
  */
-function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook, shade }, w, h, rear, left) {
+function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook, shade, far = 1 }, w, h, rear, left) {
   const out = [], sides = [[], []], level = (i) => data[4 * i] - 0.5 * (data[4 * i + 1] + data[4 * i + 2]);
   // (behind also the small ones: the third brake light is a thin line)
   for (const p of components(lamps, w, h)) if (rear || p.n > 60) sides[left((p.x0 + p.x1) / 2) ? 0 : 1].push(p);
+  // from the side a reflector in the bumper can be all that is seen of its half
+  if (rear) { const best = sides.flat().reduce((p, q) => (p && p.n >= q.n ? p : q), null), low = (p) => p.n < 0.35 * best.n && p.y0 > best.y1 + 0.5 * (best.y1 - best.y0); sides.forEach((all, k) => (sides[k] = all.filter((p) => !low(p)))); }
   // where the front indicator is: marked in Audi's picture of the headlight (guides.js). Its frame has a bit of the same picture in places: that is
   // darker, or not connected with the line
   const shown = (own, map) => {
@@ -542,13 +544,20 @@ function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook, shade 
     const glass = (from) => (p) => { const full = p.at.map(grey).sort((a, b) => a - b)[Math.floor(0.95 * p.n)] || 1; return (i) => Math.max(clamp((grey(i) / full - from) / 0.3), line3[0][i], line3[1][i]); };
     layer(all, 'tail', () => (i) => Math.max(line3[0][i], line3[1][i]), white, cold, { shade }, [Math.max(1.5, 0.03 * r), Math.max(4, 0.14 * r), 0.7, 1.1, 0.7]);
     layer(all, 'low', glass(0.5), white, cold, { shade }, [Math.max(2, 0.05 * r), Math.max(6, 0.25 * r), 0.8, 1.5, 0.8]);
-    layer(all, 'high', glass(0.3), white, cold, { shade }, [Math.max(3, 0.09 * r), Math.max(10, 0.5 * r), 1, 2, 0.95]);
+    layer(all, 'high', glass(0.3), white, cold, { shade }, [far * Math.max(3, 0.09 * r), Math.max(10, 0.5 * r), far, 2 * far, 0.95]);
   }
   if (rear) layer(sides.flat(), 'brake', (p, full) => (i) => clamp((level(i) / full - 0.45) / 0.25), [1, 0.16, 0.1], [1, 0.08, 0.05]);
   return out;
 }
 /** seen from the front the car's left is on the right, past its middle; from behind it is the other way round */
 const leftOf = (camera, cam, size, rear) => { const x = project([rear ? size.rear : size.front, size.top * 0.3, 0], cam.eye, cam.C, cam.F, cam.cx, cam.cy)[0]; return (at) => (rear ? at < x : at > x); };
+
+/** a lamp drawn Q times as large, back in the MMI's pixels and only as large as there is something */
+function shrunk({ name, x, y, fill, img: { width, height, data: d } }, Q, dx, dy) {
+  const x0 = Math.floor(x / Q), y0 = Math.floor(y / Q), W0 = Math.ceil((x + width) / Q) - x0, H0 = Math.ceil((y + height) / Q) - y0, a = new Float32Array(4 * W0 * H0);
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) { const o = 4 * ((Math.floor((y + j) / Q) - y0) * W0 + Math.floor((x + i) / Q) - x0), p = 4 * (j * width + i), v = d[p + 3] / 255 / (Q * Q); for (let k = 0; k < 3; k++) a[o + k] += (d[p + k] / 255) * v; a[o + 3] += v; }
+  return { ...cutOut(name, a, W0, H0, x0 + dx, y0 + dy), name, ...(fill && { fill }) };
+}
 
 // ------------------------------------------------------------------ Audi's own main menu: only the lamps, over its picture of the car
 
@@ -570,12 +579,7 @@ function overAudi(camera, size) {
     for (const [on, core, glow, far, strong, soft] of parts) { const g = gaussianBlur(on, w, h, far * Q); for (let i = 0; i < n; i++) { over(i, glow, clamp(g[i] * strong, 0, 0.6)); if (!soft) over(i, core, clamp(on[i])); } }
     return small({ ...cutOut(name, a, w, h, 0, 0, [0, 0, w, h]), name });
   };
-  /** back to the MMI's pixels, and only as large as there is something */
-  const small = ({ name, x, y, fill, img: { width, height, data: d } }) => {
-    const x0 = Math.floor(x / Q), y0 = Math.floor(y / Q), W0 = Math.ceil((x + width) / Q) - x0, H0 = Math.ceil((y + height) / Q) - y0, a = new Float32Array(4 * W0 * H0);
-    for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) { const o = 4 * ((Math.floor((y + j) / Q) - y0) * W0 + Math.floor((x + i) / Q) - x0), p = 4 * (j * width + i), v = d[p + 3] / 255 / (Q * Q); for (let k = 0; k < 3; k++) a[o + k] += (d[p + k] / 255) * v; a[o + 3] += v; }
-    const c = cutOut(name, a, W0, H0, x0 + at[0] - M, y0 + at[1] - M); return { ...c, name, ...(fill && { fill }) };
-  };
+  const small = (l) => shrunk(l, Q, at[0] - M, at[1] - M);
   // the lamps only: the same material is on a roof rail (Q7) and on reflectors too
   const only = (mask, parts) => { const o = new Float32Array(n); for (const p of parts) for (const i of p.at) o[i] = mask[i]; return o; }, all = components(red, w, h);
   const lens = only(red.map((v, i) => v * clamp((data[4 * i] - Math.max(data[4 * i + 1], data[4 * i + 2]) - 0.04) / 0.12)), all.length ? [all.reduce((p, q) => (p.n >= q.n ? p : q))] : []);
@@ -604,6 +608,39 @@ function overAudi(camera, size) {
   ];
 }
 
+// ------------------------------------------------------------------ the 3D car in Audi's own pages: drive select and the car menu
+
+/**
+ * {lamps: [{name, x, y, fill, img}], places: {page_NAME: [the lamps' picture there]}}. On each page the car stands still in a place of its own once it has moved
+ * there: for each place the lamps that are seen, p0, p1 .. in front and p0r, p1r .. at the rear, x and y on the screen
+ */
+function overPages(camera, size) {
+  const Q = 4, M = 38, lamps = [], places = {}, { Exterior: body, Glas: glass } = camera.meshes;
+  /** where the lamps are on the screen: [x0, y0, x1, y1] */
+  const area = (cam, mesh, mat, rear) => {
+    const b = [1e9, 1e9, -1e9, -1e9];
+    for (const s of mesh.subs) if (s.mat === mat) for (const i of s.indices) {
+      const x = mesh.positions[3 * i]; if (rear ? x < 0.55 * size.rear : x > 0.45 * size.front) continue;
+      const p = project([x, mesh.positions[3 * i + 1] + camera.dy, mesh.positions[3 * i + 2]], cam.eye, cam.C, cam.F, cam.cx, cam.cy); if (p[2] < 0.1) return null;
+      b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]);
+    }
+    return b;
+  };
+  camera.pages.forEach(({ names, ...view }, k) => {
+    let any = false;
+    for (const rear of [false, true]) {
+      if (rear ? view.eye[0] < 0.75 * size.rear : view.eye[0] > 0.7 * size.front) continue;                 // that end is turned away
+      const b = area(view, rear ? body : glass, rear ? MAT.REAR : MAT.HEADLIGHT_GLASS, rear); if (!b) continue;
+      const x0 = Math.floor(Math.max(0, b[0] - M)), y0 = Math.floor(Math.max(0, b[1] - M)), x1 = Math.ceil(Math.min(camera.wide, b[2] + M)), y1 = Math.ceil(Math.min(H, b[3] + M)); if (x1 - x0 < M + 3 || y1 - y0 < M + 3) continue;
+      const cam = { eye: view.eye, C: view.C, F: Q * view.F, cx: Q * (view.cx - x0), cy: Q * (view.cy - y0) }, w = Q * (x1 - x0), h = Q * (y1 - y0);
+      const drawn = camera.free(rear ? cam : { ...cam, materials: camera.grille }, w, h, rear ? MAT.REAR : MAT.HEADLIGHT_GLASS, 1);
+      for (const l of lit(`p${k}${rear ? 'r' : ''}`, { ...drawn, far: 2.2 }, w, h, rear, leftOf(camera, cam, size, rear))) { any = true; lamps.push(shrunk(l, Q, x0, y0)); }
+    }
+    if (any) for (const n of names) places['page_' + n] = [`Audi_p${k}`];
+  });
+  return { lamps, places };
+}
+
 // ------------------------------------------------------------------ all of them, and the file for the card
 
 /** the pictures of these designs (letters): {pictures: {name: image}, places: {a lamp's name: [x, y in its picture, and 1 or -1 if it fills to the right or to the left]}}. camera: from pictureCamera; floor: Audi's background, a decoded picture; only: just the main menus */
@@ -616,7 +653,8 @@ export function menuPictures(camera, floor, designs = 'abcdefghi', only = false)
     for (const { name, x, y, fill, img } of lamps) { pictures[`${l}_${name}`] = img; places[`${l}_${name}`] = fill ? [x, y, fill] : [x, y]; }
   };
   if ((designs === LAMPS || designs.includes('b')) && !only) take('Audi', {}, overAudi(camera, size));          // with the first design
-  if (designs === LAMPS) return { pictures, places };
+  if (designs === PAGES) { const { lamps, places: at } = overPages(camera, size); take('Audi', {}, lamps); Object.assign(places, at); }
+  if (designs === LAMPS || designs === PAGES) return { pictures, places };
   if (designs.includes('b')) { const { menu, lamps } = front(camera, size, only); take('b', { menu, page_11: only ? null : wheel(camera, size) }, lamps); }
   if (designs.includes('a')) { const { menu, lamps } = silhouette(camera, size, floor, only), small = only ? { lamps: [] } : silhouetteSmall(camera, size); take('a', { menu, page_11: small.page }, [...lamps, ...small.lamps]); }
   if (designs.includes('c')) { const { menu, page, lamps } = horizon(camera, size, floor, only); take('c', { menu, page_11: page }, lamps); }
@@ -630,21 +668,24 @@ const text = (s) => new TextEncoder().encode(s);
  * takes it apart). design: a key of DESIGNS, the one it starts with; fixed: {name: bytes}, the jar and the pictures that are the same for every car
  */
 export async function menusFile(camera, floor, design, fixed, screen) {
-  if (design === LAMPS) return menusPack([await menuPart(camera, null, LAMPS)], design, fixed, screen);
-  const parts = [], picture = decodePng(floor);
+  const pages = await menuPart(camera, null, PAGES);
+  if (design === LAMPS) return menusPack([await menuPart(camera, null, LAMPS), pages], design, fixed, screen);
+  const parts = [pages], picture = decodePng(floor);
   for (const l of LETTERS) parts.push(await menuPart(camera, picture, l));
   return menusPack(parts, design, fixed);
 }
 export const LETTERS = 'bacdefghi';
 /** in place of a letter: no design, only the car's lamps for Audi's own main menu (the A3, whose screen is 800 wide: the designs are made for 1024) */
 export const LAMPS = 'lamps';
-/** one design: {files: {name: PNG}, places} */
+/** the lamps over the 3D car in Audi's drive select and car menu, a part of its own for every car */
+export const PAGES = 'pages';
+/** one design (or LAMPS, PAGES): {files: {name: PNG}, places} */
 export async function menuPart(camera, floor, letter) {
   const { pictures, places } = menuPictures(camera, floor, letter), files = {};
   for (const [name, img] of Object.entries(pictures)) files[name + '.png'] = await encodePng(img, ownHeader(img), Infinity, NATIVE);
   return { files, places };
 }
-/** the parts, in the order of LETTERS, as the file for the card. design LAMPS: the one part with the lamps; screen: how wide the MMI's is */
+/** the parts as the file for the card. design LAMPS: the parts with the lamps only; screen: how wide the MMI's is */
 export function menusPack(parts, design, fixed, screen = 1024) {
   if (design === LAMPS) fixed = { 'own_menus.jar': fixed['own_menus.jar'] };
   const files = Object.assign({ ...fixed }, ...parts.map((p) => p.files)), places = Object.assign({}, ...parts.map((p) => p.places));

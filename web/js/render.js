@@ -76,6 +76,14 @@ export const inScene = (page, v) => apply(euler(page.rot), v, [0, 0, 0]);
 // a group at (190, 194).
 const DRIVE = { eye: [-1.65, 3.739, 14.3], cam: mat3RotX(-9), fov: 60, w: 1440, cx: 512, cy: 182, turn: 51, scale: 0.936, x: 190 - PAGE.x, y: 194 };
 
+/** the MMI's camera as a free view of the car ({eye, C, F, cx, cy}, in the screen's pixels): on a page of the car menu, or with a pose of drivePose() in drive
+ *  select. from: where the screen begins in the scene (the A3's is narrower) */
+export function seenFrom({ page, pose, from = 0 }) {
+  const [V, R, s, t] = page ? [PAGE, euler(page.rot), page.size || 1, page.pos] : [DRIVE, mat3RotY(pose.turn || DRIVE.turn), pose.s || DRIVE.scale, pose.t || [0, 0, 0]];
+  const moved = page?.shift?.car.map((v) => v * s) || [0, 0, 0], p = apply(R, moved, t), back = [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]];
+  return { eye: apply(back, V.eye.map((v, i) => (v - p[i]) / s), [0, 0, 0]), C: mul3(back, V.cam), F: V.w / 2 / Math.tan(deg(V.fov / 2)), cx: (page ? PAGE.w / 2 : DRIVE.cx) - from, cy: page ? PAGE.h / 2 - PAGE.y : DRIVE.cy };
+}
+
 /** The floor behind it. On the MMI this is a picture of the menus, not part of the car's files: here it is calculated,
  *  tiles in the same perspective and a light above their middle. */
 export function driveFloor() {

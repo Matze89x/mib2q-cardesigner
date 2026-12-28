@@ -74,6 +74,7 @@ public final class OwnPages implements HMIBundle {
     /** exactly the MMI's class, not one that already is something more */
     private static IRenderer ours(AbstractWidget w, IRenderer r) {
         Class k = r.getClass();
+        if (k == CarViewerRendererHigh.class) return new OwnCarViewerRendererHigh((CarViewerController) w);
         if (OwnTheme.lampsOnly()) return k == MainWizardRendererHigh.class ? new OwnMainWizardRendererHigh((MainWizardController) w) : null;
         if (k == MenuRendererHigh.class) return new OwnMenuRendererHigh((MenuController) w);
         if (k == FocusCursorRendererHigh.class) return new OwnFocusCursorRendererHigh((CursorController) w);

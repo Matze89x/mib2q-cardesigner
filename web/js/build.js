@@ -4,7 +4,7 @@
 // Everything is an in-place edit: file sizes and directories stay the same.
 import { CarFile, MAT, P } from './kzb.js';
 import { colourHeader, decodePng, encodePng, encodePngExact, NATIVE } from './png.js';
-import { inScene, PAGE, Preview } from './render.js';
+import { inScene, PAGE, Preview, seenFrom } from './render.js';
 import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor, menuView } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, smooth, uvMask } from './raster.js';
@@ -12,7 +12,7 @@ import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { cleanBody } from './clean.js';
 import { guideOf } from './guides.js';
-import { DESIGNS, LAMPS, menuPart, menuPictures, menusFile } from './menus.js';
+import { DESIGNS, LAMPS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
 import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT } from './wheels.js';
@@ -516,7 +516,7 @@ export function buildParts(model, opts, there) {
   const files = Object.keys(model.fileOf).filter((f) => f === 'CARMENU' || there(model.fileOf[f])).map((f) => [f, time[f]]);
   if (opts.boot !== 'off') files.push(['boot', 6]);
   if (there(MENU.name) && lightTint(opts)) files.push(['background', 1]);
-  const designs = opts.menus === LAMPS ? [[LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2 }) : [];
+  const designs = opts.menus === LAMPS ? [[PAGES, 10], [LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2, [PAGES]: 10 }) : [];
   return { files: files.sort((x, y) => y[1] - x[1]), designs };
 }
 
@@ -652,9 +652,19 @@ export function pictures(bytes, model, file) {
   });
 }
 
+// the car is not seen there, covered by a picture, or stands elsewhere in a car with the wheel on the right
+const NO_LAMPS = ['Reifendruckkontrolle', 'Oelstand', 'Belegung_Lenkradtaste', 'HUD', 'Garagentor_Anlernen_Innenspiegel'];
+/** where the MMI's own pages show the 3D car: [{names: the pages that show it alike, 'drive' being drive select; and the camera of seenFrom}] */
+function pageCameras(car, model, opts) {
+  const all = new Map(), put = (name, view) => { const key = [...view.eye, ...view.C, view.cx].map((v) => v.toFixed(3)).join(); if (!all.has(key)) all.set(key, { names: [], ...view }); all.get(key).names.push(name); };
+  put('drive', seenFrom({ pose: car.drivePose(), from: model.screen?.drive }));
+  for (const page of [...carPages(car), ...carPages(car, true)]) if (!page.hidden && !page.covered && !NO_LAMPS.includes(page.id)) put(page.id, seenFrom({ page: pageFor(page, opts, model), from: page.x0 }));
+  return [...all.values()];
+}
+
 /** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
-export const pictureCamera = ({ car, atlas: px }, model, opts) => cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
-  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model), guide: guideOf(model.id) }, opts.blackOptic);
+export const pictureCamera = ({ car, atlas: px }, model, opts) => ({ ...cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
+  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model), guide: guideOf(model.id) }, opts.blackOptic), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024 });
 
 /**
  * The same for the own menus' free views, but on the graphics chip: 28 drawings in 7 seconds instead of 5 minutes on a phone in the car
@@ -671,7 +681,7 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts));
   if (guideOf(model.id)) p.setGuide(guideOf(model.id));
   p.look.materials = own;                    // last: nothing is drawn before the paint is there
-  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, menu: menuView(car, viewsFor(model, opts.bumpers), dy), free: (...view) => p.free(...view) };
+  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, menu: menuView(car, viewsFor(model, opts.bumpers), dy), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024, free: (...view) => p.free(...view) };
 }
 
 /** one file's pictures, drawn anew. camera: from pictureCamera */
@@ -730,7 +740,7 @@ let chip = {};
 /** the files of one design (its letter), see menuPart: drawn on the graphics chip, or without it if that does not work. A worker for each makes them all at the same time */
 export async function ownMenuPart(originals, model, wheels, opts, letter) {
   opts = optionsFor(model, opts);
-  const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts), floor = letter === LAMPS ? null : decodePng(originals[MENU.name]);
+  const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts), floor = letter === LAMPS || letter === PAGES ? null : decodePng(originals[MENU.name]);
   if (chip.from !== from || chip.key !== key) chip = { from, key, camera: chipCamera(baseCar(from, model, opts, (id) => originals['CARMENU_' + id], wheels), model, opts) };
   if (chip.camera) try { return await menuPart(chip.camera, floor, letter); } catch { chip.camera = null; }
   return menuPart(prepare(originals, model, wheels, opts).camera, floor, letter);

@@ -73,8 +73,11 @@ function layer(car, path) {
 
 const layerPath = (car, n) => [n, n + '_overlay'].map((q) => root(car) + OVERLAYS + q).find((q) => car.exists(q));      // PEA is PEA_overlay in most cars
 
-/** the pages of this car: [{id, label, pos, rot, lights, body, glass, overlays, at, rhd, shift, shade, hidden}] */
-export function carPages(car) {
+// pages without a picture of their own: only the car stands there. Without a clip it is where it stands on the start page (on the A3 257 further right)
+const PLAIN = ['Fahrerassistenz', 'Fahrzeugeinstellungen', 'Klima', 'Service_Kontrolle', 'Verbrauchstatistik'];
+/** the pages of this car: [{id, label, pos, rot, lights, body, glass, overlays, at, rhd, shift, shade, hidden}]. plain: instead of those the ones that are not in
+ *  the preview, because this car has no picture for them: [{id, pos, rot, shift, size, x0}] */
+export function carPages(car, plain = false) {
   const { dv } = car;
   /** a clip's values: {'node.channel': value}; where: gets their file offsets */
   const clip = (name, where) => {
@@ -111,6 +114,13 @@ export function carPages(car) {
   const T = ['tx', 'ty', 'tz'], R = ['rx', 'ry', 'rz'], own = (id) => `${id}_${car.model.id.slice(2)}`;      // the A3's files hold clips for the sedan (_371) and the Cabriolet (_375) too
   const clipOf = (id) => [car.model.clips?.[id], own(id), id, ...Object.entries(SPELT).map(([a, b]) => id.replace(a, b))].find((n) => n && car.exists('/Animation Clips/' + n)), start = clip(clipOf('0_Default_Position'));
   const layerOf = (n) => layerPath(car, n);
+  if (plain) {
+    const known = new Set(carPages(car).map((p) => p.id));
+    return [...PLAIN, ...PAGES.map(([id]) => id)].filter((id) => !known.has(id)).map((id) => {
+      const name = clipOf(id), v = name ? { ...start, ...clip(name) } : { ...start, 'scale_offset.tx': 257 };
+      return { id, pos: T.map((k) => v['CarmenueObjects.' + k]), rot: R.map((k) => v['CarmenueObjects.' + k]), shift, ...(size !== 1 && { size }), ...(car.model.screen && { x0: 375 - v['scale_offset.tx'] }), hidden: id === 'Oelstand' };
+    });
+  }
   return PAGES.filter(([id, , layers]) => clipOf(id) && layers.every((n) => n === 'Laptop' || layerOf(n))).map(([id, label, layers, retouch = []]) => {
     const name = clipOf(id), where = {}, v = { ...start, ...clip(name, where) };
     const vec = (from, node, keys = T) => keys.map((k) => from[`${node}.${k}`]);

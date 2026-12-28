@@ -31,7 +31,9 @@ abstract class OwnLamps implements OwnLights.View {
     static int[] at(String name) { String s = place(name); if (s == null) throw new IllegalStateException("no place for " + name); StringTokenizer t = new StringTokenizer(s); return new int[] { Integer.parseInt(t.nextToken()), Integer.parseInt(t.nextToken()) }; }
     /** how wide the MMI's screen is: 1024, the A3's 800 (a line of its own in lamps.txt) */
     static int screen() { return Integer.parseInt(places().getProperty("screen", "1024").trim()); }
-    private static String place(String name) { return places().getProperty(OwnTheme.NAMES[OwnTheme.now()] + "_" + name); }
+    private static String place(String name) { return places().getProperty(OwnTheme.NAMES[OwnTheme.now()] + "_" + name, places().getProperty(name)); }
+    /** the name of the lamps on one of the MMI's pages with the 3D car, the same in every design; null: none are seen there */
+    static String page(String name) { return places().getProperty("page_" + name); }
     private void one(IWrappedNode3D in, String name, int index, float dx, float dy, int what, boolean right, int step) {
         String s = place(name); if (s == null) return; StringTokenizer t = new StringTokenizer(s); Lamp l = new Lamp(); l.in = in; l.what = what; l.right = right; l.step = step; l.x = Integer.parseInt(t.nextToken()) + dx; l.y = Integer.parseInt(t.nextToken()) + dy; l.fill = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : 0;
         if (l.fill != 0) { l.window = m.createNode3D(in, "own_window", 1f, 1f, index); if (l.window == null) throw new IllegalStateException("no window"); l.window.setClipping(true); }

@@ -194,6 +194,10 @@ async function exact() {
         if (small) {                                           // the other screens' pictures: the page draws them on the graphics card, the build without one
           const cameras = [q.photographer(base.car, viewsFor(m, o.bumpers), o.blackOptic), B.pictureCamera(base, m, o)];
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));
+          if (car === 'AU492' || m.lampsOnly) {                // the lamps on the 3D car, in three of its places
+            const { PAGES, menuPictures } = await import('./js/menus.js'), chip = B.chipCamera(base, m, o), few = (c) => ({ ...c, pages: c.pages.filter((p) => ['drive', 'Wischerwechsel', '0_Default_Position'].some((n) => p.names.includes(n))) });
+            out['menus pages'] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(few(c), null, PAGES))) : { mean: 99, over: 1 };
+          }
           if (m.lampsOnly) {                                   // the A3: only the car's lamps, for the main menu
             const { LAMPS, menuPictures } = await import('./js/menus.js'), chip = B.chipCamera(base, m, o); out['menus lamps'] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, null, LAMPS))) : { mean: 99, over: 1 };
           } else {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it

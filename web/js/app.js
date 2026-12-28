@@ -4,7 +4,7 @@ import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
-import { DESIGNS, LAMPS, LETTERS, lettering, unpackFiles } from './menus.js';
+import { DESIGNS, LAMPS, PAGES, LETTERS, lettering, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
@@ -550,9 +550,9 @@ function syncControls() {
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
   const ready = !!originals[MENU.name] || !!model.lampsOnly;                // the lamps alone need no background
   if (car && !ready && !loading) opts.menus = 'off';
-  $('menusLabel').textContent = model.lampsOnly ? "Car's lamps in the main menu" : 'Install own menus';
+  $('menusLabel').textContent = model.lampsOnly ? "Car's lamps in Audi's menus" : 'Install own menus';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
-  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu has its daytime running lights and tail lamps on, by day too, and its low and high beams, indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). The nine own menus are not for this car: its screen is smaller."
+  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu, in drive select and in the car menu has its daytime running lights and tail lamps on, by day too, and its low and high beams, indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). The nine own menus are not for this car: its screen is smaller."
       + (opts.menus === 'off' ? '' : ' Make the rescue card of v1.9 first: older ones do not remove this.')
     : !originals[MENU.name] ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Nine designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
@@ -670,7 +670,7 @@ function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [m.lampsOnly ? "the car's lamps in the main menu" : 'own menus'] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [m.lampsOnly ? "the car's lamps in Audi's menus" : 'own menus'] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -736,7 +736,7 @@ async function build() {
     const got = await makeParts({ files: screens, designs, first: worker, more: () => helper(m, o), count, kept, order: (name) => ({ task: { car: m.id, opts: o, name } }),
       news({ log: text, began, ended }) { if (text) say('  ' + text); if (began) pace.began(began); if (ended) pace.finished(ended); } });
     const built = Object.fromEntries(Object.entries(m.fileOf).filter(([f]) => got[f]).map(([f, n]) => [n, got[f]])), boot = got.boot || null, menu = got.background || null;
-    const own = designs.length ? await packed(m.lampsOnly ? { parts: [got[LAMPS]], design: LAMPS, screen: m.screen.w } : { parts: [...LETTERS].map((l) => got[l]), design: o.menus }) : null, sum = async (b) => (b ? checksum(b) : '');
+    const own = designs.length ? await packed(m.lampsOnly ? { parts: [got[LAMPS], got[PAGES]], design: LAMPS, screen: m.screen.w } : { parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus }) : null, sum = async (b) => (b ? checksum(b) : '');
     const shas = {};
     for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
     const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);
