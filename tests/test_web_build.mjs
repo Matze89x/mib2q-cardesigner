@@ -17,7 +17,7 @@ import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
 import { guideOf } from '../web/js/guides.js';
-import { LAMPS, menuPictures, PAGES } from '../web/js/menus.js';
+import { menuPictures, PAGES } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { RIMS } from '../web/js/rims.js';
 import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
@@ -903,13 +903,19 @@ if (part('basics')) for (const m of Object.values(MODELS)) {
 if (part('basics')) {
   for (const m of Object.values(MODELS)) {
     check(`${m.label}: place of the car in Audi's main menu`, m.menuAt?.length === 2);
-    if (!m.lampsOnly) check(`${m.label}: the rear indicator`, !!guideOf(m.id).rear === ['AU276', 'AU426', 'AU736'].includes(m.id));
+    if (m.scene !== 'A3') check(`${m.label}: the rear indicator`, !!guideOf(m.id).rear === ['AU276', 'AU426', 'AU736'].includes(m.id));
   }
   for (const id of ['AU492', 'AU736', 'AU373']) {
     const m = MODELS[id], file = root + `files/CARMENU_${id}.orig.kzb`, ground = root + 'files/menu_background.png';
     if (![file, ground].every(existsSync)) continue;
-    const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), m.lampsOnly ? LAMPS : 'b');
-    if (m.lampsOnly) check(`${m.label}: nothing but the lamps`, Object.keys(pictures).length === 11 && optionsFor(m, { ...o, menus: 'front' }).menus === LAMPS && optionsFor(m, { ...o, menus: 'off' }).menus === 'off' && buildParts(m, { ...o, menus: 'front' }, () => true).designs.join() === 'pages,10,lamps,3', Object.keys(pictures).join());
+    const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, m.screen ? null : decodePng(new Uint8Array(readFileSync(ground))), 'b');
+    if (m.screen) {              // the A3: every design in its width, nothing past the edge, the whole car on the main menus that show it whole
+      check(`${m.label}: all designs, the old choice too`, optionsFor(m, { ...o, menus: 'lamps' }).menus === 'halo' && optionsFor(m, { ...o, menus: 'off' }).menus === 'off' && buildParts(m, { ...o, menus: 'front' }, () => false).designs.length === 13);
+      const { pictures: all, places } = menuPictures(cam, null, 'bacdefghijkl'), full = Object.entries(all).filter(([n, p]) => /_(menu|page_11)$/.test(n) && p.width > 8), out = Object.entries(places).filter(([n, [x, y]]) => all[n] && !/^Audi|^h_view|^g_strip|^f_car_|^k_(frame|small|mark)/.test(n) && (x < 0 || y < 0 || x + all[n].width > 800 || y + all[n].height > 480));
+      check(`${m.label}: every picture as wide as the screen`, full.length >= 21 && full.every(([, p]) => p.width === 800 && p.height === 480), full.map(([n, p]) => `${n} ${p.width}`).join());
+      check(`${m.label}: nothing past its edge`, !out.length, out.map(([n]) => n).join()); const [car, scan] = [places.i_menu_car, places.j_part18];
+      check(`${m.label}: the whole car is seen`, car[0] > 20 && car[0] + all.i_menu_car.width < 780 && scan[0] + all.j_part18.width < 780, `${car[0]} ${all.i_menu_car.width}`);
+    }
     if (id === 'AU492') {        // Halo: the light wanders over the car, from its front to its rear
       const { pictures: h, places: at } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), 'i'), where = [1, 2, 3, 4, 5, 6, 7].map((k) => { const p = h['i_menu_beam' + k]; let n = 0, x = 0; for (let i = 0; i < p.width * p.height; i++) { const v = p.data[4 * i + 3]; n += v; x += v * (i % p.width); } return at['i_menu_beam' + k][0] + x / n; });
       check('Halo: the light goes from left to right', where.every((x, i) => i < 2 || x > where[i - 1]) && where[0] < where[3] && where[6] - where[1] > 200,          /* the first hardly touches it */ where.map(Math.round).join());

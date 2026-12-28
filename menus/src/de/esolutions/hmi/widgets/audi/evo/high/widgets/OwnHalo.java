@@ -4,8 +4,8 @@ import de.esolutions.hmi.widgets.audi.base.eal.*;
 /** Halo: a ring of light on a wet floor with the car before it. The bright part of the ring moves with the knob, and with it the light on the car (seven pictures,
  *  one fades into the next), all in the function's colour. Around a cover it is only the ring; there the bright part shows how far the piece has played. */
 final class OwnHalo {
-    /** x, y, radius, where it meets the floor (0: no floor), as in web/js/menus.js */
-    static final float[] MENU = { 512, 196, 180, 336 }, PAGE = { 762, 204, 150, 318 }, COVER = { 768, 214, 166, 0 }, CAR = { 640, 204, 172, 336 };
+    /** x, y, radius, where it meets the floor (0: no floor); the cars stand there in web/js/menus.js */
+    static final float[] MENU = { OwnScreen.MID, 196, 180, 336 }, PAGE = { OwnScreen.of(762, 588), OwnScreen.of(204, 212), OwnScreen.of(150, 132), 318 }, COVER = { OwnScreen.of(768, 598), 214, OwnScreen.of(166, 146), 0 }, CAR = { OwnScreen.of(640, 610), OwnScreen.of(204, 216), OwnScreen.of(172, 160), 336 };
     private static final int BEAMS = 7; private static final float R = 180f, HALF = 256f;
     private final EALManager m; private final Object owner; private final IWrappedNode3D root, wet; private final float x, y, r, floor; private final String name;
     private final Ring up, down; private final IWrappedNode3DImage glow, pool, dark, fade; private final IWrappedNode3DImage[] beams = new IWrappedNode3DImage[BEAMS]; private IWrappedNode3DImage car, black; private int color = 1;
@@ -21,18 +21,18 @@ final class OwnHalo {
     }
     OwnHalo(EALManager m, IWrappedNode3D parent, int index, String name, float[] at, Object owner) {
         this.m = m; this.owner = owner; this.name = name; x = at[0]; y = at[1]; r = at[2]; floor = at[3]; root = node(parent, index);
-        float side = name == null ? 1024f : 0f; // behind the 3D car it moves with the page: larger than the screen, so no edge is seen
-        black = image(root, "white.png", 0); black.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(black, 1024f + 2f * side, 480f + 2f * side); black.setPosition(-side, -side, 0f);
+        float side = name == null ? OwnScreen.WIDE : 0f; // behind the 3D car it moves with the page: larger than the screen, so no edge is seen
+        if (floor > 0f) { /* a cover lies below its ring */ black = image(root, "white.png", 0); black.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(black, OwnScreen.WIDE + 2f * side, 480f + 2f * side); black.setPosition(-side, -side, 0f); }
         glow = image(root, "glow.png", 1); up = new Ring(root, 2, x, y);
         if (floor > 0f) {
-            dark = image(root, "white.png", 3); dark.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(dark, 1024f + 2f * side, 480f - floor + side); dark.setPosition(-side, floor, 0f);
-            wet = m.createNode3D(root, "own_wet", 1024f, 480f - floor, 4); if (wet == null) throw new IllegalStateException("no floor"); wet.setClipping(true); wet.setPosition(0f, floor, 0f); wet.setOpacity(.5f);
-            pool = image(wet, "glow.png", 0); down = new Ring(wet, 1, x, floor - y); fade = image(root, "fade.png", 5); OwnPage.size(fade, 1024f, 480f - floor); fade.setPosition(0f, floor, 0f);
+            dark = image(root, "white.png", 3); dark.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(dark, OwnScreen.WIDE + 2f * side, 480f - floor + side); dark.setPosition(-side, floor, 0f);
+            wet = m.createNode3D(root, "own_wet", OwnScreen.WIDE, 480f - floor, 4); if (wet == null) throw new IllegalStateException("no floor"); wet.setClipping(true); wet.setPosition(0f, floor, 0f); wet.setOpacity(.5f);
+            pool = image(wet, "glow.png", 0); down = new Ring(wet, 1, x, floor - y); fade = image(root, "fade.png", 5); OwnPage.size(fade, OwnScreen.WIDE, 480f - floor); fade.setPosition(0f, floor, 0f);
         } else { dark = null; wet = null; pool = null; down = null; fade = null; }
         if (name != null) { car = image(root, name + "_car.png", 6); at(car, name + "_car"); }
         OwnTheme.say("halo " + name);
     }
-    private IWrappedNode3D node(IWrappedNode3D in, int index) { IWrappedNode3D n = m.createNode3D(in, "own_halo", 1024f, 480f, index); if (n == null) throw new IllegalStateException("no halo node"); return n; }
+    private IWrappedNode3D node(IWrappedNode3D in, int index) { IWrappedNode3D n = m.createNode3D(in, "own_halo", OwnScreen.WIDE, 480f, index); if (n == null) throw new IllegalStateException("no halo node"); return n; }
     private IWrappedNode3DImage image(IWrappedNode3D in, String file, int index) { return OwnList.image(m, in, file, HMIImage.PIXEL_FORMAT_RGBA8888, index, owner); }
     private static void at(IWrappedNode3DImage n, String name) { int[] p = OwnLamps.at(name); n.setPosition(p[0], p[1], 0f); }
     /** a: where the light is, 0 right, 90 top, 180 left; c: its colour; open: 0 to 1 while the page comes, the light runs to its place */

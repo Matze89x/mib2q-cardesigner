@@ -15,7 +15,7 @@ public class OwnSplitGlassplateRendererHigh extends SplitGlassplateRendererHigh 
             float y = 0f; for (IWrappedNode3D n = node; n != null; n = n.getParent()) y += n.getY();
             if (y != was) { was = y;  OwnTheme.say("box " + box.getWidth() + " wide at " + y); }
             boolean closed = OwnTheme.on() && y > 400f; if (closed) super.applyVisibility(false);
-            if (foot == null && closed) { foot = OwnList.image(getEALManager(), node.getParent(), "dark.png", HMIImage.PIXEL_FORMAT_RGBA8888, node.getNodeIndex(), this); foot.setScale(1024f / foot.getUnscaledWidth(), 52f / foot.getUnscaledHeight(), 1f); }
+            if (foot == null && closed) { foot = OwnList.image(getEALManager(), node.getParent(), "dark.png", HMIImage.PIXEL_FORMAT_RGBA8888, node.getNodeIndex(), this); foot.setScale(OwnScreen.WIDE / foot.getUnscaledWidth(), 52f / foot.getUnscaledHeight(), 1f); }
             if (foot != null) { float x = 0f; for (IWrappedNode3D n = node; n != null; n = n.getParent()) x += n.getX(); foot.setVisible(closed); foot.setPosition(node.getX() - x, node.getY() - y + 428f, 0f); foot.setOpacity(node.getOpacity()); }
             for (java.util.Iterator i = box.getParent().getChildren().iterator(); i.hasNext();) { Object c = i.next(); if (c instanceof de.esolutions.hmi.widgets.audi.evo.widgets.EntertainmentDrawerContentController) OwnStripRendererHigh.place((de.esolutions.hmi.widgets.audi.evo.widgets.EntertainmentDrawerContentController) c); }
         } catch (Throwable t) { OwnTheme.fail("box", t); }

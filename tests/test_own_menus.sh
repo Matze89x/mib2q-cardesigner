@@ -63,13 +63,13 @@ use "$T/one"; chmod a-w "$T/lsd/jars"; ok "jars folder read-only"; chmod u+w "$T
 use "$T/one"; head -c 200000 "$T/card/mod/a4carmenu/own_menus.pack" > "$T/cut"; mv "$T/cut" "$T/card/mod/a4carmenu/own_menus.pack"
 f=$T/card/mod/custom.sh; sed "s/^OWNSHA=.*/OWNSHA=$(sum "$T/card/mod/a4carmenu/own_menus.pack")/" "$f" > "$f.new" && mv "$f.new" "$f"; ok "pack ends early"
 
-# the A3 Sportback: only the car's lamps, for its own firmware
+# the A3 Sportback: for its own firmware, with the width of its screen
 rm -rf "$T/lsd/jars/own_menus.jar" "$PICS" "$T/persist"/* "$T/unit"/*; for n in MEKKA_COMPASS OPS CARMENU MAINWIZARD; do cp "$ROOT/files/${n}_AU373.orig.kzb" "$T/unit/${n}_AU373.kzb"; done
 use "$T/a3"; ok3() { check "A3, $1: rc" "$(run install)" 0; check "A3, $1: gone" "$(gone)" yes; check "A3, $1: says so" "$(said 'not the one of MHI2_ER_AU37x_P5089 MU1326')" yes; }
 ok3 "the A4's program"
 f=$T/a3/mod/custom.sh; sed -e "s/6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423/$(sum "$T/lsd.jxe")/" -e "s/d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3/$(sum "$T/lsd/lsd.sh")/" "$f" > "$f.new" && mv "$f.new" "$f"
-use "$T/a3"; check "A3: install rc" "$(run install)" 0; check "A3: nothing but the lamps" "$(ls "$PICS" | grep -v '^Audi_p[0-9]*r*_[a-z_]*\.png$' | LC_ALL=C sort | tr '\n' ' ')" "Audi_menu_brake.png Audi_menu_dark.png Audi_menu_high.png Audi_menu_left.png Audi_menu_left_dim.png Audi_menu_left_off.png Audi_menu_low.png Audi_menu_right.png Audi_menu_right_dim.png Audi_menu_right_off.png Audi_menu_tail.png lamps.txt own.txt "
-check "A3: jar, design, screen" "$([ -f "$J" ] && echo jar) $(cat "$PICS/own.txt") $(grep screen "$PICS/lamps.txt")" "jar theme=0 screen=800"; check "A3: speaks of lamps, not of designs" "$(said "lamps are in the MMI's menus") $(said 'settings, Design')" "yes no"
+use "$T/a3"; check "A3: install rc" "$(run install)" 0; check "A3: twelve designs" "$(ls "$PICS" | grep -c '^[a-l]_menu\.png$')" 12
+check "A3: jar, design, screen" "$([ -f "$J" ] && echo jar) $(cat "$PICS/own.txt") $(grep screen "$PICS/lamps.txt")" "jar theme=1 screen=800"; check "A3: says where to choose" "$(said 'settings, Design')" "yes"
 check "A3: restore rc" "$(run restore)" 0; check "A3: restore: gone" "$(gone)" yes
 
 echo "own menus ($SH): $pass passed, $failn failed"

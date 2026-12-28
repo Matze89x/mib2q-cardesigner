@@ -12,7 +12,7 @@ import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, otherBumpers } from './bumpers.js';
 import { cleanBody } from './clean.js';
 import { guideOf } from './guides.js';
-import { DESIGNS, LAMPS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
+import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
 import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT } from './wheels.js';
@@ -51,8 +51,7 @@ export function optionsFor(model, opts) {
   if (a4 && o.wheels === 'rA5') o.wheels = 'a5';                       // there the tyre comes too
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
-  if (o.menus !== 'off' && model.lampsOnly) o.menus = LAMPS;           // the A3's screen is 800 x 480: the own menus are made for 1024 x 480, only the lamps fit Audi's
-  else if (o.menus === LAMPS) o.menus = 'halo';
+  if (o.menus !== 'off' && !DESIGNS[o.menus]) o.menus = 'halo';        // (before v1.10 the A3 only had 'lamps')
   o.rimSize = rimSize(o, model.rims);
   o.lowerCm = Math.min(lowest(model, o.bumpers).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);
@@ -516,7 +515,7 @@ export function buildParts(model, opts, there) {
   const files = Object.keys(model.fileOf).filter((f) => f === 'CARMENU' || there(model.fileOf[f])).map((f) => [f, time[f]]);
   if (opts.boot !== 'off') files.push(['boot', 6]);
   if (there(MENU.name) && lightTint(opts)) files.push(['background', 1]);
-  const designs = opts.menus === LAMPS ? [[PAGES, 10], [LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ j: 14, k: 12, l: 12, e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2, [PAGES]: 10 }) : [];
+  const designs = DESIGNS[opts.menus] ? Object.entries({ j: 14, k: 12, l: 12, e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2, [PAGES]: 10 }) : [];
   return { files: files.sort((x, y) => y[1] - x[1]), designs };
 }
 
@@ -730,17 +729,20 @@ export async function bootFile(originals, model, wheels, opts) {
   return packAnimation(bootLook(originals, model, opts.boot, camera, sceneLight(opts)));
 }
 
+/** two of the own menus stand on Audi's floor, from the backup; for the A3, whose own one is not known, menus.js draws one */
+export const floorHere = (originals, model) => !!model.screen || !!originals[MENU.name];
+const floorOf = (originals, model) => (model.screen ? null : decodePng(originals[MENU.name]));
 /** the own menus in this look, packed for the card. fixed: data/menus.pack taken apart, see menus.js */
 export async function ownMenus(originals, model, wheels, opts, fixed) {
   opts = optionsFor(model, opts);
-  if (!originals[MENU.name] && opts.menus !== LAMPS) throw new Error(`the own menus need ${MENU.name}.png from the backup`);
-  return menusFile(prepare(originals, model, wheels, opts).camera, originals[MENU.name], opts.menus, fixed, model.screen?.w);
+  if (!floorHere(originals, model)) throw new Error(`the own menus need ${MENU.name}.png from the backup`);
+  return menusFile(prepare(originals, model, wheels, opts).camera, model.screen ? null : originals[MENU.name], opts.menus, fixed, model.screen?.w);
 }
 let chip = {};
 /** the files of one design (its letter), see menuPart: drawn on the graphics chip, or without it if that does not work. A worker for each makes them all at the same time */
 export async function ownMenuPart(originals, model, wheels, opts, letter) {
   opts = optionsFor(model, opts);
-  const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts), floor = letter === LAMPS || letter === PAGES ? null : decodePng(originals[MENU.name]);
+  const from = originals['CARMENU_' + model.id], key = JSON.stringify(opts), floor = letter === PAGES ? null : floorOf(originals, model);
   if (chip.from !== from || chip.key !== key) chip = { from, key, camera: chipCamera(baseCar(from, model, opts, (id) => originals['CARMENU_' + id], wheels), model, opts) };
   if (chip.camera) try { return await menuPart(chip.camera, floor, letter); } catch { chip.camera = null; }
   return menuPart(prepare(originals, model, wheels, opts).camera, floor, letter);
@@ -748,5 +750,5 @@ export async function ownMenuPart(originals, model, wheels, opts, letter) {
 /** the pictures of one design's main menu, for the page */
 export function ownMenuPictures(originals, model, wheels, opts) {
   opts = optionsFor(model, opts);
-  return menuPictures(prepare(originals, model, wheels, opts).camera, decodePng(originals[MENU.name]), DESIGNS[opts.menus].letter, true);
+  return menuPictures(prepare(originals, model, wheels, opts).camera, floorOf(originals, model), DESIGNS[opts.menus].letter, true);
 }

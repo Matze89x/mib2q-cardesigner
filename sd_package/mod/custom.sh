@@ -79,8 +79,7 @@ MENUO=549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee
 MENUSHA=
 # The own menus (Front, Silhouette, Horizon and the others): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
 # by the customizer). One program file more in a folder from which Audi's start script loads every .jar, and a folder of pictures: no
-# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed. The A3 gets no
-# designs, only the car's lamps in Audi's menus; FWA3: its program.
+# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed; FWA3: the A3's.
 LSD=${A4_LSD:-/mnt/app/eso/hmi/lsd}; OWNKEEP=${A4_OWNKEEP:-/mnt/persist/var}
 FWS="${A4_JXE:-/ifs/lsd.jxe}:8cd5994945fca9d983b268baa05c6ecad597fd2f99feaa2e83e831533e16fb48 $LSD/lsd.sh:48e3e5f15deec90bf2dffeb671acc1562b4a337d4a3c00403ba3849857d439b2"
 FWA3="${A4_JXE:-/ifs/lsd.jxe}:6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423 $LSD/lsd.sh:d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3"
@@ -757,7 +756,6 @@ else
     say "DONE: original $LABEL in place on all screens."
 fi
 case $OWN$CAR in
-    1AU37?) say "The car's lamps are in the MMI's menus now." ;;
     1*) say "Own menus: choose one in MENU, MMI settings, Design." ;;
 esac
 [ -z "$LEFT" ] || say "Left as they are (another mod's):$LEFT"

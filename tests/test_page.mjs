@@ -129,6 +129,9 @@ async function page() {
   await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.stage);
   await p.click('#build'); await built(); info = await p.text('zipInfo');
   check('own menus in the package', /, own menus/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));
+  await p.select('#model', 'AU373'); await p.ready(); await drawn(); check('the A3: a menu in its width', await p.$eval('#menusCanvas', (c) => c.width) === 800);
+  if (process.env.SHOTS) for (let k = 0; k < 12; k++) { writeFileSync(`${process.env.SHOTS}/a3_${k}.png`, Buffer.from((await p.$eval('#menusCanvas', (c) => c.toDataURL())).split(',')[1], 'base64')); await p.tap('#menusNext'); await drawn(); }
+  await p.select('#model', 'AU492'); await p.ready(); await drawn();
   await p.tap('#menus'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
 
   // the other cars have their own sizes, tints and choices
@@ -194,14 +197,12 @@ async function exact() {
         if (small) {                                           // the other screens' pictures: the page draws them on the graphics card, the build without one
           const cameras = [q.photographer(base.car, viewsFor(m, o.bumpers), o.blackOptic), B.pictureCamera(base, m, o)];
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));
-          if (car === 'AU492' || m.lampsOnly) {                // the lamps on the 3D car, in three of its places
+          if (car === 'AU492' || m.screen) {                // the lamps on the 3D car, in three of its places
             const { PAGES, menuPictures } = await import('./js/menus.js'), chip = B.chipCamera(base, m, o), few = (c) => ({ ...c, pages: c.pages.filter((p) => ['drive', 'Wischerwechsel', '0_Default_Position'].some((n) => p.names.includes(n))) });
             out['menus pages'] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(few(c), null, PAGES))) : { mean: 99, over: 1 };
           }
-          if (m.lampsOnly) {                                   // the A3: only the car's lamps, for the main menu
-            const { LAMPS, menuPictures } = await import('./js/menus.js'), chip = B.chipCamera(base, m, o); out['menus lamps'] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, null, LAMPS))) : { mean: 99, over: 1 };
-          } else {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
-            const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
+          {                                           // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
+            const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = m.screen ? null : decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
             if (chip && (await import('./js/guides.js')).guideOf(car).rear) {        // the Q models' rear indicator, marked in the texture: the same strip both ways
               const strip = (c) => { const { pictures: all, places } = menuPictures(c, floor, 'e'), p = all.e_page_11_left; let n = 0; for (let i = 0; i < p.width * p.height; i++) n += p.data[4 * i + 3] > 128; return [n, p.width, p.height, ...places.e_page_11_left]; };
               out.strip = [chip, cameras[1]].map(strip);

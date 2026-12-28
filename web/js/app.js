@@ -1,10 +1,10 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildParts, capTable, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildParts, capTable, DEFAULTS, driveShine, floorHere, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { APP, cardNews, cardVersion, findUpdate, IN_CAR, install, original, restore, ownCard, update as updateCard, updateFromApp, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
-import { DESIGNS, LAMPS, PAGES, LETTERS, lettering, unpackFiles } from './menus.js';
+import { DESIGNS, PAGES, LETTERS, lettering, placedFor, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
 import { MODELS } from './models.js';
 import { customScript, makeZip } from './pack.js';
@@ -118,7 +118,7 @@ function showMissing(bad = {}) {
   if (rims.length) lines.push(`For the rims of the ${rims.map(([, , l]) => l).join(', ')}: ${rims.map(([, n]) => n + '.kzb').join(', ')}.`);
   const boot = model.bootFiles.filter((n) => !originals[n]);
   if (boot.length) lines.push(`For the boot animation: ${boot.map((n) => n + '.canim').join(' and ')}.`);
-  if (!originals[MENU.name]) lines.push(`For the own menus: ${MENU.name}.png.`);
+  if (!floorHere(originals, model)) lines.push(`For the own menus: ${MENU.name}.png.`);
   $('missing').hidden = IN_CAR || !lines.length;
   $('missingText').textContent = lines.join(' ') + ' Your other files stay loaded.';
 }
@@ -338,7 +338,7 @@ function typefaces(pack) {
 let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
 /** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
 function showMenus() {
-  const on = opts.menus !== 'off' && !model.lampsOnly && !!originals[MENU.name] && !IN_CAR && !!shown;
+  const on = opts.menus !== 'off' && floorHere(originals, model) && !IN_CAR && !!shown;
   $('menusBox').hidden = !on;
   if (!on) return;
   const there = $('menusBox').dataset.of === lookKey();
@@ -354,60 +354,61 @@ function menusReady({ pictures: made, places, error }) {
   if (designNext) { designNext = false; if (key !== lookKey()) { showMenus(); return; } }          // something else was chosen meanwhile: that one
   if (error) { $('menusCaption').textContent = 'The main menu could not be drawn: ' + error; return; }
   if (id !== model.id || look.menus !== design) return;
+  const wide = model.screen?.w || 1024, mid = wide / 2, f = placedFor(wide); $('menusCanvas').width = wide;          // f(1024's, the A3's 800's), the numbers of OwnList and its designs
   const g = $('menusCanvas').getContext('2d'), { letter } = DESIGNS[look.menus];
   const put = (img, x = 0, y = 0, tint = null) => {
     const n = img.width * img.height, rgba = new Uint8ClampedArray(4 * n), ch = img.channels;
     for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) rgba[4 * i + c] = tint ? tint[c] : img.data[ch * i + c]; rgba[4 * i + 3] = ch === 4 ? img.data[ch * i + 3] : 255; }
     const c = new OffscreenCanvas(img.width, img.height); c.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0); g.drawImage(c, x, y);
   };
-  if (letter === 'k') { g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480); } else if (letter !== 'i') put(made[letter + '_menu']);
+  if (letter === 'k') { g.fillStyle = '#000'; g.fillRect(0, 0, wide, 480); } else if (letter !== 'i') put(made[letter + '_menu']);
   if (letter === 'c') put(made.c_lamp_tail, ...places.c_lamp_tail);
   const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px 'Own menus', Archivo, sans-serif`; s = lettering(s, letter, size < 34); g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
   g.fillStyle = '#fff';
   const [first, ...rest] = ['Car', 'Sound', 'Radio', 'Media', 'Telephone'], red = '#f50537';
-  if (letter === 'd') { [first, ...rest].slice(0, 3).forEach((s, i) => { const a = (15 * i * Math.PI) / 180, z = i ? 23 : 46; word(s, 700 - 338 * Math.cos(a) - (i ? 14 : 26), 240 + 338 * Math.sin(a) + z * 0.35, z, [1, 0.7, 0.4][i], 'right'); }); g.fillStyle = red; g.fillRect(368, 210, 6, 60); }
-  else if (letter === 'f') { g.fillStyle = red; word(first.toUpperCase(), 512, 219, 250, 1, 'center'); put(made.f_car, 120, 34); g.fillRect(240, 420, 50, 3); }
+  if (letter === 'd') { [first, ...rest].slice(0, 3).forEach((s, i) => { const a = (15 * i * Math.PI) / 180, z = i ? 23 : 46; word(s, f(700, 575) - f(338, 291) * Math.cos(a) - (i ? 14 : 26), 240 + f(338, 291) * Math.sin(a) + z * 0.35, z, [1, 0.7, 0.4][i], 'right'); }); g.fillStyle = red; g.fillRect(f(700, 575) - f(338, 291) + 6, 210, 6, 60); }
+  else if (letter === 'f') { g.fillStyle = red; word(first.toUpperCase(), mid, 219, 250, 1, 'center'); put(made.f_car, f(120, 30), 34); g.fillRect(mid - 272, 420, 50, 3); }
   else if (letter === 'g') {
-    const slim = (1024 - 440 - 4 * 5) / 4;
+    const large = f(440, 350), slim = (wide - large - 4 * 5) / 4;
     [first, ...rest].forEach((s, i) => {
-      const w = i ? slim : 440, x = i ? 445 + (i - 1) * (slim + 5) : 0;
-      g.save(); g.beginPath(); g.rect(x, 0, w, 430); g.clip(); put(made['g_strip' + (i + 1)], x + (w - 460) / 2); if (i) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 0, w, 480); } g.restore(); g.fillStyle = '#fff';
+      const w = i ? slim : large, x = i ? large + 5 + (i - 1) * (slim + 5) : 0;
+      g.save(); g.beginPath(); g.rect(x, 0, w, 430); g.clip(); put(made['g_strip' + (i + 1)], x + (w - made.g_strip1.width) / 2); if (i) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 0, w, 480); } g.restore(); g.fillStyle = '#fff';
       if (i) { g.save(); g.translate(x + w / 2 + 8, 412); g.rotate(-Math.PI / 2); word(s, 0, 0, 23, 0.85); g.restore(); } else word(s, x + 26, 398, 48, 1);
     });
-    g.fillStyle = red; g.fillRect(0, 426, 440, 4);
+    g.fillStyle = red; g.fillRect(0, 426, large, 4);
   }
-  else if (letter === 'h') { put(made.h_view1, 1024 - made.h_view1.width); word(first, 68, 256, 46, 1); rest.forEach((s, i) => word(s, 68, 311 + 48 * i, 26, [0.8, 0.5, 0.26, 0.12][i])); g.fillStyle = red; g.fillRect(0, 206, 5, 68); }
-  else if (letter === 'i') halo(g, put, word, made, places, [first, ...rest]);
+  else if (letter === 'h') { put(made.h_view1, wide - made.h_view1.width); word(first, f(68, 48), 256, 46, 1); rest.forEach((s, i) => word(s, f(68, 48), 311 + 48 * i, 26, [0.8, 0.5, 0.26, 0.12][i])); g.fillStyle = red; g.fillRect(0, 206, 5, 68); }
+  else if (letter === 'i') halo(g, put, word, made, places, [first, ...rest], wide, f);
   else if (letter === 'j') {          // as OwnList.scan
     const at = (n, tint) => { if (made['j_' + n]) put(made['j_' + n], ...places['j_' + n], tint); }, foot = places.j_foot3[0], colour = [245, 5, 55], x = foot;
     for (const n of ['part1', 'part2', 'part3']) at(n); at('cut3', colour); at('menu_tail'); at('menu_tail2');
-    g.fillStyle = 'rgba(140,153,166,.5)'; g.fillRect(foot - 30, 391, 1024 - 2 * foot + 260, 1); shine(g, foot, 386, 45, 23, colour, 0.5); g.fillStyle = red; g.fillRect(foot - 1.5, 379, 3, 14); g.fillStyle = '#fff';
+    g.fillStyle = 'rgba(140,153,166,.5)'; g.fillRect(foot - 30, 391, wide - 2 * foot + 260, 1); shine(g, foot, 386, 45, 23, colour, 0.5); g.fillStyle = red; g.fillRect(foot - 1.5, 379, 3, 14); g.fillStyle = '#fff';
     let to = x + word(first, x, 432, 38, 1, 'center') / 2 + 40; rest.forEach((s, i) => { to += word(s, to, 432, 20, [0.75, 0.55, 0.4, 0.2][i]) + 40; });
   }
   else if (letter === 'k') {          // as OwnList.tunnel
-    const colour = [245, 5, 55]; shine(g, 560, 182, 190, 115, colour, 0.3);
+    const colour = [245, 5, 55]; shine(g, f(560, 442), 182, 190, 115, colour, 0.3);
     for (let i = 8; i >= 0; i--) {
       const s = 9 / (9 + 5 * i), n = s > 0.45 ? 'k_frame' : 'k_small', z = s > 0.45 ? s : s / 0.32, [x, y] = places[n];
-      g.save(); g.translate(560 + x * z, 182 + y * z); g.scale(z, z); g.globalAlpha = i ? 0.34 * Math.sqrt(s) * Math.min(1, 9 - i) : 1; put(made[n], 0, 0, i ? [184, 204, 220] : colour); g.restore();
+      g.save(); g.translate(f(560, 442) + x * z, 182 + y * z); g.scale(z, z); g.globalAlpha = i ? 0.34 * Math.sqrt(s) * Math.min(1, 9 - i) : 1; put(made[n], 0, 0, i ? [184, 204, 220] : colour); g.restore();
     }
     for (let i = 6; i >= 0; i--) for (const [n, z] of [['k_mark1', -0.95], ['k_mark2', 3.35]]) {          // as OwnList.roll, standing still
-      const d = 9 + 5 * (i + 0.5), s = (1 / (d - 1) - 1 / (d + 1)) / (1 / 8 - 1 / 10), k = 780 * (1 / (d + 1) - s / 10), [x, y] = places[n];
-      g.save(); g.translate(560 + x * s + z * k, 182 + y * s + 1.74 * k); g.scale(s, s); g.globalAlpha = 0.5 * Math.sqrt(9 / d) * Math.min(1, (6.5 - i) / 2); put(made[n]); g.restore();
+      const d = 9 + 5 * (i + 0.5), s = (1 / (d - 1) - 1 / (d + 1)) / (1 / 8 - 1 / 10), k = f(780, 640) * (1 / (d + 1) - s / 10), [x, y] = places[n];
+      g.save(); g.translate(f(560, 442) + x * s + z * k, 182 + y * s + 1.74 * k); g.scale(s, s); g.globalAlpha = 0.5 * Math.sqrt(9 / d) * Math.min(1, (6.5 - i) / 2); put(made[n]); g.restore();
     }
     put(made.k_car, ...places.k_car); put(made.k_beam, ...places.k_beam, colour); g.fillStyle = '#fff';
-    word(first, 60, 262, 54, 1); rest.slice(0, 3).forEach((s, i) => word(s, 60, 262 + [54, 90, 118][i], [25, 19, 15][i], [0.66, 0.42, 0.24][i]));
+    word(first, f(60, 40), 262, 54, 1); rest.slice(0, 3).forEach((s, i) => word(s, f(60, 40), 262 + [54, 90, 118][i], [25, 19, 15][i], [0.66, 0.42, 0.24][i]));
   }
   else if (letter === 'l') {          // as OwnList.above
-    const colour = [245, 5, 55]; shine(g, 830, 230, 310, 150, colour, 0.15); for (const n of ['l_menu_tail', 'l_menu_low']) if (made[n]) put(made[n], ...places[n]);
-    const c = new OffscreenCanvas(1024, 480), k = c.getContext('2d'), { width, height, data } = made.l_grain; const d = new OffscreenCanvas(width, height); d.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0); k.drawImage(d, 0, 0, 1024, 480); g.drawImage(c, 0, 0);
+    const colour = [245, 5, 55]; shine(g, f(830, 645), 230, f(310, 240), 150, colour, 0.15); for (const n of ['l_menu_tail', 'l_menu_low']) if (made[n]) put(made[n], ...places[n]);
+    const c = new OffscreenCanvas(wide, 480), k = c.getContext('2d'), { width, height, data } = made.l_grain; const d = new OffscreenCanvas(width, height); d.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0); k.drawImage(d, 0, 0, wide, 480); g.drawImage(c, 0, 0);
     put(made.l_car, ...places.l_car); put(made.l_beam, ...places.l_beam, colour); if (made.l_car_tail) put(made.l_car_tail, ...places.l_car_tail);
-    g.fillStyle = red; g.fillRect(614, 206, 4, 48); g.fillStyle = '#fff'; word(first, 640, 250, 58, 1); rest.slice(0, 3).forEach((s, i) => word(s, 640, [299, 347, 395][i], 26, [0.75, 0.5, 0.26][i]));
+    g.fillStyle = red; g.fillRect(f(614, 474), 206, 4, 48); g.fillStyle = '#fff'; word(first, f(640, 500), 250, 58, 1); rest.slice(0, 3).forEach((s, i) => word(s, f(640, 500), [299, 347, 395][i], 26, [0.75, 0.5, 0.26][i]));
   }
-  else if (letter === 'b') { word(first, 68, 257, 50, 1); rest.slice(0, 3).forEach((s, i) => word(s, 68, [319, 359, 399][i], 25, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 208, 6, 64); }
+  else if (letter === 'b') { word(first, f(68, 48), 257, 50, 1); rest.slice(0, 3).forEach((s, i) => word(s, f(68, 48), [319, 359, 399][i], 25, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 208, 6, 64); }
   else {
-    const low = letter !== 'c', y = low ? 402 : 48, size = low ? 40 : 30, w = word(first, 512, y, size, 1, 'center');
-    let x = 512 + w / 2 + (low ? 44 : 38); rest.forEach((s, i) => { x += word(s, x, y, 23, [0.75, 0.55, 0.4, 0.2][i]) + (low ? 44 : 38); });
-    g.fillStyle = red; g.fillRect(512 - w / 2 - 10, y + 13, w + 20, 3);
+    const low = letter !== 'c', y = low ? 402 : 48, size = low ? 40 : 30, w = word(first, mid, y, size, 1, 'center');
+    let x = mid + w / 2 + (low ? 44 : 38); rest.forEach((s, i) => { x += word(s, x, y, 23, [0.75, 0.55, 0.4, 0.2][i]) + (low ? 44 : 38); });
+    g.fillStyle = red; g.fillRect(mid - w / 2 - 10, y + 13, w + 20, 3);
   }
   $('menusBox').dataset.of = key; showMenus();
 }
@@ -418,8 +419,8 @@ function shine(g, x, y, w, h, colour, much) {
   g.save(); g.translate(x, y); g.scale(w, h); g.fillStyle = soft; g.fillRect(-1, -1, 2, 2); g.restore();
 }
 /** Halo, as OwnHalo and OwnList in the MMI's part draw it: the ring with its light at the left, its mirror image in the floor, the car, the names */
-function halo(g, put, word, made, places, [first, ...rest]) {
-  const [X, Y, R, floor] = [512, 196, 180, 336], colour = [245, 5, 55], rgba = (a, c = colour) => `rgba(${c},${a})`, from = (165 * Math.PI) / 180;
+function halo(g, put, word, made, places, [first, ...rest], width, f) {
+  const [X, Y, R, floor] = [width / 2, 196, 180, 336], colour = [245, 5, 55], rgba = (a, c = colour) => `rgba(${c},${a})`, from = (165 * Math.PI) / 180;
   const ring = (y, turn) => {
     const lx = X + 0.6 * R * Math.cos(from), ly = y - turn * 0.6 * R * Math.sin(from), glow = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     [[0, 0.31], [0.25, 0.23], [0.5, 0.12], [0.75, 0.03], [1, 0]].forEach(([at, a]) => glow.addColorStop(at, rgba(a)));
@@ -433,15 +434,15 @@ function halo(g, put, word, made, places, [first, ...rest]) {
     for (let w = 72; w > 6; w -= 4) stroke(w, 0.006, 0.012 + 0.035 * (1 - w / 72), 0.95, colour);
     stroke(5, 0.18, 0.8, 0.95, colour); stroke(4, 0, 1, 0.5, [255, 255, 255]);
   };
-  g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480); ring(Y, 1);
-  g.fillStyle = '#000'; g.fillRect(0, floor, 1024, 480 - floor);
-  g.save(); g.beginPath(); g.rect(0, floor, 1024, 480 - floor); g.clip(); g.globalAlpha = 0.5; ring(2 * floor - Y, -1); g.restore();
-  const fade = g.createLinearGradient(0, floor, 0, 451); fade.addColorStop(0, 'rgba(0,0,0,.1)'); fade.addColorStop(1, '#000'); g.fillStyle = fade; g.fillRect(0, floor, 1024, 480 - floor);
+  g.fillStyle = '#000'; g.fillRect(0, 0, width, 480); ring(Y, 1);
+  g.fillStyle = '#000'; g.fillRect(0, floor, width, 480 - floor);
+  g.save(); g.beginPath(); g.rect(0, floor, width, 480 - floor); g.clip(); g.globalAlpha = 0.5; ring(2 * floor - Y, -1); g.restore();
+  const fade = g.createLinearGradient(0, floor, 0, 451); fade.addColorStop(0, 'rgba(0,0,0,.1)'); fade.addColorStop(1, '#000'); g.fillStyle = fade; g.fillRect(0, floor, width, 480 - floor);
   put(made.i_menu_car, ...places.i_menu_car); put(made.i_menu_beam2, ...places.i_menu_beam2, colour);
   g.letterSpacing = '9px'; const wide = (s, x, size, alpha) => { g.fillStyle = '#fff'; word(s.toUpperCase(), x, size > 20 ? 426 : 421, size, alpha, 'center'); };
-  const shine = g.createRadialGradient(0, 0, 0, 0, 0, 1); shine.addColorStop(0, rgba(0.34)); shine.addColorStop(0.5, rgba(0.13)); shine.addColorStop(1, rgba(0)); g.save(); g.translate(512, 414); g.scale(170, 60); g.fillStyle = shine; g.fillRect(-1, -1, 2, 2); g.restore();
-  g.save(); g.translate(0, 431); g.scale(1, -0.65); g.translate(0, -426); wide(first, 512, 34, 0.2); g.restore();
-  wide(first, 512, 34, 1); g.letterSpacing = '4px'; rest.slice(0, 2).forEach((s, i) => wide(s, [782, 952][i], 16, [0.6, 0.26][i])); g.letterSpacing = '0px';
+  const shine = g.createRadialGradient(0, 0, 0, 0, 0, 1); shine.addColorStop(0, rgba(0.34)); shine.addColorStop(0.5, rgba(0.13)); shine.addColorStop(1, rgba(0)); g.save(); g.translate(X, 414); g.scale(170, 60); g.fillStyle = shine; g.fillRect(-1, -1, 2, 2); g.restore();
+  g.save(); g.translate(0, 431); g.scale(1, -0.65); g.translate(0, -426); wide(first, X, 34, 0.2); g.restore();
+  wide(first, X, 34, 1); g.letterSpacing = '4px'; rest.slice(0, 2).forEach((s, i) => wide(s, X + [f(270, 210), f(440, 350)][i], 16, [0.6, 0.26][i])); g.letterSpacing = '0px';
 }
 
 // ------------------------------------------------------------------ the boot animation
@@ -578,15 +579,12 @@ function syncControls() {
     ? `Needs ${model.bootFiles.join('.canim and ')}.canim: backup mode copies them to a4carmenu_backup/. Add them above.`
     : opts.boot === 'off' ? "The animation on your MMI stays as it is."
     : "The start-up animation with your paint, trim and ride height. Choose the lettering of your car.";
-  const ready = !!originals[MENU.name] || !!model.lampsOnly;                // the lamps alone need no background
+  const ready = floorHere(originals, model);
   if (car && !ready && !loading) opts.menus = 'off';
-  $('menusLabel').textContent = model.lampsOnly ? "Car's lamps in Audi's menus" : 'Install own menus';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
-  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu, in drive select and in the car menu has its daytime running lights and tail lamps on, by day too, and its low and high beams, indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). The twelve own menus are not for this car: its screen is smaller."
-      + (opts.menus === 'off' ? '' : ' Make the rescue card of v1.9 first: older ones do not remove this.')
-    : !originals[MENU.name] ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
+  $('menusHint').textContent = !ready ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Twelve designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
-      + (opts.menus === 'off' ? '' : ' So far they have been seen in one car, an A4 Avant. Make the rescue card of this version first: older ones do not know these menus.');
+      + (opts.menus === 'off' ? '' : (model.screen ? ' Only for the firmware MHI2_ER_AU37x_P5089 (MU1326), and not yet seen in an A3.' : ' So far they have been seen in one car, an A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;
@@ -700,7 +698,7 @@ function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [m.lampsOnly ? "the car's lamps in Audi's menus" : 'own menus'] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? ['own menus'] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -782,7 +780,7 @@ async function build() {
     const got = await makeParts({ files: screens, designs, first: worker, more: () => helper(m, o), count, kept, order: (name) => ({ task: { car: m.id, opts: o, name } }),
       news({ log: text, began, ended }) { if (text) say('  ' + text); if (began) pace.began(began); if (ended) pace.finished(ended); } });
     const built = Object.fromEntries(Object.entries(m.fileOf).filter(([f]) => got[f]).map(([f, n]) => [n, got[f]])), boot = got.boot || null, menu = got.background || null;
-    const own = designs.length ? await packed(m.lampsOnly ? { parts: [got[LAMPS], got[PAGES]], design: LAMPS, screen: m.screen.w } : { parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus }) : null, sum = async (b) => (b ? checksum(b) : '');
+    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w }) : null, sum = async (b) => (b ? checksum(b) : '');
     const shas = {};
     for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
     const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);

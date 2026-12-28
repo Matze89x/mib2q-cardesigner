@@ -1,6 +1,6 @@
 // The own menus (Front, Silhouette, Horizon and the others in DESIGNS): the pictures that show the car, drawn from its 3D model in the chosen look, and the file
 // that carries them onto the card together with the MMI's part and the small pictures (data/menus.pack, made from menus/ by menus/build.sh).
-// Two of them stand on Audi's floor: that one comes from the user's own copy (menu_background.png), it is not part of this project.
+// Two of them stand on Audi's floor: that one comes from the user's own copy (menu_background.png), it is not part of this project. Without it (A3) one is drawn.
 import { project } from './carpics.js';
 import { isGlass, MAT } from './kzb.js';
 import { decodePng, encodePng, NATIVE, ownHeader } from './png.js';
@@ -9,7 +9,12 @@ import { glowBlur } from './raster.js';
 /** the designs in the order one goes through them (as OwnTheme.ORDER): number (as the MMI keeps the choice), letter in the pictures' names, words */
 export const DESIGNS = { halo: { no: 9, letter: 'i', label: 'Halo' }, scan: { no: 10, letter: 'j', label: 'Scan' }, tunnel: { no: 11, letter: 'k', label: 'Tunnel' }, above: { no: 12, letter: 'l', label: 'Above' }, front: { no: 1, letter: 'b', label: 'Front' }, silhouette: { no: 2, letter: 'a', label: 'Silhouette' }, horizon: { no: 3, letter: 'c', label: 'Horizon' },
   wheel: { no: 4, letter: 'd', label: 'Wheel' }, night: { no: 5, letter: 'e', label: 'Night' }, letters: { no: 6, letter: 'f', label: 'Letters' }, strips: { no: 7, letter: 'g', label: 'Strips' }, stage: { no: 8, letter: 'h', label: 'Stage' } };
-export const W = 1024, H = 480;
+export const H = 480;
+/** The MMI's screen: 1024 wide, the A3's 800. Everything below is placed for both: lay(1024's, 800's) lies between the two as the screen does, so a number stands
+ *  beside its counterpart. The MMI's part has the same numbers (OwnScreen). menuPictures sets the width; the pictures are drawn in one go, never two widths at once */
+let W = 1024;
+export const placedFor = (wide) => (big, small) => big + ((small - big) * (1024 - wide)) / 224;
+const lay = (big, small) => placedFor(W)(big, small);
 /** words in a design's own typeface: all are in one file, each on characters of its own (menus/fonts.py, OwnFont.java); small: for small words */
 export const lettering = (s, letter, small) => [...s].map((c) => { const n = c.charCodeAt(0), k = 'abcdefgh'.indexOf({ j: 'c', k: 'b', l: 'b' }[letter] || letter); return k < 0 || n < 0x20 || n > 0x7e ? c : String.fromCharCode(0xe000 + (2 * k + (small ? 1 : 0)) * 0x160 + n - 0x20); }).join('');
 
@@ -96,18 +101,23 @@ function ground(to, { width, height, channels, data }, down = 0) {
   const left = Math.round((width - W) / 2);
   for (let y = down; y < H; y++) for (let x = 0; x < W; x++) { const v = data[channels * (Math.min(height - 1, y - down) * width + x + left)] / 255; to.fill(v, 3 * (y * W + x), 3 * (y * W + x) + 3); }
 }
+/** a floor like Audi's under a dark sky, for a car whose own one is not known (the A3): brightest at the horizon and in the middle */
+function ownFloor() {
+  const width = lay(1154, 902), data = new Uint8Array(width * H), next = chance(5);          // a little unrest, else it shows steps
+  for (let y = 0; y < H; y++) for (let x = 0; x < width; x++) data[y * width + x] = Math.floor((y < 68 ? 6 + 56 * (y / 68) ** 1.4 : 42 + 20 * Math.exp((68 - y) / 14)) * Math.exp(-((Math.abs(x - width / 2) / (0.46 * width)) ** 1.3)) + 0.5 + 1.6 * (next() - 0.5));
+  return { width, height: H, channels: 1, data };
+}
 const image = (to) => ({ width: W, height: H, channels: 3, data: Uint8Array.from(to, (v) => Math.round(255 * clamp(v))) });
 
 // ------------------------------------------------------------------ the designs' pictures
 
-const NEAR = [806, 218];              // Front's settings: where the front wheel stands
 /** the car dark on the left, where the words are; most: how dark beside them */
 const wordsAt = (x, most) => { const t = x / W; return t < 0.26 ? 1 : t < 0.42 ? 1 - ((t - 0.26) / 0.16) * (1 - most) : t < 0.62 ? most * (1 - (t - 0.42) / 0.2) : 0; };
 const words = (to, most) => paint(to, (x) => [0, 0, 0, wordsAt(x, most)]);
 
 function front(camera, size, only) {
   const s = size.half / 1.54, out = blank();
-  const cam = { ...lookAt(-66, 3, 6.2 * s, [size.front + 2.34 * s, 0.75 * s * Math.max(1, size.top / (2.2 * s)) ** 1.6, 0]), F: 1630, cx: 848, cy: 255 }, drawn = camera.free({ ...cam, materials: camera.grille }, W, H);
+  const cam = { ...lookAt(-66, 3, 6.2 * s, [size.front + 2.34 * s, 0.75 * s * Math.max(1, size.top / (2.2 * s)) ** 1.6, 0]), F: lay(1630, 1400), cx: lay(848, 672), cy: 255 }, drawn = camera.free({ ...cam, materials: camera.grille }, W, H);
   put(out, drawn.data);
   const most = 0.72 - 0.3 * camera.dark; words(out, most);
   return { menu: image(out), lamps: only ? [] : lit('menu', { ...drawn, shade: (x) => (1 - wordsAt(x, most)) ** 2 }, W, H, false, leftOf(camera, cam, size, false)) };
@@ -115,22 +125,22 @@ function front(camera, size, only) {
 /** its settings: the front wheel from close by */
 function wheel(camera, size) {
   const s = size.tyre / 0.98, out = blank(), cam = lookAt(-50, 5, 9 * s, [0, 0.8 * s, 0]);
-  put(out, camera.free(pinned(cam, 2700, size.wheel, ...NEAR), W, H).data, 1.1);
+  put(out, camera.free(pinned(cam, lay(2700, 2300), size.wheel, lay(806, 628), 218), W, H).data, 1.1);
   paint(out, (x) => { const t = x / W; return [0, 0, 0, t < 0.3 ? 1 : t < 0.46 ? 1 - ((t - 0.3) / 0.16) * 0.25 : t < 0.72 ? 0.75 * (1 - (t - 0.46) / 0.26) : 0]; });
   return image(out);
 }
 
 const SIDE = (size) => lookAt(0, 2, 13, [(size.front + size.rear) / 2, 0.8, 0]), FOOT = 339;
 function silhouette(camera, size, floor, only) {
-  const out = blank(), drawn = camera.free(whole(camera, SIDE(size), 512, FOOT, 850, 262), W, H, [MAT.HEADLIGHT_GLASS, MAT.REAR]), car = drawn.data;
+  const out = blank(), drawn = camera.free(whole(camera, SIDE(size), W / 2, FOOT, lay(850, 690), 262), W, H, [MAT.HEADLIGHT_GLASS, MAT.REAR]), car = drawn.data;
   ground(out, floor, 122);
-  spot(out, 512, 192, 472, 130, [0.73, 0.73, 0.73], [[0, 0.5], [0.55, 0.16], [1, 0]]);
+  spot(out, W / 2, 192, lay(472, 372), 130, [0.73, 0.73, 0.73], [[0, 0.5], [0.55, 0.16], [1, 0]]);
   // its reflection on the floor, fading out
   const mirror = new Float32Array(W * H * 4), one = [0, 1, 2, 3].map(() => new Float32Array(W * H));
   for (let y = FOOT; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) one[k][y * W + x] = car[4 * ((2 * FOOT - y - 1) * W + x) + k];
   one.forEach((c, k) => { const soft = glowBlur(c, W, H, 2); for (let i = 0; i < W * H; i++) mirror[4 * i + k] = soft[i] * 0.34 * clamp(1 - (Math.floor(i / W) - FOOT) / 112); });
   put(out, mirror);
-  spot(out, 512, FOOT, 422, 10, [0, 0, 0], [[0, 1], [0.55, 1], [1, 0]]);
+  spot(out, W / 2, FOOT, lay(422, 343), 10, [0, 0, 0], [[0, 1], [0.55, 1], [1, 0]]);
   put(out, car);
   paint(out, (x, y) => [0, 0, 0, clamp((y - 330) / 93)], [0, 330, W, H]);
   return { menu: image(out), lamps: only ? [] : beside(drawn) };
@@ -142,27 +152,27 @@ const beside = (drawn, name = 'menu') => {
 };
 /** its settings: smaller, on the right */
 function silhouetteSmall(camera, size) {
-  const out = blank(), drawn = camera.free(whole(camera, SIDE(size), 768, 279, 456, 160), W, H, [MAT.HEADLIGHT_GLASS, MAT.REAR]);
-  spot(out, 768, 215, 460, 190, [0.212, 0.212, 0.212], [[0, 1], [1, 0]]); spot(out, 768, 279, 238, 7, [0, 0, 0], [[0, 1], [0.5, 1], [1, 0]]);
+  const out = blank(), drawn = camera.free(whole(camera, SIDE(size), lay(768, 590), 279, lay(456, 380), 160), W, H, [MAT.HEADLIGHT_GLASS, MAT.REAR]);
+  spot(out, lay(768, 590), 215, lay(460, 370), 190, [0.212, 0.212, 0.212], [[0, 1], [1, 0]]); spot(out, lay(768, 590), 279, lay(238, 198), 7, [0, 0, 0], [[0, 1], [0.5, 1], [1, 0]]);
   put(out, drawn.data);
   return { page: image(out), lamps: beside(drawn, 'page_11') };
 }
 
-const REAR = { x: 512, y: 416, width: 352, height: 300 };
+const REAR = { y: 416, width: 352, height: 300 };
 /** ASIDE: how far to the right the car stands on the settings' picture; its lamps are the main menu's, moved */
-const ASIDE = 256;
+const ASIDE = () => lay(256, 200);
 function horizon(camera, size, floor, only) {
-  const s = size.half / 1.54, cam = whole(camera, lookAt(90, 9, 11 * s, [0, 0.62 * s, 0]), REAR.x, REAR.y, REAR.width, REAR.height);
-  const { data } = camera.free(cam, W, H), at = (by) => {
+  const s = size.half / 1.54, cam = whole(camera, lookAt(90, 9, 11 * s, [0, 0.62 * s, 0]), W / 2, REAR.y, REAR.width, REAR.height);
+  const { data } = camera.free(cam, W, H), standing = (by) => {
     const out = blank(), moved = by ? new Float32Array(4 * W * H) : data;
     if (by) for (let y = 0; y < H; y++) moved.set(data.subarray(4 * y * W, 4 * (y * W + W - by)), 4 * (y * W + by));
     ground(out, floor);
-    if (by) paint(out, (x) => [0, 0, 0, 0.8 * (1 - smooth(clamp((x - 330) / 330)))]);         // the words' side is calm
-    spot(out, 512 + by, 417, 210, 21, [0, 0, 0], [[0, 1], [0.4, 1], [1, 0]]);
+    if (by) paint(out, (x) => [0, 0, 0, 0.8 * (1 - smooth(clamp((x - lay(330, 260)) / lay(330, 250))))]);         // the words' side is calm
+    spot(out, W / 2 + by, 417, 210, 21, [0, 0, 0], [[0, 1], [0.4, 1], [1, 0]]);
     put(out, moved);
     return image(out);
   };
-  return { menu: at(0), page: only ? null : at(ASIDE), lamps: [...rearLamps(camera, cam), ...(only ? [] : ahead('lamp', cam, size, data))] };
+  return { menu: standing(0), page: only ? null : standing(ASIDE()), lamps: [...rearLamps(camera, cam), ...(only ? [] : ahead('lamp', cam, size, data))] };
 }
 // ------------------------------------------------------------------ Wheel, Night, Letters, Strips
 
@@ -207,58 +217,59 @@ const LEFT = (x) => { const t = x / W; return [0, 0, 0, t < 0.3 ? 1 : t < 0.58 ?
 
 /** Strips: the parts of the car that the functions stand on; [yaw, pitch, distance, where (front, height, side) in the car's sizes, focal length, brightness] */
 const PARTS = [[-58, 5, 6, [0.5, 0.3, 0.62], 2300, 1.1], [-38, 6, 6, [2.9, 0.62, 0.72], 2300, 1.3], [-90, 2, 6, [0, 0.29, 0], 2300, 1.3], null, [68, 2, 6, [6.93, 0.2, 0.49], 2900, 1.3], [55, 6, 6, [6.68, 0.38, 0.52], 2300, 1.2]];
-const STRIP = 460;
+const STRIP = () => lay(460, 370);
 function strips(camera, size, only) {
-  const s = size.half / 1.54;
+  const s = size.half / 1.54, wide = STRIP();
   return PARTS.map((p, no) => {
-    const cam = p ? { ...lookAt(p[0], p[1], p[2] * s, [size.front + ((size.rear - size.front) * p[3][0]) / 7.13, size.top * p[3][1], size.half * p[3][2]]), F: p[4], cx: STRIP / 2, cy: 240 }
-      : pinned(lookAt(-20, 2, 7 * s, size.wheel), 2900 * (0.987 * s / size.tyre), size.wheel, STRIP / 2, 240);
-    const rear = !!p && p[0] > 0, drawn = camera.free({ ...cam, materials: camera.grille }, STRIP, H, rear ? MAT.REAR : MAT.HEADLIGHT_GLASS), { data } = drawn, out = new Uint8Array(3 * STRIP * H), bright = p ? p[5] : 1.1;
-    for (let i = 0; i < STRIP * H; i++) for (let k = 0; k < 3; k++) out[3 * i + k] = Math.round(255 * Math.min(1, 0.04 * (1 - data[4 * i + 3]) + data[4 * i + k] * bright) * (1 - 0.92 * clamp((Math.floor(i / STRIP) - 210) / 230)) * (0.4 + 0.6 * clamp((Math.floor(i / STRIP) - 20) / 60)));
-    return { picture: { width: STRIP, height: H, channels: 3, data: out }, lamps: only ? [] : lit('strip' + (no + 1), drawn, STRIP, H, rear, leftOf(camera, cam, size, rear)) };
+    const cam = p ? { ...lookAt(p[0], p[1], p[2] * s, [size.front + ((size.rear - size.front) * p[3][0]) / 7.13, size.top * p[3][1], size.half * p[3][2]]), F: p[4] * lay(1, 0.88), cx: wide / 2, cy: 240 }
+      : pinned(lookAt(-20, 2, 7 * s, size.wheel), 2900 * lay(1, 0.88) * (0.987 * s / size.tyre), size.wheel, wide / 2, 240);
+    const rear = !!p && p[0] > 0, drawn = camera.free({ ...cam, materials: camera.grille }, wide, H, rear ? MAT.REAR : MAT.HEADLIGHT_GLASS), { data } = drawn, out = new Uint8Array(3 * wide * H), bright = p ? p[5] : 1.1;
+    for (let i = 0; i < wide * H; i++) for (let k = 0; k < 3; k++) out[3 * i + k] = Math.round(255 * Math.min(1, 0.04 * (1 - data[4 * i + 3]) + data[4 * i + k] * bright) * (1 - 0.92 * clamp((Math.floor(i / wide) - 210) / 230)) * (0.4 + 0.6 * clamp((Math.floor(i / wide) - 20) / 60)));
+    return { picture: { width: wide, height: H, channels: 3, data: out }, lamps: only ? [] : lit('strip' + (no + 1), drawn, wide, H, rear, leftOf(camera, cam, size, rear)) };
   });
 }
 
 /** the pictures of these, by letter, with their lamps; only: those of the main menu, as the page shows it, without lamps */
 const LATER = {
-  d: (camera, size, only) => ({ pictures: { menu: rim(camera, size, 0, 700, 545, 338, 0.36), ...(only ? {} : { page_11: rim(camera, size, 8, 800, 670, 0, 0.41) }) } }),
+  d: (camera, size, only) => ({ pictures: { menu: rim(camera, size, 0, lay(700, 575), lay(545, 470), lay(338, 291), lay(0.36, 0.35)), ...(only ? {} : { page_11: rim(camera, size, 8, lay(800, 640), lay(670, 560), 0, 0.41) }) } }),
   e: (camera, size, only) => {
     const s = size.half / 1.54, mid = size.top * 0.32, low = (x, y) => [0, 0, 0, y < 140 ? 1 - y / 140 : y > 300 ? clamp((y - 300) / 105) : 0];
-    const cam = whole(camera, lookAt(-90, 2, 10 * s, [size.front, mid, 0]), 512, 400, 700, 500), { picture: menu, drawn } = night(camera, cam, 0.6, MAT.HEADLIGHT_GLASS, low);
+    const cam = whole(camera, lookAt(-90, 2, 10 * s, [size.front, mid, 0]), W / 2, 400, lay(700, 640), 500), { picture: menu, drawn } = night(camera, cam, 0.6, MAT.HEADLIGHT_GLASS, low);
     if (only) return { pictures: { menu } };
-    const back = whole(camera, lookAt(90, 3, 10 * s, [size.rear, mid, 0]), 712, 420, 700, 520), rear = night(camera, back, 0.6, MAT.REAR, LEFT, [1.1, 0.5, 0.5]);
+    const back = whole(camera, lookAt(90, 3, 10 * s, [size.rear, mid, 0]), lay(712, 590), 420, lay(700, 500), 520), rear = night(camera, back, 0.6, MAT.REAR, LEFT, [1.1, 0.5, 0.5]);
     return { pictures: { menu, page_11: rear.picture }, lamps: [...lit('menu', drawn, W, H, false, leftOf(camera, cam, size, false)), ...lit('page_11', rear.drawn, W, H, true, leftOf(camera, back, size, true))] };
   },
   f: (camera, size, only) => {
-    const out = blank(), mid = (size.front + size.rear) / 2, s = size.half / 1.54, box = [120, 60, 904, 460];
-    spot(out, 512, 200, 740, 370, [0.16, 0.16, 0.16], [[0, 1], [1, 0]]);
+    const out = blank(), mid = (size.front + size.rear) / 2, s = size.half / 1.54, box = [lay(120, 30), 60, lay(904, 770), 460];
+    spot(out, W / 2, 200, lay(740, 580), 370, [0.16, 0.16, 0.16], [[0, 1], [1, 0]]);
     const page = out.slice();
-    spot(out, 512, 390, 430, 26, [0, 0, 0], [[0, 1], [0.5, 0.9], [1, 0]]);
+    spot(out, W / 2, 390, lay(430, 385), 26, [0, 0, 0], [[0, 1], [0.5, 0.9], [1, 0]]);
     const car = (yaw, mark, ...at) => { const cam = whole(camera, lookAt(yaw, 4, 11 * s, [mid, size.top * 0.28, 0]), ...at), d = camera.free({ ...cam, materials: camera.grille }, W, H, mark); return { cam, drawn: { ...d, data: d.data.map((v, i) => (i % 4 === 3 ? v : Math.min(1, v * 1.1))) } }; };
-    const one = car(-42, MAT.HEADLIGHT_GLASS, 512, 436, 750, 330), pictures = { menu: image(out), car: cutFrom(one.drawn.data, box) };
+    const one = car(-42, MAT.HEADLIGHT_GLASS, W / 2, 436, lay(750, 670), 330), pictures = { menu: image(out), car: cutFrom(one.drawn.data, box) };
     if (only) return { pictures };
-    const two = car(42, MAT.REAR, 745, 400, 520, 300);
-    spot(page, 745, 385, 290, 20, [0, 0, 0], [[0, 1], [0.5, 0.9], [1, 0]]); put(page, two.drawn.data);
+    const two = car(42, MAT.REAR, lay(745, 575), 400, lay(520, 420), 300);
+    spot(page, lay(745, 575), 385, lay(290, 234), 20, [0, 0, 0], [[0, 1], [0.5, 0.9], [1, 0]]); put(page, two.drawn.data);
     return { pictures: { ...pictures, page_11: image(page) }, lamps: [...lit('car', one.drawn, W, H, false, leftOf(camera, one.cam, size, false)).concat(behind('car', camera, one.cam, size)).map((l) => ({ ...l, x: l.x - box[0], y: l.y - box[1] })), ...lit('page_11', two.drawn, W, H, true, leftOf(camera, two.cam, size, true))] };
   },
   g: (camera, size, only) => {
     const s = size.half / 1.54, out = blank(), parts = strips(camera, size, only), pictures = { menu: image(blank()), ...Object.fromEntries(parts.map((p, i) => ['strip' + (i + 1), p.picture])) };
     if (only) return { pictures };
-    const cam = { ...lookAt(-62, 4, 7 * s, [size.front + 1.1 * s, size.top * 0.3, 0.33 * size.half]), F: 1750, cx: 700, cy: 240 }, drawn = camera.free({ ...cam, materials: camera.grille }, W, H);
-    put(out, drawn.data); paint(out, LEFT); paint(out, (x, y) => [0, 0, 0, clamp((y - 340) / 90)], [0, 340, W, H]);
-    return { pictures: { ...pictures, page_11: image(out) }, lamps: [...parts.flatMap((p) => p.lamps), ...lit('page_11', { ...drawn, shade: (x) => 1 - LEFT(x)[3] }, W, H, false, leftOf(camera, cam, size, false))] };
+    const cam = { ...lookAt(-62, 4, 7 * s, [size.front + 1.1 * s, size.top * 0.3, 0.33 * size.half]), F: lay(1750, 1400), cx: lay(700, 590), cy: 240 }, drawn = camera.free({ ...cam, materials: camera.grille }, W, H);
+    const side = (x) => [0, 0, 0, clamp(1 - (x / W - lay(0.3, 0.4)) / lay(0.28, 0.26))];
+    put(out, drawn.data); paint(out, side); paint(out, (x, y) => [0, 0, 0, clamp((y - 340) / 90)], [0, 340, W, H]);
+    return { pictures: { ...pictures, page_11: image(out) }, lamps: [...parts.flatMap((p) => p.lamps), ...lit('page_11', { ...drawn, shade: (x) => 1 - side(x)[3] }, W, H, false, leftOf(camera, cam, size, false))] };
   },
 };
 
 // ------------------------------------------------------------------ Stage
 
 const BACK = [[0, 0x70], [0.36, 0x42], [0.72, 0x18], [1, 5], [9, 5]].map(([t, v]) => [t, v / 255]);
-const FROM = 384;                     // the car's pictures only cover the right side, from here on
+const FROM = () => lay(384, 300);                     // the car's pictures only cover the right side, from here on
 /** the light behind everything; floor: it ends in the dark below the car */
 function backdrop(floor) {
   const out = blank();
   paint(out, (x, y) => {
-    const t = Math.hypot((x - 770) / 560, (y - 190) / 330), i = BACK.findIndex(([s]) => s > t), [a, b] = [BACK[i - 1], BACK[i]], q = (t - a[0]) / (b[0] - a[0]), v = a[1] + (b[1] - a[1]) * q;
+    const t = Math.hypot((x - lay(770, 602)) / lay(560, 438), (y - 190) / 330), i = BACK.findIndex(([s]) => s > t), [a, b] = [BACK[i - 1], BACK[i]], q = (t - a[0]) / (b[0] - a[0]), v = a[1] + (b[1] - a[1]) * q;
     return [v, v, v, 1];
   });
   if (floor) dusk(out);
@@ -267,29 +278,29 @@ function backdrop(floor) {
 const dusk = (to) => paint(to, (x, y) => [0.02, 0.02, 0.02, clamp((y - 340) / 92)]);
 /** Stage: the car from another side for every function, beside the list */
 function stage(camera, size, only) {
-  const s = size.half / 1.54, mid = (size.front + size.rear) / 2, y = size.top * 0.275, L = MAT.HEADLIGHT_GLASS, bright = (v) => 1 + (v - 1) * camera.dark, empty = backdrop(false);
-  const near = (yaw, pitch, dist, x, h, z, F, cx) => ({ ...lookAt(yaw, pitch, dist * s, [x, size.top * h + camera.dy, size.half * z]), F, cx, cy: 240 });
+  const s = size.half / 1.54, mid = (size.front + size.rear) / 2, y = size.top * 0.275, L = MAT.HEADLIGHT_GLASS, bright = (v) => 1 + (v - 1) * camera.dark, empty = backdrop(false), from = FROM(), dim = (x) => smooth(clamp((x - from - 8) / lay(210, 170)));
+  const near = (yaw, pitch, dist, x, h, z, F, cx) => ({ ...lookAt(yaw, pitch, dist * s, [x, size.top * h + camera.dy, size.half * z]), F: F * lay(1, 0.85), cx: cx + lay(0, -168), cy: 240 });
   const views = [
-    [whole(camera, lookAt(-52, 5, 9 * s, [mid, y, 0]), 800, 425, 900, 360), 1.5, L],
+    [whole(camera, lookAt(-52, 5, 9 * s, [mid, y, 0]), lay(800, 610), 425, lay(900, 700), 360), 1.5, L],
     [near(-90, 3, 8, size.front, 0.275, 0, 2300, 800), 1.5, L],
     [near(-66, 5, 6, size.front + 0.4 * s, 0.3, 0.4, 2500, 750), 1.4, L],
-    [pinned(lookAt(-14, 3, 8 * s, size.wheel), (8 * s * 500) / size.tyre, size.wheel, 760, 245), 1.4],
+    [pinned(lookAt(-14, 3, 8 * s, size.wheel), (8 * s * lay(500, 425)) / size.tyre, size.wheel, lay(760, 592), 245), 1.4],
     [near(-40, 9, 7, mid - 0.5 * s, 0.55, 0.58, 2300, 760), 1.7],
-    [whole(camera, lookAt(-14, 4, 10 * s, [mid - 1, y, 0]), 860, 425, 1150, 420), 1.5, L],
-    [whole(camera, lookAt(-28, 42, 14 * s, [mid, y, 0]), 790, 440, 760, 400), 1.8],
-    [whole(camera, lookAt(50, 6, 9 * s, [mid, y, 0]), 760, 425, 900, 360), 1.5, MAT.REAR],
+    [whole(camera, lookAt(-14, 4, 10 * s, [mid - 1, y, 0]), lay(860, 672), 425, lay(1150, 920), 420), 1.5, L],
+    [whole(camera, lookAt(-28, 42, 14 * s, [mid, y, 0]), lay(790, 600), 440, lay(760, 600), 400), 1.8],
+    [whole(camera, lookAt(50, 6, 9 * s, [mid, y, 0]), lay(760, 590), 425, lay(900, 700), 360), 1.5, MAT.REAR],
     [near(62, 5, 6, size.rear - 0.4 * s, 0.366, 0.4, 2500, 760), 1.5, MAT.REAR]];
   const pictures = { menu: image(backdrop(true)) }, lamps = [];
   views.slice(0, only ? 1 : 9).forEach(([cam, k, mark], i) => {
     const out = empty.slice(), drawn = camera.free({ ...cam, materials: camera.grille }, W, H, mark), { data } = drawn, f = bright(k), rear = mark === MAT.REAR;
-    put(out, data.map((v, j) => { const t = smooth(clamp(((j >> 2) % W - 392) / 210)); return j % 4 === 3 ? v * t : Math.min(1, v * f) * t; }));
+    put(out, data.map((v, j) => { const t = dim((j >> 2) % W); return j % 4 === 3 ? v * t : Math.min(1, v * f) * t; }));
     dusk(out);
-    const all = image(out), part = new Uint8Array(3 * (W - FROM) * H);
-    for (let r = 0; r < H; r++) part.set(all.data.subarray(3 * (r * W + FROM), 3 * (r + 1) * W), 3 * r * (W - FROM));
-    pictures['view' + (i + 1)] = { width: W - FROM, height: H, channels: 3, data: part };
+    const all = image(out), part = new Uint8Array(3 * (W - from) * H);
+    for (let r = 0; r < H; r++) part.set(all.data.subarray(3 * (r * W + from), 3 * (r + 1) * W), 3 * r * (W - from));
+    pictures['view' + (i + 1)] = { width: W - from, height: H, channels: 3, data: part };
     if (only) return;
-    const on = mark ? lit('view' + (i + 1), { ...drawn, shade: (x) => smooth(clamp((x - 392) / 210)) }, W, H, rear, leftOf(camera, cam, size, rear)).concat(rear ? [] : behind('view' + (i + 1), camera, cam, size)).filter((l) => l.x > FROM) : [];
-    lamps.push(...on.map((l) => ({ ...l, x: l.x - FROM })));
+    const on = mark ? lit('view' + (i + 1), { ...drawn, shade: dim }, W, H, rear, leftOf(camera, cam, size, rear)).concat(rear ? [] : behind('view' + (i + 1), camera, cam, size)).filter((l) => l.x > from) : [];
+    lamps.push(...on.map((l) => ({ ...l, x: l.x - from })));
     if (i === 8) { pictures.page_11 = all; lamps.push(...on.map((l) => ({ ...l, name: l.name.replace(/^view9/, 'page_11') }))); }
   });
   return { pictures, lamps };
@@ -298,8 +309,8 @@ LATER.h = stage;
 
 // ------------------------------------------------------------------ Halo
 
-/** the ring of light behind the car, on the main menu and on the settings: x, y, its radius, and where it meets the floor (the MMI's part has the same numbers, OwnHalo) */
-const HALO = { menu: { x: 512, y: 196, r: 180, floor: 336 }, page: { x: 762, y: 204, r: 150, floor: 318 } };
+/** where the ring of light behind the car meets the floor, on the main menu and on the settings (the MMI's part draws the ring, OwnHalo) */
+const HALO = { menu: { floor: 336 }, page: { floor: 318 } };
 /** from how many sides its light is drawn, left over the top to right; the MMI's part fades from one to the next */
 const BEAMS = 7;
 /** a room that is dark but for what f(direction) says, as the six faces of a reflection */
@@ -364,9 +375,9 @@ function before(name, camera, cam, size, mark, only) {
 }
 LATER.i = (camera, size, only) => {
   const s = size.half / 1.54, target = [(size.front + size.rear) / 2, size.top * 0.28, 0], see = (yaw, pitch, ...at) => ({ ...whole(camera, lookAt(yaw, pitch, 9.5 * s, target), ...at), target });
-  const one = before('menu', camera, see(-38, 3.6, 512, 386, 610, 236), size, MAT.HEADLIGHT_GLASS, only), pictures = { menu: { width: 8, height: 8, channels: 3, data: new Uint8Array(192) }, ...one.pictures };
+  const one = before('menu', camera, see(-38, 3.6, W / 2, 386, lay(610, 570), 236), size, MAT.HEADLIGHT_GLASS, only), pictures = { menu: { width: 8, height: 8, channels: 3, data: new Uint8Array(192) }, ...one.pictures };
   if (only) return { pictures, places: one.places };
-  const two = before('page', camera, see(40, 4, 762, 356, 440, 190), size, MAT.REAR);
+  const two = before('page', camera, see(40, 4, lay(762, 588), 356, lay(440, 370), 190), size, MAT.REAR);
   return { pictures: { ...pictures, ...two.pictures }, places: { ...one.places, ...two.places }, lamps: [...one.lamps, ...two.lamps] };
 };
 
@@ -432,8 +443,8 @@ function cutLight(at, cam, size, x0) {
 LATER.j = (camera, size, only) => {
   const target = [(size.front + size.rear) / 2, size.top * 0.2, 0], s = size.half / 1.54, plane = (k) => size.front + ((size.rear - size.front) * k) / CUTS;
   const see = (yaw, pitch, ...at) => whole(camera, lookAt(yaw, pitch, 9.5 * s, target), ...at), drawn = (cam) => camera.free({ ...cam, materials: camera.grille }, W, H, MAT.HEADLIGHT_GLASS);
-  const paper = (cam, ink, x, y) => { const out = blank(); spot(out, x, y, 520, 260, [0.03, 0.036, 0.046], [[0, 1], [0.4, 0.6], [0.7, 0.2], [1, 0]]); for (let i = 0; i < W * H; i++) if (ink[i]) for (let k = 0; k < 3; k++) out[3 * i + k] += (1 - out[3 * i + k]) * 0.72 * ink[i] * [0.62, 0.72, 0.82][k]; return out; };
-  const bright = 1.25 - 0.35 * paintOf(camera.paint).light, cam = see(-34, 9, 512, 366, 760, 296), one = drawn(cam), { ink, x: at } = drawing(camera, cam), pictures = { menu: image(paper(cam, ink, 512, 240)) }, places = {};
+  const paper = (cam, ink, x, y) => { const out = blank(); spot(out, x, y, lay(520, 406), 260, [0.03, 0.036, 0.046], [[0, 1], [0.4, 0.6], [0.7, 0.2], [1, 0]]); for (let i = 0; i < W * H; i++) if (ink[i]) for (let k = 0; k < 3; k++) out[3 * i + k] += (1 - out[3 * i + k]) * 0.72 * ink[i] * [0.62, 0.72, 0.82][k]; return out; };
+  const bright = 1.25 - 0.35 * paintOf(camera.paint).light, cam = see(-34, 9, W / 2, 366, lay(760, 680), 296), one = drawn(cam), { ink, x: at } = drawing(camera, cam), pictures = { menu: image(paper(cam, ink, W / 2, 240)) }, places = {};
   for (let k = 1; k <= CUTS; k++) {
     if (only && k > 3) break;
     // the slice before this cut; a little of the one before it as well, so that no line is left between them
@@ -444,7 +455,7 @@ LATER.j = (camera, size, only) => {
   }
   if (only) return { pictures, places };
   // the settings: seen from behind, one half drawn, one real
-  const other = see(38, 7, 748, 352, 470, 210), two = camera.free({ ...other, materials: camera.grille }, W, H, MAT.REAR), draft = drawing(camera, other), x0 = size.front + 0.52 * (size.rear - size.front), page = paper(other, draft.ink, 748, 230), { a: light } = cutLight(draft.x, { ...other }, size, x0);
+  const other = see(38, 7, lay(748, 596), 352, lay(470, 360), 210), two = camera.free({ ...other, materials: camera.grille }, W, H, MAT.REAR), draft = drawing(camera, other), x0 = size.front + 0.52 * (size.rear - size.front), page = paper(other, draft.ink, lay(748, 596), 230), { a: light } = cutLight(draft.x, { ...other }, size, x0);
   for (let i = 0; i < W * H; i++) { const m = two.data[4 * i + 3]; if (m && draft.x[i] > x0) for (let c = 0; c < 3; c++) page[3 * i + c] = page[3 * i + c] * (1 - m) + Math.min(1, two.data[4 * i + c] * bright); for (let c = 0; c < 3; c++) page[3 * i + c] += (1 - page[3 * i + c]) * light[4 * i] * [0.8, 0.9, 1][c]; }
   return { pictures: { ...pictures, page_11: image(page) }, places, lamps: [...lit('menu', one, W, H, false, leftOf(camera, cam, size, false)), ...behind('menu', camera, cam, size), ...lit('page_11', two, W, H, true, leftOf(camera, other, size, true))] };
 };
@@ -452,7 +463,7 @@ LATER.j = (camera, size, only) => {
 // ------------------------------------------------------------------ Tunnel: frames of light that come towards one
 
 /** where all lines meet, the frame of the chosen function: how far away it is, how far apart they are (the MMI's part, OwnTunnel, has the same numbers) */
-const TUNNEL = { x: 560, y: 182, F: 780, depth: 9, gap: 5, up: 1.74, side: 1.2 };
+const TUNNEL = { get x() { return lay(560, 442); }, y: 182, get F() { return lay(780, 640); }, depth: 9, gap: 5, up: 1.74, side: 1.2 };
 /** a frame `d` away in white, its line `wide` pixels, with its mirror image in the wet floor: [picture's numbers, x, y], x and y from where all lines meet */
 function frameOf(d, wide, vx = TUNNEL.side) {
   const { F, up } = TUNNEL, q = F / d, hw = 3.6 * q, top = -(3.3 - up) * q, floor = up * q, mx = vx * q, r = 0.7 * q, room = 46, X = Math.floor(mx - hw - room), Y = Math.floor(top - room), w = Math.ceil(2 * hw) + 2 * room, h = Math.ceil(2 * (floor - top)) + 2 * room, line = new Float32Array(w * h), below = new Float32Array(w * h);
@@ -492,12 +503,12 @@ LATER.k = (camera, size, only) => {
   if (only) return { pictures, places };
   lamps.push(...lit('menu', one.drawn, W, H, true, leftOf(camera, one.cam, size, true)));
   // the settings: the car comes out of the tunnel
-  const page = blank(), px = 830, two = car(-1, px, 1.1, MAT.HEADLIGHT_GLASS);
+  const page = blank(), px = lay(830, 640), two = car(-1, px, 1.1, MAT.HEADLIGHT_GLASS);
   spot(page, px, y, 200, 120, [0.5, 0.6, 0.72], [[0, 0.3], [0.5, 0.12], [1, 0]]);
   for (let k = 9; k >= 0; k--) { const d = 10 + 4.4 * k, [img, X, Y] = frameOf(d, Math.max(1.2, 26 / d), -1.1), v = k ? 0.6 * (14 / d) ** 0.9 : 0.8; for (let j = 0; j < img.height; j++) for (let i = 0; i < img.width; i++) { const u = X + px + i, q = Y + y + j; if (u < 0 || u >= W || q < 0 || q >= H) continue; const a = (img.data[4 * (j * img.width + i) + 3] / 255) * v, o = 3 * (q * W + u); for (let c = 0; c < 3; c++) page[o + c] += (1 - page[o + c]) * a * [0.74, 0.86, 1][c]; } }
   for (let i = 0; i < n; i++) { const a = two.out[4 * i + 3], b = two.beam[4 * i]; for (let c = 0; c < 3; c++) { const v = page[3 * i + c] * (1 - a) + Math.min(1, two.out[4 * i + c]); page[3 * i + c] = v + (1 - v) * b * 0.8 * [0.74, 0.86, 1][c]; } }
-  paint(page, (u, v) => [0, 0, 0, Math.max(clamp((560 - u) / 90), clamp((v - 440) / 34))]); pictures.page_11 = image(page);
-  lamps.push(...lit('page_11', { ...two.drawn, shade: (u) => clamp((u - 500) / 60) }, W, H, false, leftOf(camera, two.cam, size, false)));
+  paint(page, (u, v) => [0, 0, 0, Math.max(clamp((lay(560, 420) - u) / lay(90, 70)), clamp((v - 440) / 34))]); pictures.page_11 = image(page);
+  lamps.push(...lit('page_11', { ...two.drawn, shade: (u) => clamp((u - lay(500, 370)) / lay(60, 50)) }, W, H, false, leftOf(camera, two.cam, size, false)));
   return { pictures, places, lamps };
 };
 
@@ -513,7 +524,7 @@ function fromAbove(camera, size, way, x, y, long, only) {
   const car = new Float32Array(4 * n), mask = new Float32Array(n), floor = blank(); for (let i = 0; i < n; i++) mask[i] = data[4 * i + 3];
   const edge = glowBlur(mask, W, H, 1.1), in3 = glowBlur(mask, W, H, 3.2), shadow = glowBlur(mask, W, H, 9);
   for (let i = 0; i < n; i++) if (mask[i]) { const rim = 0.32 * clamp(edge[i] - in3[i]) * mask[i]; const l = Math.max(data[4 * i], data[4 * i + 1], data[4 * i + 2]); for (let c = 0; c < 3; c++) car[4 * i + c] = Math.min(mask[i], (much * data[4 * i + c]) / (0.45 + l) + rim); car[4 * i + 3] = mask[i]; }
-  for (let i = 0; i < n; i++) { const u = (i % W) + 0.5, v = Math.floor(i / W) + 0.5, g = 0.052 * Math.exp(-(((u - x) / 480) ** 2 + ((v - y) / 215) ** 2)) * (1 - 0.9 * clamp(1.15 * shadow[Math.max(0, i - 5 * W)])) * clamp((474 - v) / 44); floor[3 * i] = 0.85 * g; floor[3 * i + 1] = 0.95 * g; floor[3 * i + 2] = 1.12 * g; }
+  for (let i = 0; i < n; i++) { const u = (i % W) + 0.5, v = Math.floor(i / W) + 0.5, g = 0.052 * Math.exp(-(((u - x) / lay(480, 375)) ** 2 + ((v - y) / 215) ** 2)) * (1 - 0.9 * clamp(1.15 * shadow[Math.max(0, i - 5 * W)])) * clamp((474 - v) / 44); floor[3 * i] = 0.85 * g; floor[3 * i + 1] = 0.95 * g; floor[3 * i + 2] = 1.12 * g; }
   // the sky's two bands of light on its paint
   const materials = Object.fromEntries(Object.entries(camera.materials).map(([id, m]) => [id, { ...m, ambient: [0, 0, 0], diffuse: [0, 0, 0], spec: [0, 0, 0], cube: Array(3).fill(+id === MAT.PAINT ? 1 : m.window ? 0.5 : Math.min(0.8, 0.12 + Math.max(...m.cube))) }])), none = { pos: [0, 5, 0], color: [0, 0, 0], att: 0 };
   const shine = camera.free({ ...cam, materials, knee: 0, lights: [none, none], cube: room((a, b, c) => (b > 0 ? 0.8 * Math.exp(-(((c / b - 0.5) / 0.16) ** 2)) + 0.45 * Math.exp(-(((c / b + 0.62) / 0.1) ** 2)) : 0)) }, W, H).data, beam = new Float32Array(4 * n);
@@ -533,12 +544,12 @@ function fromAbove(camera, size, way, x, y, long, only) {
 }
 LATER.l = (camera, size, only) => {
   const pictures = {}, places = {}, lamps = [], add = (name, a) => { const c = cutOut('', a, W, H, 0, 0); pictures[name] = c.img; places[name] = [c.x, c.y]; };
-  const one = fromAbove(camera, size, 1, 300, 230, 520, only); pictures.menu = image(one.floor); add('car', one.car); add('beam', one.beam);
+  const one = fromAbove(camera, size, 1, lay(300, 226), 230, lay(520, 416), only); pictures.menu = image(one.floor); add('car', one.car); add('beam', one.beam);
   // the road's grain: dark specks over the light on it, so nothing of it is seen in the dark
   const next = chance(7), GX = 512, GY = 240, grain = { width: GX, height: GY, channels: 4, data: new Uint8Array(4 * GX * GY) }; for (let i = 0; i < GX * GY; i++) { const v = next(); grain.data[4 * i + 3] = [0, 0, 28, 28, 64, 64, 104, 150][Math.floor(v * 8)]; } pictures.grain = grain;
   for (const l of one.lamps) lamps.push({ ...l, name: 'menu_' + l.name }); for (const l of one.top) lamps.push({ ...l, name: 'car_' + l.name });
   if (only) return { pictures, places, lamps };
-  const two = fromAbove(camera, size, -1, 800, 230, 430), page = two.floor; for (let i = 0; i < W * H; i++) { const a = two.car[4 * i + 3], b = two.beam[4 * i]; for (let c = 0; c < 3; c++) { const v = page[3 * i + c] * (1 - a) + two.car[4 * i + c]; page[3 * i + c] = v + (1 - v) * b * [0.5, 0.58, 0.68][c]; } }
+  const two = fromAbove(camera, size, -1, lay(800, 616), 230, lay(430, 340)), page = two.floor; for (let i = 0; i < W * H; i++) { const a = two.car[4 * i + 3], b = two.beam[4 * i]; for (let c = 0; c < 3; c++) { const v = page[3 * i + c] * (1 - a) + two.car[4 * i + c]; page[3 * i + c] = v + (1 - v) * b * [0.5, 0.58, 0.68][c]; } }
   pictures.page_11 = image(page); const join = (a, b, name) => { const A = [a, b].filter(Boolean); if (A.length < 2) return { ...A[0], name }; const o = new Float32Array(4 * W * H); for (const { x, y, img } of A) for (let v = 0; v < img.height; v++) for (let u = 0; u < img.width; u++) { const p = 4 * (v * img.width + u), q = 4 * ((v + y) * W + u + x), k = img.data[p + 3] / 255, l = 1 - k; for (let c = 0; c < 3; c++) o[q + c] = o[q + c] * l + (img.data[p + c] / 255) * k; o[q + 3] = o[q + 3] * l + k; } const c = cutOut('', o, W, H, 0, 0); return { name, x: c.x, y: c.y, img: c.img }; };
   for (const w of ['tail', 'low', 'high', 'brake', 'left', 'right']) { const f = (l, k) => l.find((q) => q.name === k); lamps.push(join(f(two.lamps, w), f(two.top, w), 'page_11_' + w)); }
   lamps.push({ ...two.top.find((q) => q.name === 'tail2'), name: 'page_11_tail2' });
@@ -552,7 +563,7 @@ const Z = 2;                                  // drawn at twice the size
 
 /** [{name, x, y, img}]: tail lights, brake lights, the steps of the left and of the right indicator */
 function rearLamps(camera, cam) {
-  const x0 = REAR.x - REAR.width / 2 - 8, y0 = REAR.y - REAR.height - 8, w = Z * (REAR.width + 16), h = Z * (REAR.height + 16), n = w * h;
+  const x0 = W / 2 - REAR.width / 2 - 8, y0 = REAR.y - REAR.height - 8, w = Z * (REAR.width + 16), h = Z * (REAR.height + 16), n = w * h;
   const { data, lamps: rear, strip: marked } = camera.free({ ...cam, F: cam.F * Z, cx: Z * (cam.cx - x0), cy: Z * (cam.cy - y0) }, w, h, MAT.REAR);
   const parts = components(rear, w, h), middle = parts.filter((p) => p.x0 < w / 2 && p.x1 > w / 2 && p.y1 < h / 2);
   // the two main lamps: the largest part of each side
@@ -883,6 +894,7 @@ function overPages(camera, size) {
 
 /** the pictures of these designs (letters): {pictures: {name: image}, places: {a lamp's name: [x, y in its picture, and 1 or -1 if it fills to the right or to the left]}}. camera: from pictureCamera; floor: Audi's background, a decoded picture; only: just the main menus */
 export function menuPictures(camera, floor, designs = 'abcdefghijkl', only = false) {
+  W = camera.wide || 1024; floor ||= ownFloor();
   const size = sizeOf(camera.meshes), pictures = {}, places = {};
   camera = litFor(camera);
   const take = (l, all, lamps = [], at = {}) => {
@@ -890,9 +902,9 @@ export function menuPictures(camera, floor, designs = 'abcdefghijkl', only = fal
     for (const [n, p] of Object.entries(all)) if (p) pictures[`${l}_${n}`] = p;
     for (const { name, x, y, fill, img } of lamps) { pictures[`${l}_${name}`] = img; places[`${l}_${name}`] = fill ? [x, y, fill] : [x, y]; }
   };
-  if ((designs === LAMPS || designs.includes('b')) && !only) take('Audi', {}, overAudi(camera, size));          // with the first design
+  if (designs !== PAGES && designs.includes('b') && !only) take('Audi', {}, overAudi(camera, size));          // with the first design
   if (designs === PAGES) { const { lamps, places: at } = overPages(camera, size); take('Audi', {}, lamps); Object.assign(places, at); }
-  if (designs === LAMPS || designs === PAGES) return { pictures, places };
+  if (designs === PAGES) return { pictures, places };
   if (designs.includes('b')) { const { menu, lamps } = front(camera, size, only); take('b', { menu, page_11: only ? null : wheel(camera, size) }, lamps); }
   if (designs.includes('a')) { const { menu, lamps } = silhouette(camera, size, floor, only), small = only ? { lamps: [] } : silhouetteSmall(camera, size); take('a', { menu, page_11: small.page }, [...lamps, ...small.lamps]); }
   if (designs.includes('c')) { const { menu, page, lamps } = horizon(camera, size, floor, only); take('c', { menu, page_11: page }, lamps); }
@@ -906,29 +918,24 @@ const text = (s) => new TextEncoder().encode(s);
  * takes it apart). design: a key of DESIGNS, the one it starts with; fixed: {name: bytes}, the jar and the pictures that are the same for every car
  */
 export async function menusFile(camera, floor, design, fixed, screen) {
-  const pages = await menuPart(camera, null, PAGES);
-  if (design === LAMPS) return menusPack([await menuPart(camera, null, LAMPS), pages], design, fixed, screen);
-  const parts = [pages], picture = decodePng(floor);
+  const parts = [await menuPart(camera, null, PAGES)], picture = floor && decodePng(floor);
   for (const l of LETTERS) parts.push(await menuPart(camera, picture, l));
-  return menusPack(parts, design, fixed);
+  return menusPack(parts, design, fixed, screen);
 }
 export const LETTERS = 'bacdefghijkl';
-/** in place of a letter: no design, only the car's lamps for Audi's own main menu (the A3, whose screen is 800 wide: the designs are made for 1024) */
-export const LAMPS = 'lamps';
 /** the lamps over the 3D car in Audi's drive select and car menu, a part of its own for every car */
 export const PAGES = 'pages';
-/** one design (or LAMPS, PAGES): {files: {name: PNG}, places} */
+/** one design (or PAGES): {files: {name: PNG}, places} */
 export async function menuPart(camera, floor, letter) {
   const { pictures, places } = menuPictures(camera, floor, letter), files = {};
   for (const [name, img] of Object.entries(pictures)) files[name + '.png'] = await encodePng(img, ownHeader(img), Infinity, NATIVE);
   return { files, places };
 }
-/** the parts as the file for the card. design LAMPS: the parts with the lamps only; screen: how wide the MMI's is */
+/** the parts as the file for the card. screen: how wide the MMI's is */
 export function menusPack(parts, design, fixed, screen = 1024) {
-  if (design === LAMPS) fixed = Object.fromEntries(['own_menus.jar', 'record.txt'].filter((n) => fixed[n]).map((n) => [n, fixed[n]]));
   const files = Object.assign({ ...fixed }, ...parts.map((p) => p.files)), places = Object.assign({}, ...parts.map((p) => p.places));
   files['lamps.txt'] = text(Object.entries(places).map(([n, at]) => `${n}=${at.join(' ')}\n`).join('') + (screen === 1024 ? '' : `screen=${screen}\n`));
-  files['own.txt'] = text(`theme=${design === LAMPS ? 0 : DESIGNS[design].no}\n`);
+  files['own.txt'] = text(`theme=${DESIGNS[design].no}\n`);
   return packFiles(files);
 }
 

@@ -50,12 +50,12 @@ public class OwnGlassplateRendererHigh extends GlassplateRendererHigh {
         if (made != OwnTheme.now()) { made = OwnTheme.now(); m.destroy(shade); shade = OwnList.image(m, own, side ? "side.png" : "page.png", HMIImage.PIXEL_FORMAT_RGBA8888, 0, this); }
         super.applyVisibility(false);
         own.setVisible(true); own.setPosition(node.getX(), node.getY(), 0f); own.setOpacity(plate.getRenderOpacity());
-        own.setSize(w, h); own.setClipping(true); shade.setScale(w / shade.getUnscaledWidth(), h / shade.getUnscaledHeight(), 1f); shade.setVisible(side || w < 900f && !drawn);
+        own.setSize(w, h); own.setClipping(true); shade.setScale(w / shade.getUnscaledWidth(), h / shade.getUnscaledHeight(), 1f); shade.setVisible(side || w < OwnScreen.of(900f, 720f) && !drawn);
         line.setVisible(plate.getSeparatorVisible()); line.setPosition(12f, plate.getSeparatorYPosition(), 0f); line.setScale((w - 24f) / line.getUnscaledWidth(), 1f, 1f);
         if (page != null) page.invalidateObject();
     }
     /** the shade is for the MMI's lists only: b = the page draws its list itself */
-    private boolean drawn; public void drawn(boolean b) { drawn = b; if (shade != null) shade.setVisible(plate.isOptionGlassPlate() || plate.getWidth() < 900 && !b); }
+    private boolean drawn; public void drawn(boolean b) { drawn = b; if (shade != null) shade.setVisible(plate.isOptionGlassPlate() || plate.getWidth() < OwnScreen.of(900f, 720f) && !b); }
     public void contentChanged() { super.contentChanged(); if (page != null && OwnTheme.on()) page.invalidateObject(); }
     private void away() { EALManager m = getEALManager(); if (own != null && m != null) { m.destroy(page); m.destroy(shade); m.destroy(line); m.destroy(own); } own = null; page = shade = line = null; from = null; }
     public void disconnect() { try { away(); } catch (Throwable t) { OwnTheme.fail("clearing", t); } super.disconnect(); }
