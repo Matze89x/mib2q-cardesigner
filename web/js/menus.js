@@ -572,8 +572,22 @@ function overAudi(camera, size) {
   for (const p of heads) { const full = p.at.map(grey).sort((q, r) => q - r)[Math.floor(0.95 * p.n)]; for (const i of p.at) bright[i] = glass[i] * clamp((grey(i) / full - 0.45) / 0.4); }
   const edge = size.half * 0.8, day = alone ? new Float32Array(n) : drawn.hook ? line.map((v, i) => clamp(v + drawn.edge[i])) : line;               // what is white with the car's lights on
   const side = leftOf(camera, cam, size, false), turn = lit('menu', drawn, w, h, false, side).map(small);
+  // where the beams come from: the middle of each headlight, and how large it is there
+  const groups = []; for (const p of [...heads].sort((q, r) => r.n - q.n)) { const x = p.at.reduce((s, i) => s + (i % w), 0) / p.n, y = p.at.reduce((s, i) => s + Math.floor(i / w), 0) / p.n; if (!groups.some((g) => Math.hypot(g.x - x, g.y - y) < 45 * Q)) groups.push({ x: x / Q - M, y: y / Q - M, r: Math.sqrt(p.n) / Q }); }
+  /** a beam: the lenses lit (glow: how much light is around them) and light on the ground, `far` metres in front of the car. In the MMI's pixels: it is soft, and wider than the car's picture */
+  const beam = (name, far, strong, glow) => {
+    const wide = pw + 2 * M + 200, high = ph + 2 * M + 60, a = new Float32Array(4 * wide * high), over = (i, v) => { for (let k = 0; k < 3; k++) a[4 * i + k] = a[4 * i + k] * (1 - v) + [0.86, 0.94, 1][k] * v; a[4 * i + 3] = a[4 * i + 3] * (1 - v) + v; };
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const i = y * wide + x, [gx, gz] = ground(Q * (x + 0.5), Q * (y + 0.5)), u = size.front + 0.1 - gx; let car = 0;
+      if (x < pw + 2 * M && y < ph + 2 * M) for (let k = 0; k < Q * Q; k++) car += data[4 * ((Q * y + Math.floor(k / Q)) * w + Q * x + (k % Q)) + 3] / (Q * Q);
+      if (u > 0 && gx > -90) over(i, 0.3 * strong * (1 - car) * clamp(u / 0.35) * bell((1.4 * u) / far) * Math.exp(-((Math.abs(gz) / (size.half * (0.95 + 0.12 * u))) ** 4)));
+      for (const g of groups.slice(0, 2)) { const d = Math.hypot(x + 0.5 - M - g.x, y + 0.5 - M - g.y) / g.r; over(i, clamp(1.3 * bell(d / 0.24) + 0.45 * glow * bell(d / 0.8) + (glow > 1 ? 0.28 * bell(d / 1.6) : 0))); }
+    }
+    return { ...cutOut(name, a, wide, high, at[0] - M, at[1] - M), name };
+  };
   return [
     layer('menu_tail', [[lens.map((v) => 0.55 * v), [0.95, 0.1, 0.07], [1, 0.08, 0.05], 3, 0.8], [day.map((v, i) => Math.max(0.9 * v, 0.6 * bright[i])), [1, 1, 1], [0.78, 0.88, 1], 2, 1.1], [day.map((v, i) => Math.max(v, bright[i])), [1, 1, 1], [0.78, 0.88, 1], 7, 2.6, true]]),
+    beam('menu_low', 1.5, 0.55, 1), beam('menu_high', 3.4, 1, 1.7),
     layer('menu_brake', [[lens, [1, 0.2, 0.13], [1, 0.08, 0.05], 5, 2.2]], (x, z) => [1, 0.07, 0.04, 0.62 * bell(Math.max(0, Math.abs(z) - edge * 0.7) / 0.45) * (x > size.rear - 0.3 ? bell((x - size.rear - 0.15) / 0.7) : 0)]),
     ...turn,
   ];

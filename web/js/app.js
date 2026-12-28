@@ -552,7 +552,7 @@ function syncControls() {
   if (car && !ready && !loading) opts.menus = 'off';
   $('menusLabel').textContent = model.lampsOnly ? "Car's lamps in the main menu" : 'Install own menus';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
-  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu has its lights on when yours are, and its indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326), and not seen in a car yet. The nine own menus are not for this car: its screen is smaller."
+  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu has its daytime running lights and tail lamps on, by day too, and its low and high beams, indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). The nine own menus are not for this car: its screen is smaller."
       + (opts.menus === 'off' ? '' : ' Make the rescue card of v1.9 first: older ones do not remove this.')
     : !originals[MENU.name] ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Nine designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'

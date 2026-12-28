@@ -909,7 +909,7 @@ if (part('basics')) {
     const m = MODELS[id], file = root + `files/CARMENU_${id}.orig.kzb`, ground = root + 'files/menu_background.png';
     if (![file, ground].every(existsSync)) continue;
     const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), m.lampsOnly ? LAMPS : 'b');
-    if (m.lampsOnly) check(`${m.label}: nothing but the lamps`, Object.keys(pictures).length === 6 && optionsFor(m, { ...o, menus: 'front' }).menus === LAMPS && optionsFor(m, { ...o, menus: 'off' }).menus === 'off' && buildParts(m, { ...o, menus: 'front' }, () => true).designs.join() === 'lamps,3', Object.keys(pictures).join());
+    if (m.lampsOnly) check(`${m.label}: nothing but the lamps`, Object.keys(pictures).length === 8 && optionsFor(m, { ...o, menus: 'front' }).menus === LAMPS && optionsFor(m, { ...o, menus: 'off' }).menus === 'off' && buildParts(m, { ...o, menus: 'front' }, () => true).designs.join() === 'lamps,3', Object.keys(pictures).join());
     if (id === 'AU492') {        // Halo: the light wanders over the car, from its front to its rear
       const { pictures: h, places: at } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), 'i'), where = [1, 2, 3, 4, 5, 6, 7].map((k) => { const p = h['i_menu_beam' + k]; let n = 0, x = 0; for (let i = 0; i < p.width * p.height; i++) { const v = p.data[4 * i + 3]; n += v; x += v * (i % p.width); } return at['i_menu_beam' + k][0] + x / n; });
       check('Halo: the light goes from left to right', where.every((x, i) => i < 2 || x > where[i - 1]) && where[0] < where[3] && where[6] - where[1] > 200,          /* the first hardly touches it */ where.map(Math.round).join());
@@ -917,7 +917,7 @@ if (part('basics')) {
     }
     // amber: how many pixels, and in which part of the lamp's height they are
     const amber = (name) => { const p = pictures[name], c = p?.channels; let n = 0; for (let i = 0; p && i < p.width * p.height; i++) if (p.data[c * i + 3] > 128 && p.data[c * i] > 180 && p.data[c * i + 2] < 90) n++; return n; };
-    check(`${m.label}: lamps for Audi's main menu`, ['tail', 'brake', 'left', 'right', 'left_off', 'right_off'].every((k) => pictures['Audi_menu_' + k]) && amber('Audi_menu_left') > 2 && amber('Audi_menu_right') > 30, Object.keys(pictures).filter((k) => /^Audi/.test(k)).join() + ' ' + amber('Audi_menu_left') + ' ' + amber('Audi_menu_right'));
+    check(`${m.label}: lamps for Audi's main menu`, ['tail', 'low', 'high', 'brake', 'left', 'right', 'left_off', 'right_off'].every((k) => pictures['Audi_menu_' + k]) && amber('Audi_menu_left') > 2 && amber('Audi_menu_right') > 30, Object.keys(pictures).filter((k) => /^Audi/.test(k)).join() + ' ' + amber('Audi_menu_left') + ' ' + amber('Audi_menu_right'));
   }
 }
 

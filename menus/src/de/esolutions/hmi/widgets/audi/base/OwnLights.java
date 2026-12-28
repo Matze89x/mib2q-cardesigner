@@ -11,12 +11,12 @@ import org.osgi.util.tracker.*;
  *  Goes wrong on its own: the lamps then stay a fixed picture, the design stays on. With a file record.txt beside the pictures, what was heard is kept in HEARD (lamps only), to see what a car sends. */
 public final class OwnLights {
     /** who shows the lamps; called in the drawing thread */
-    public interface View { /** left, right: 0 = off; while it flashes from 1 to STEPS = the whole row, it fills from the inside out, and -1 = dark in between */ boolean lights(boolean tail, boolean brake, int left, int right); }
+    public interface View { /** left, right: 0 = off; while it flashes from 1 to STEPS = the whole row, it fills from the inside out, and -1 = dark in between */ /* on: the daytime running lights and the tail lamps with them; low, high: the beams, one of them at most */ boolean lights(boolean on, boolean low, boolean high, boolean brake, int left, int right); }
     public static final int STEPS = 6; private static final int FILL = 180;
     private static final String HEARD = System.getProperty("own.menu.lights", "/mnt/persist/var/own_lights.txt");
     private static final int MOST = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
     private static boolean started, waiting; private static final java.util.List views = new java.util.ArrayList();
-    private static int blink; private static long since; private static boolean brake, low, dimmed, tailKnown;
+    private static int blink; private static long since; private static boolean brake, low, high, dimmed, day, dayKnown;
     private OwnLights() { }
 
     public static synchronized void start() {
@@ -39,19 +39,19 @@ public final class OwnLights {
         public void modifiedService(ServiceReference r, Object o) { }
         public void removedService(ServiceReference r, Object o) { note("gone " + name); lost(); try { c.ungetService(r); } catch (Throwable t) { } }
     }
-    private static synchronized void lost() { blink = 0; brake = low = dimmed = tailKnown = false; wake(); }
+    private static synchronized void lost() { blink = 0; brake = low = high = dimmed = day = dayKnown = false; wake(); }
 
     private static final class Vehicle implements DSICarVehicleStatesListener {
         private String before = "";
         public void updateDynamicVehicleInfoMidFrequentViewOptions(DynamicVehicleInfoMidFrequentViewOptions v, int ok) { try {
             note("can " + ok + " blink " + s(v.blinkingState) + " brake " + s(v.driverIsBraking) + " low " + s(v.lowBeamHeadlightIsActive) + " high " + s(v.highBeamHeadlightIsActive) + " fog " + s(v.fogLightFrontIsActive) + " rearfog " + s(v.fogLightRearIsActive) + " day " + s(v.daytimeRunningLightIsActive));
-            if (ok == VALID && v.lowBeamHeadlightIsActive != null && v.lowBeamHeadlightIsActive.state == AVAILABLE) { synchronized (OwnLights.class) { tailKnown = true; } wake(); } } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
+            } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
             count++; if (ok != VALID || v == null) { note("not valid " + ok); return; }
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
             if (now.equals(before)) return; before = now; note(now);
-            synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive || v.highBeamHeadlightIsActive; }
+            synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day; }
             wake(); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateOilLevelViewOption(CarViewOption var1, int var2) { }
@@ -68,7 +68,7 @@ public final class OwnLights {
         public void updateDynamicVehicleInfoSCR(DynamicVehicleInfoSCR var1, int var2) { }
     }
     private static final class General implements DSIGeneralVehicleStatesListener {
-        public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; tailKnown = true; } wake(); } }
+        public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; } wake(); } }
         public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateAirbagData(AirbagData var1, int var2) { }
@@ -113,10 +113,10 @@ public final class OwnLights {
         waiting = true; try { if (in > 0L) d.postEvent(e, in); else d.postEvent(e); } catch (RuntimeException t) { waiting = false; throw t; }
     }
     private static void look() {
-        View[] all; synchronized (OwnLights.class) { all = (View[]) views.toArray(new View[views.size()]); } boolean t, b, seen = false; int k, step; long next;
+        View[] all; synchronized (OwnLights.class) { all = (View[]) views.toArray(new View[views.size()]); } boolean on, l, h, b, seen = false; int k, step; long next;
         // a car that reports every flash and one that only says "indicating" look the same: a flash begins when the value comes and never lasts longer than ON
-        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; t = !tailKnown || low || dimmed; }
-        for (int i = 0; i < all.length; i++) try { seen |= all[i].lights(t, b, (k & 1) == 0 ? 0 : step == 0 ? -1 : step, (k & 2) == 0 ? 0 : step == 0 ? -1 : step); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(all[i]); }
+        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; h = high; l = !h && (low || dimmed); on = h || l || day || !dayKnown; /* "off" counts only from a car that has said "on" before: some may never tell */ }
+        for (int i = 0; i < all.length; i++) try { seen |= all[i].lights(on, l, h, b, (k & 1) == 0 ? 0 : step == 0 ? -1 : step, (k & 2) == 0 ? 0 : step == 0 ? -1 : step); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(all[i]); }
         if (seen && k != 0) post(Math.max(10L, next));
     }
 
