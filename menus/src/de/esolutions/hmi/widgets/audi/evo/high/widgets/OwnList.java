@@ -34,7 +34,7 @@ class OwnList {
         z = Math.min(z, 400f * smallSize / Math.max(1f, r.w1)); show(s, r, z, left - r.w1 * z / smallSize / 2f, y, seen, locking, true);
     }
     // ---- Wheel: round the rim; Letters: one word, huge, behind the car; Strips: every function on its own part of the car
-    private static final int ARC = 1, LETTERS = 2, STRIPS = 3, STAGE = 4; private int way; private IWrappedNode3DImage[] views = {}; private float cx, radius; private IWrappedNode3DImage[] dots = {};
+    private static final int ARC = 1, LETTERS = 2, STRIPS = 3, STAGE = 4, HALO = 5; private int way; private IWrappedNode3DImage[] views = {}; private float cx, radius; private IWrappedNode3DImage[] dots = {};
     void arc(float x, float r, String mark) { way = ARC; cx = x; radius = r; smallSize = 23; bigSize = 46; m.destroy(bar); bar = image(mark, HMIImage.PIXEL_FORMAT_RGBA8888, 1); bar.setPosition(x - r + 6f, 240f - bar.getUnscaledHeight() / 2f, 0f); }
     void letters(IWrappedNode3DImage car) { way = LETTERS; car.setPosition(120f, 34f, 0f); m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 5); size(bar, 50f, 3f); }
     void strips() { way = STRIPS; smallSize = 23; bigSize = 48; m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 9); }
@@ -92,13 +92,39 @@ class OwnList {
             show(s, r, z, left, y + z * .35f, between(STAGE_SEEN, a), locking, near > .5f);
         }
     }
+    /** Halo: the car before the ring of light. The chosen function's name stands on the wet floor like a sign made of light: wide capitals, their shine in the
+     *  function's colour and their mirror image; the ones beside it small, at places of their own */
+    private OwnHalo halo; private float open = 1f, angle = 90f; private int light = -1;
+    private static final float[] SIDE_SEEN = { 1f, .6f, .26f, 0f }; private IWrappedNode3DImage shine;
+    void halo() { way = HALO; smallSize = 16; bigSize = 34; m.destroy(bar); bar = null; shine = image("glow.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2); halo = new OwnHalo(m, root, 1, "menu", OwnHalo.MENU, owner); }
+    void open(float f) { if (halo != null && f != open) { open = f; halo.set(angle, light, f); } }
+    private void halo(RedrawContextHigh rc, List all, float here, boolean locking) {
+        int k = all.size(); if (k > 0) { here = Math.max(0f, Math.min(k - 1f, here)); int lo = (int) here, hi = Math.min(k - 1, lo + 1); light = OwnHalo.mix(color(rc, entry(all, lo)), color(rc, entry(all, hi)), here - lo); angle = k < 2 ? 90f : 165f - 150f * here / (k - 1); halo.set(angle, light, open); }
+        shine.setVisible(false); float[] at = new float[k], w = new float[k], big = new float[k];
+        for (int n = 0; n < k; n++) { // far enough apart for long names, the chosen one in the middle
+            Row r = words(entry(all, n)); float near = Math.max(0f, 1f - Math.abs(n - here)), g = 170f + 100f * Math.max(0f, Math.min(1f, 1.5f - Math.abs(n - .5f - here))); near = near * near * (3f - 2f * near);
+            big[n] = near; w[n] = r == null ? 0f : r.w1 * (1f + (Math.min(bigSize, smallSize * 420f / Math.max(1f, r.w1)) / smallSize - 1f) * near); at[n] = n == 0 ? 0f : at[n - 1] + Math.max(g, (w[n - 1] + w[n]) / 2f + 48f);
+        }
+        if (k == 0) return; int low = (int) here, high = Math.min(k - 1, low + 1); float mid = at[low] + (at[high] - at[low]) * (here - low);
+        for (int n = 0; n < k; n++) {
+            float a = Math.abs(n - here), near = big[n], x = 512f + at[n] - mid - w[n] / 2f, edge = Math.min(x, 1024f - x - w[n]), seen = between(SIDE_SEEN, a) * Math.max(0f, Math.min(1f, edge / 30f)); if (a >= SIDE_SEEN.length - 1) continue; AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); Row r = words(s); if (r == null) continue;
+            float z = smallSize * w[n] / Math.max(1f, r.w1), y = 421f + 5f * near; show(s, r, z, x, y, seen, locking, near > .5f); if (a >= .5f) continue; float lit = 2f * near - 1f;
+            OwnPage.size(shine, w[n] + 220f, 120f); shine.setPosition(x - 110f, y - 72f, 0f); shine.setOpacity(.55f * lit); shine.setModulateColor(EALManager.createColorCode(light)); shine.setVisible(true);
+            if (r.huge == null) { r.huge = m.createText3D(root, "own_m", r.text, this.big, 2); if (r.huge == null) throw new IllegalStateException("no text"); }
+            float q = z / bigSize; r.huge.setScale(q, -q * .65f, 1f); r.huge.setPosition(x, y + 5f, 0f); r.huge.setOpacity(.2f * lit * (s.isEnabled() ? 1f : .5f)); r.huge.setColor(EALManager.createColorCode(OwnHalo.mix(light, -1, .35f))); r.huge.setVisible(true);
+        }
+    }
+    /** wide capitals; a script whose letters belong together stays as it is */
+    static String wide(String s) {
+        StringBuffer o = new StringBuffer(); for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); if (c > 0x24f) return s; if (i > 0) o.append(' '); o.append(c == '\u00df' ? "S S" : String.valueOf(Character.toUpperCase(c))); } return o.toString();
+    }
     private void gone(Row r) { m.destroy(r.pic); m.destroy(r.on); m.destroy(r.strip); r.pic = null; r.on = null; r.strip = null; }
     void bar(String name) { bar = image(name, HMIImage.PIXEL_FORMAT_RGBA8888, 1); bar.setPosition(0f, 240f - bar.getUnscaledHeight() / 2f, 0f); }
     void drop() {
         for (Iterator i = rows.values().iterator(); i.hasNext();) { Row r = (Row) i.next(); gone(r); m.destroy(r.small); m.destroy(r.big); m.destroy(r.huge); }
         for (int i = 0; i < dots.length; i++) m.destroy(dots[i]);
         for (int i = 0; i < views.length; i++) { m.destroy(views[i]); m.destroy(ons[i]); }
-        rows.clear(); m.destroy(bar); m.destroy(root);
+        if (halo != null) halo.drop(); m.destroy(shine); rows.clear(); m.destroy(bar); m.destroy(root);
     }
     /** the MMI only hands out the entries its ring has room for: from one of them the view's start is known, the others follow */
     void draw(IWrappedFont font, List slots, AbstractPlaceholderMenuController.Cursor cursor, float bounce, RedrawContextHigh rc, boolean locking) {
@@ -119,7 +145,7 @@ class OwnList {
                 if (start <= p) { here = n == 0 ? start - p : n - (p - start) / Math.max(.001f, p - pos(all, n - 1)); break; }
                 here = n + Math.min(1f, start - p);
             }
-            if (way != 0) { if (way == ARC) onArc(rc, all, here, locking); else if (way == LETTERS) letters(rc, all, here, locking); else if (way == STRIPS) strips(rc, all, here, locking); else stage(rc, all, here, locking); return; }
+            if (way != 0) { if (way == ARC) onArc(rc, all, here, locking); else if (way == LETTERS) letters(rc, all, here, locking); else if (way == STRIPS) strips(rc, all, here, locking); else if (way == HALO) halo(rc, all, here, locking); else stage(rc, all, here, locking); return; }
             if (flat) { across(rc, all, here, locking); return; }
             if (road) { for (int n = 0; n < all.size(); n++) onRoad(rc, (AbstractPlaceholderMenuController.PlaceholderItemEntry) all.get(n), n - here, locking); return; }
             for (int n = 0; n < all.size(); n++) row(rc, (AbstractPlaceholderMenuController.PlaceholderItemEntry) all.get(n), n - here, locking);
@@ -155,7 +181,7 @@ class OwnList {
         return own != null && own.length > 0 && all != null && all.length > own[0] ? all[own[0]] : rc.getColor(0);
     }
     private Row words(AbstractPlaceholderMenuController.PlaceholderItemEntry s) {
-        String text = s.getLabelText(); if (text == null) return null;
+        String text = s.getLabelText(); if (text == null) return null; if (way == HALO) text = wide(text);
         Row r = (Row) rows.get(s);
         if (r == null) {
             r = new Row(); r.text = text; r.small = m.createText3D(root, "own_s", text, small, 2); r.big = m.createText3D(root, "own_b", text, big, 2);

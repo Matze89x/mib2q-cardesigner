@@ -53,6 +53,7 @@ SHOTS = CARD + '/a4screens'
 LOGS = {'installer.txt': CARD + '/a4carmenu_log.txt', 'wifi-test.txt': CARD + '/a4wifi_log.txt', 'screenshots.txt': SHOTS + '/dmdt.txt'}
 CHUNK = 8192
 BOOT_MAX = 4000000
+OWN_MAX = 8000000           # the own menus: nine designs are 4.5 MB
 
 
 def say(s):
@@ -258,8 +259,10 @@ def take(c, name, rest, size):
     if name[:1] == '/':                                   # part of an update: a number
         name = name[1:]
         good = 0 < len(name) < 4 and all([x in '0123456789' for x in name]) and 0 < size <= BOOT_MAX
-    elif name in ('boot.canim', 'menu_background.mod.png', 'own_menus.pack'):
+    elif name in ('boot.canim', 'menu_background.mod.png'):
         good = 0 < size <= BOOT_MAX
+    elif name == 'own_menus.pack':
+        good = 0 < size <= OWN_MAX
     elif name[-8:] == '.mod.kzb' and name[:-8] + '.kzb' in KZB:
         n = name[:-8] + '.kzb'
         o = original(n) if UNIT else BACKUP + '/' + n

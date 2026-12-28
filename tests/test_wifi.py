@@ -138,7 +138,8 @@ check('menu background: Audi\'s not on the card', s.ask('GET', '/original/menu_b
 pic = os.urandom(5000)
 check('menu background taken', s.ask('PUT', '/look/menu_background.mod.png', pic)[0] == 200)
 check('own menus missing', s.ask('POST', '/install', 'car=AU492&boot=0&menu=1&own=1')[0] == 409)
-own = os.urandom(1400000)
+own = os.urandom(4600000)          # nine designs are 4.5 MB
+check('a boot animation of that size is not taken', s.ask('PUT', '/look/boot.canim', own)[0] == 400)
 check('own menus taken', s.ask('PUT', '/look/own_menus.pack', own)[0] == 200)
 # spare connections that send nothing do not hold up the others
 spare = [socket.create_connection(('127.0.0.1', s.port)) for _ in range(5)]

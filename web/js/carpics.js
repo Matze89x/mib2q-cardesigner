@@ -93,9 +93,9 @@ export function cpuCamera(car, model, look, blackOptic) {
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
   return { dy, small: model.small, meshes, paint, materials: look.materials, menu: menuView(car, model, dy),
     /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy; materials: others than the car's; knee: see draw.js}; mark: see draw.js */
-    free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee }, w, h, mark, ss = 2) {
-      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, materials: own, knee, dy: dy + rise, guide: look.guide }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
-        lights: car.lights('carMenu'), body: eye, glass: eye } });
+    free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee, cube: round, lights }, w, h, mark, ss = 2) {
+      return drawCar({ meshes, w, h, ss, mark, look: { ...drawn, ...(round && { cube: round, cubeWindow: round }), materials: own, knee, dy: dy + rise, guide: look.guide }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
+        lights: lights || car.lights('carMenu'), body: eye, glass: eye } });
     },
     view(name, w, h, low = dy) {
     const { R, t, C: K, eye, F, cx: mx, cy: my, soft, lift, ...scene } = viewScene(car, model, name, h, low);

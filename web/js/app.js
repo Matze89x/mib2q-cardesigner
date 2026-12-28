@@ -351,12 +351,12 @@ function menusReady({ pictures: made, places, error }) {
   if (error) { $('menusCaption').textContent = 'The main menu could not be drawn: ' + error; return; }
   if (id !== model.id || look.menus !== design) return;
   const g = $('menusCanvas').getContext('2d'), { letter } = DESIGNS[look.menus];
-  const put = (img, x = 0, y = 0) => {
+  const put = (img, x = 0, y = 0, tint = null) => {
     const n = img.width * img.height, rgba = new Uint8ClampedArray(4 * n), ch = img.channels;
-    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) rgba[4 * i + c] = img.data[ch * i + c]; rgba[4 * i + 3] = ch === 4 ? img.data[ch * i + 3] : 255; }
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) rgba[4 * i + c] = tint ? tint[c] : img.data[ch * i + c]; rgba[4 * i + 3] = ch === 4 ? img.data[ch * i + 3] : 255; }
     const c = new OffscreenCanvas(img.width, img.height); c.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0); g.drawImage(c, x, y);
   };
-  put(made[letter + '_menu']);
+  if (letter !== 'i') put(made[letter + '_menu']);
   if (letter === 'c') put(made.c_lamp_tail, ...places.c_lamp_tail);
   const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px Archivo, sans-serif`; g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
   g.fillStyle = '#fff';
@@ -373,6 +373,7 @@ function menusReady({ pictures: made, places, error }) {
     g.fillStyle = red; g.fillRect(0, 426, 440, 4);
   }
   else if (letter === 'h') { put(made.h_view1, 1024 - made.h_view1.width); word(first, 68, 256, 46, 1); rest.forEach((s, i) => word(s, 68, 311 + 48 * i, 26, [0.8, 0.5, 0.26, 0.12][i])); g.fillStyle = red; g.fillRect(0, 206, 5, 68); }
+  else if (letter === 'i') halo(g, put, word, made, places, [first, ...rest]);
   else if (letter === 'b') { word(first, 68, 257, 50, 1); rest.slice(0, 3).forEach((s, i) => word(s, 68, [319, 359, 399][i], 25, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 208, 6, 64); }
   else {
     const low = letter !== 'c', y = low ? 402 : 48, size = low ? 40 : 30, w = word(first, 512, y, size, 1, 'center');
@@ -380,6 +381,33 @@ function menusReady({ pictures: made, places, error }) {
     g.fillStyle = red; g.fillRect(512 - w / 2 - 10, y + 13, w + 20, 3);
   }
   $('menusBox').dataset.of = key; showMenus();
+}
+
+/** Halo, as OwnHalo and OwnList in the MMI's part draw it: the ring with its light at the left, its mirror image in the floor, the car, the names */
+function halo(g, put, word, made, places, [first, ...rest]) {
+  const [X, Y, R, floor] = [512, 196, 180, 336], colour = [245, 5, 55], rgba = (a, c = colour) => `rgba(${c},${a})`, from = (165 * Math.PI) / 180;
+  const ring = (y, turn) => {
+    const lx = X + 0.6 * R * Math.cos(from), ly = y - turn * 0.6 * R * Math.sin(from), glow = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    [[0, 0.31], [0.25, 0.23], [0.5, 0.12], [0.75, 0.03], [1, 0]].forEach(([at, a]) => glow.addColorStop(at, rgba(a)));
+    g.save(); g.translate(lx, ly); g.scale(R * 1.8, R * 1.35); g.fillStyle = glow; g.fillRect(-1, -1, 2, 2); g.restore();
+    // round the ring, brightest where the light is: how strong it is everywhere, and how much of it only there
+    const stroke = (width, all, there, reach, c) => {
+      const way = g.createConicGradient(-turn * from, X, y);
+      for (let k = 0; k <= 48; k++) way.addColorStop(k / 48, rgba(all + there * Math.exp(-(((Math.PI * Math.min(k, 48 - k)) / 24 / reach) ** 2)), c));
+      g.strokeStyle = way; g.lineWidth = width; g.beginPath(); g.arc(X, y, R, 0, 2 * Math.PI); g.stroke();
+    };
+    for (let w = 72; w > 6; w -= 4) stroke(w, 0.006, 0.012 + 0.035 * (1 - w / 72), 0.95, colour);
+    stroke(5, 0.18, 0.8, 0.95, colour); stroke(4, 0, 1, 0.5, [255, 255, 255]);
+  };
+  g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480); ring(Y, 1);
+  g.fillStyle = '#000'; g.fillRect(0, floor, 1024, 480 - floor);
+  g.save(); g.beginPath(); g.rect(0, floor, 1024, 480 - floor); g.clip(); g.globalAlpha = 0.5; ring(2 * floor - Y, -1); g.restore();
+  const fade = g.createLinearGradient(0, floor, 0, 451); fade.addColorStop(0, 'rgba(0,0,0,.1)'); fade.addColorStop(1, '#000'); g.fillStyle = fade; g.fillRect(0, floor, 1024, 480 - floor);
+  put(made.i_menu_car, ...places.i_menu_car); put(made.i_menu_beam2, ...places.i_menu_beam2, colour);
+  g.letterSpacing = '9px'; const wide = (s, x, size, alpha) => { g.fillStyle = '#fff'; word(s.toUpperCase(), x, size > 20 ? 426 : 421, size, alpha, 'center'); };
+  const shine = g.createRadialGradient(0, 0, 0, 0, 0, 1); shine.addColorStop(0, rgba(0.34)); shine.addColorStop(0.5, rgba(0.13)); shine.addColorStop(1, rgba(0)); g.save(); g.translate(512, 414); g.scale(170, 60); g.fillStyle = shine; g.fillRect(-1, -1, 2, 2); g.restore();
+  g.save(); g.translate(0, 431); g.scale(1, -0.65); g.translate(0, -426); wide(first, 512, 34, 0.2); g.restore();
+  wide(first, 512, 34, 1); g.letterSpacing = '4px'; rest.slice(0, 2).forEach((s, i) => wide(s, [782, 952][i], 16, [0.6, 0.26][i])); g.letterSpacing = '0px';
 }
 
 // ------------------------------------------------------------------ the boot animation
@@ -520,10 +548,10 @@ function syncControls() {
   if (car && !ready && !loading) opts.menus = 'off';
   $('menusLabel').textContent = model.lampsOnly ? "Car's lamps in the main menu" : 'Install own menus';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
-  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu has its lights on when yours are, and its indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326), and not seen in a car yet. The eight own menus are not for this car: its screen is smaller."
+  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu has its lights on when yours are, and its indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326), and not seen in a car yet. The nine own menus are not for this car: its screen is smaller."
       + (opts.menus === 'off' ? '' : ' Make the rescue card of v1.9 first: older ones do not remove this.')
     : !originals[MENU.name] ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
-    : 'Eight designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
+    : 'Nine designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
       + (opts.menus === 'off' ? '' : ' So far they have been seen in one car, an A4 Avant. Make the rescue card of this version first: older ones do not know these menus.');
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);

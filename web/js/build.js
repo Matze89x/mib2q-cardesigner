@@ -516,7 +516,7 @@ export function buildParts(model, opts, there) {
   const files = Object.keys(model.fileOf).filter((f) => f === 'CARMENU' || there(model.fileOf[f])).map((f) => [f, time[f]]);
   if (opts.boot !== 'off') files.push(['boot', 6]);
   if (there(MENU.name) && lightTint(opts)) files.push(['background', 1]);
-  const designs = opts.menus === LAMPS ? [[LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ e: 22, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2 }) : [];
+  const designs = opts.menus === LAMPS ? [[LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2 }) : [];
   return { files: files.sort((x, y) => y[1] - x[1]), designs };
 }
 

@@ -1,14 +1,14 @@
-// The own menus (Front, Silhouette, Horizon): the pictures that show the car, drawn from its 3D model in the chosen look, and the file
+// The own menus (Front, Silhouette, Horizon and the others in DESIGNS): the pictures that show the car, drawn from its 3D model in the chosen look, and the file
 // that carries them onto the card together with the MMI's part and the small pictures (data/menus.pack, made from menus/ by menus/build.sh).
 // Two of them stand on Audi's floor: that one comes from the user's own copy (menu_background.png), it is not part of this project.
 import { project } from './carpics.js';
-import { MAT } from './kzb.js';
+import { isGlass, MAT } from './kzb.js';
 import { decodePng, encodePng, NATIVE, ownHeader } from './png.js';
 import { gaussianBlur } from './raster.js';
 
 /** the designs: number (as the MMI's part counts them), letter in the pictures' names, words */
 export const DESIGNS = { front: { no: 1, letter: 'b', label: 'Front' }, silhouette: { no: 2, letter: 'a', label: 'Silhouette' }, horizon: { no: 3, letter: 'c', label: 'Horizon' },
-  wheel: { no: 4, letter: 'd', label: 'Wheel' }, night: { no: 5, letter: 'e', label: 'Night' }, letters: { no: 6, letter: 'f', label: 'Letters' }, strips: { no: 7, letter: 'g', label: 'Strips' }, stage: { no: 8, letter: 'h', label: 'Stage' } };
+  wheel: { no: 4, letter: 'd', label: 'Wheel' }, night: { no: 5, letter: 'e', label: 'Night' }, letters: { no: 6, letter: 'f', label: 'Letters' }, strips: { no: 7, letter: 'g', label: 'Strips' }, stage: { no: 8, letter: 'h', label: 'Stage' }, halo: { no: 9, letter: 'i', label: 'Halo' } };
 export const W = 1024, H = 480;
 
 const rad = (a) => (a * Math.PI) / 180, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -293,6 +293,76 @@ function stage(camera, size, only) {
 }
 LATER.h = stage;
 
+// ------------------------------------------------------------------ Halo
+
+/** the ring of light behind the car, on the main menu and on the settings: x, y, its radius, and where it meets the floor (the MMI's part has the same numbers, OwnHalo) */
+const HALO = { menu: { x: 512, y: 196, r: 180, floor: 336 }, page: { x: 762, y: 204, r: 150, floor: 318 } };
+/** from how many sides its light is drawn, left over the top to right; the MMI's part fades from one to the next */
+const BEAMS = 7;
+/** a room that is dark but for what f(direction) says, as the six faces of a reflection */
+function room(f) {
+  const S = 256, at = [(s, t) => [1, -t, -s], (s, t) => [-1, -t, s], (s, t) => [s, 1, t], (s, t) => [s, -1, -t], (s, t) => [s, -t, 1], (s, t) => [-s, -t, -1]];
+  return at.map((d) => { const o = new Uint8Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = d((2 * (x + 0.5)) / S - 1, (2 * (y + 0.5)) / S - 1), l = Math.hypot(...v); o[y * S + x] = Math.round(255 * clamp(f(v[0] / l, v[1] / l, v[2] / l))); } return o; });
+}
+/** the camera that sees the car's mirror image in the wet floor */
+const mirrored = (cam) => ({ ...cam, eye: [cam.eye[0], -cam.eye[1], cam.eye[2]], C: cam.C.map((v, i) => (i > 2 && i < 6 ? -v : v)) });
+/** what the ring throws on the car when it is brightest at the angle a (0: right, 90: top, 180: left) */
+function beam(camera, cam, a) {
+  const C = cam.C, dir = (r, u, b) => [0, 1, 2].map((i) => C[3 * i] * r + C[3 * i + 1] * u + C[3 * i + 2] * b), axis = dir(0, 0, 1), c = Math.cos(rad(a)), s = Math.sin(rad(a)), to = dir(c, s, 0);
+  const cube = room((x, y, z) => {
+    const b = x * axis[0] + y * axis[1] + z * axis[2], along = (x * to[0] + y * to[1] + z * to[2]) / Math.max(1e-6, Math.sqrt(1 - b * b));      // how near to the bright part
+    const band = Math.exp(-(((b + 0.3) / 0.2) ** 2)) + 0.6 * Math.exp(-(((b - 0.45) / 0.14) ** 2));                                          // the ring behind the car, and one in front of it
+    return y < -0.05 ? 0 : 0.9 * band * (0.05 + 0.95 * Math.exp(-(((1 - along) / 0.42) ** 2)));
+  });
+  const materials = Object.fromEntries(Object.entries(camera.materials).map(([id, x]) => {
+    const v = +id === MAT.PAINT ? 1 : x.window ? 0.4 : Math.min(0.8, 0.12 + Math.max(...x.cube));
+    return [id, { ...x, ambient: [0, 0, 0], diffuse: Array(3).fill(isGlass(+id) ? 0 : 0.3), spec: [0, 0, 0], cube: Array(3).fill(v) }];
+  }));
+  const pos = dir(c * 7, s * 5 + 1.5, -4.5).map((v, i) => v + cam.target[i]);
+  return { materials, cube, lights: [{ pos, color: [1, 1, 1], att: 1 }, { pos, color: [0, 0, 0], att: 0 }] };
+}
+/**
+ * The car before the ring, for the page `name`: {pictures, lamps}. car: the car in little light with its lamps on, its shadow and its mirror image in the
+ * floor; beam1..: what the ring's light adds, white (the MMI's part gives it the function's colour); lamps: the indicators
+ */
+function before(name, camera, cam, size, mark, only) {
+  const n = W * H, rear = mark === MAT.REAR, view = { ...cam, materials: camera.grille }, drawn = camera.free(view, W, H, mark), { data, lamps } = drawn, below = mirrored(cam), under = camera.free({ ...below, materials: camera.grille }, W, H, mark);
+  const { floor } = HALO[name], wet = (y) => 0.5 * clamp(1 - (y - floor - 40) / 95) ** 1.2, dim = 0.62 - 0.2 * paintOf(camera.paint).light;
+  /** four numbers a pixel, made soft: the floor is not a mirror */
+  const softly = (d) => { const o = new Float32Array(4 * n); for (let k = 0; k < 4; k++) { const c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = d[4 * i + k]; const g = gaussianBlur(c, W, H, 1.6); for (let i = 0; i < n; i++) o[4 * i + k] = g[i]; } return o; };
+  const out = new Float32Array(4 * n), over = (i, r, g, b, a) => { const o = 4 * i, q = 1 - a; out[o] = out[o] * q + r; out[o + 1] = out[o + 1] * q + g; out[o + 2] = out[o + 2] * q + b; out[o + 3] = out[o + 3] * q + a; };
+  const image = softly(under.data), C = cam.C;
+  for (let i = 0; i < n; i++) {
+    const y = Math.floor(i / W) + 0.5, x = (i % W) + 0.5; if (y < floor - 20) continue;
+    const w = wet(y) * dim; if (image[4 * i + 3]) over(i, image[4 * i] * w, image[4 * i + 1] * w, image[4 * i + 2] * w, image[4 * i + 3] * 0.9);
+    // the shadow: where the floor is under the car, dark, and softly beside it
+    const a = (x - cam.cx) / cam.F, b = (cam.cy - y) / cam.F, d = [0, 1, 2].map((k) => C[3 * k] * a + C[3 * k + 1] * b - C[3 * k + 2]), t = -cam.eye[1] / d[1]; if (!(t > 0)) continue;
+    const X = cam.eye[0] + t * d[0], Z = cam.eye[2] + t * d[2], far = Math.hypot(Math.max(0, size.front + 0.35 - X, X - size.rear + 0.35), Math.max(0, Math.abs(Z) - size.half * 0.8));
+    over(i, 0, 0, 0, 0.92 * Math.exp(-((far / 0.3) ** 2)));
+  }
+  for (let i = 0; i < n; i++) if (data[4 * i + 3]) over(i, data[4 * i] * dim, data[4 * i + 1] * dim, data[4 * i + 2] * dim, data[4 * i + 3]);
+  // its lamps are on
+  const tint = rear ? [1.1, 0.45, 0.45] : [1, 1, 1], lit3 = [0, 1, 2].map((k) => { const c = new Float32Array(n); for (let i = 0; i < n; i++) if (lamps[i]) c[i] = Math.min(1, data[4 * i + k] * 1.6 * tint[k]) * lamps[i]; return c; }), near = lit3.map((c) => gaussianBlur(c, W, H, 4)), wide = lit3.map((c) => gaussianBlur(c, W, H, 15));
+  for (let i = 0; i < n; i++) { const g = [0, 1, 2].map((k) => clamp(0.4 * near[k][i] + 0.6 * wide[k][i])), top = Math.max(...g); for (let k = 0; k < 3; k++) { const v = Math.max(out[4 * i + k], lit3[k][i]); out[4 * i + k] = v + g[k] * (1 - v); } out[4 * i + 3] = Math.max(out[4 * i + 3], out[4 * i + 3] + 0.5 * top * (1 - out[4 * i + 3])); }
+  const { x, y, img } = cutOut('', out, W, H, 0, 0), pictures = { [name + '_car']: img }, places = { [name + '_car']: [x, y] };
+  for (let k = only ? 1 : 0; k < (only ? 2 : BEAMS); k++) {                  // only: the light the page's picture shows
+    const light = beam(camera, cam, 180 - (180 * k) / (BEAMS - 1)), up = camera.free({ ...cam, ...light, knee: 0 }, W, H).data, down = softly(camera.free({ ...below, ...light, knee: 0 }, W, H).data), a = new Float32Array(4 * n);
+    for (let i = 0; i < n; i++) {
+      const at = Math.floor(i / W) + 0.5, own = data[4 * i + 3], v = 1 - Math.exp(-1.5 * up[4 * i]), m = at < floor ? 0 : (1 - Math.exp(-1.5 * down[4 * i])) * wet(at) * 1.3 * (1 - own), q = clamp(0.94 * v + m) * (1 - 0.85 * lamps[i]);
+      a.fill(q, 4 * i, 4 * i + 4);
+    }
+    const c = cutOut('', a, W, H, 0, 0); pictures[`${name}_beam${k + 1}`] = c.img; places[`${name}_beam${k + 1}`] = [c.x, c.y];
+  }
+  return { pictures, places, lamps: only ? [] : lit(name === 'page' ? 'page_11' : 'menu', drawn, W, H, rear, leftOf(camera, cam, size, rear)) };
+}
+LATER.i = (camera, size, only) => {
+  const s = size.half / 1.54, target = [(size.front + size.rear) / 2, size.top * 0.28, 0], see = (yaw, pitch, ...at) => ({ ...whole(camera, lookAt(yaw, pitch, 9.5 * s, target), ...at), target });
+  const one = before('menu', camera, see(-38, 3.6, 512, 386, 610, 236), size, MAT.HEADLIGHT_GLASS, only), pictures = { menu: { width: 8, height: 8, channels: 3, data: new Uint8Array(192) }, ...one.pictures };
+  if (only) return { pictures, places: one.places };
+  const two = before('page', camera, see(40, 4, 762, 356, 440, 190), size, MAT.REAR);
+  return { pictures: { ...pictures, ...two.pictures }, places: { ...one.places, ...two.places }, lamps: [...one.lamps, ...two.lamps] };
+};
+
 // ------------------------------------------------------------------ Horizon's rear lamps, lit: layers over the picture
 
 export const STEPS = 6;                       // the indicator fills from the inside out, OwnLights.STEPS in the MMI's part
@@ -510,10 +580,11 @@ function overAudi(camera, size) {
 // ------------------------------------------------------------------ all of them, and the file for the card
 
 /** the pictures of these designs (letters): {pictures: {name: image}, places: {a lamp's name: [x, y in its picture, and 1 or -1 if it fills to the right or to the left]}}. camera: from pictureCamera; floor: Audi's background, a decoded picture; only: just the main menus */
-export function menuPictures(camera, floor, designs = 'abcdefgh', only = false) {
+export function menuPictures(camera, floor, designs = 'abcdefghi', only = false) {
   const size = sizeOf(camera.meshes), pictures = {}, places = {};
   camera = litFor(camera);
-  const take = (l, all, lamps = []) => {
+  const take = (l, all, lamps = [], at = {}) => {
+    for (const [n, p] of Object.entries(at)) places[`${l}_${n}`] = p;
     for (const [n, p] of Object.entries(all)) if (p) pictures[`${l}_${n}`] = p;
     for (const { name, x, y, fill, img } of lamps) { pictures[`${l}_${name}`] = img; places[`${l}_${name}`] = fill ? [x, y, fill] : [x, y]; }
   };
@@ -522,7 +593,7 @@ export function menuPictures(camera, floor, designs = 'abcdefgh', only = false) 
   if (designs.includes('b')) { const { menu, lamps } = front(camera, size, only); take('b', { menu, page_11: only ? null : wheel(camera, size) }, lamps); }
   if (designs.includes('a')) { const { menu, lamps } = silhouette(camera, size, floor, only), small = only ? { lamps: [] } : silhouetteSmall(camera, size); take('a', { menu, page_11: small.page }, [...lamps, ...small.lamps]); }
   if (designs.includes('c')) { const { menu, page, lamps } = horizon(camera, size, floor, only); take('c', { menu, page_11: page }, lamps); }
-  for (const l of designs) if (LATER[l]) { const { pictures: all, lamps } = LATER[l](camera, size, only); take(l, all, lamps); }
+  for (const l of designs) if (LATER[l]) { const { pictures: all, lamps, places: at } = LATER[l](camera, size, only); take(l, all, lamps, at); }
   return { pictures, places };
 }
 
@@ -537,7 +608,7 @@ export async function menusFile(camera, floor, design, fixed, screen) {
   for (const l of LETTERS) parts.push(await menuPart(camera, picture, l));
   return menusPack(parts, design, fixed);
 }
-export const LETTERS = 'bacdefgh';
+export const LETTERS = 'bacdefghi';
 /** in place of a letter: no design, only the car's lamps for Audi's own main menu (the A3, whose screen is 800 wide: the designs are made for 1024) */
 export const LAMPS = 'lamps';
 /** one design: {files: {name: PNG}, places} */

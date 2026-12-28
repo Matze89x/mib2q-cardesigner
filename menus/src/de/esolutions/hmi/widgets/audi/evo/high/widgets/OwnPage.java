@@ -10,32 +10,42 @@ import java.util.*;
  *  A design has its own picture in the settings (page_11.png) and its own way to mark the chosen line:
  *  Front: a bar at the edge. Silhouette: a line across the screen, which the car stands on. Horizon: a light on the road below the word.
  *  Wheel: the knob's scale at the edge, the lines lie on an arc. Night: only the chosen line is bright, with a line below it.
- *  Letters: larger, in the page's colour. Strips: a lit band. Stage: a short bar, the words smaller. */
+ *  Letters: larger, in the page's colour. Strips: a lit band. Stage: a short bar, the words smaller. Halo: a ray of light below the word, to the car or the ring around the station's picture. */
 public class OwnPage {
-    private static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8, SMALL = 26, WIDE = 440, MOST = 400; private static final float LEFT = 68, UNDER = 278;
+    private static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8, HALO = 9, SMALL = 26, WIDE = 440, MOST = 400; private static final float LEFT = 68, UNDER = 278;
     private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f }, SEEN_NIGHT = { 1f, .42f, .26f, .14f, 0f };
     public final int made = OwnTheme.now(); private final int full; private final boolean below;
     private final EALManager m; private final IWrappedNode3D root; private final Object owner; private IWrappedNode3DImage back, bar, line, glow, key; private final IWrappedNode3DImage track, fill;
-    private IWrappedNode3DText more; private String said; private final IWrappedFont small, big; private final Map rows = new HashMap(); private int color; private final OwnLamps lamps;
+    private IWrappedNode3DText more; private String said; private final IWrappedFont small, big; private final Map rows = new HashMap(); private int color; private final OwnLamps lamps; private final AbstractWidgetController page;
     private static class Row { IWrappedNode3DText small, big; IWrappedNode3DImage dot; final IWrappedNode3DImage[] sw = new IWrappedNode3DImage[2]; String text; float w, s; }
     public OwnPage(EALManager m, IWrappedNode3D parent, IWrappedFont font, int screen, Object owner, final AbstractWidgetController page) {
-        this.m = m; this.owner = owner; root = m.createNode3D(parent, "own_big", 1024f, 480f, 42); /* over the station's picture (OwnPlayer) */ if (root == null) throw new IllegalStateException("no page node");
-        full = made == LETTERS ? 84 : made == STAGE ? 48 : 60; small = new WrappedFont(SMALL, font.getFontGroup()); big = new WrappedFont(full, font.getFontGroup()); below = made == LINE || made == ROAD || made == NIGHT;
+        this.page = page;        this.m = m; this.owner = owner; root = m.createNode3D(parent, "own_big", 1024f, 480f, 42); /* over the station's picture (OwnPlayer) */ if (root == null) throw new IllegalStateException("no page node");
+        full = made == LETTERS ? 84 : made == STAGE ? 48 : 60; small = new WrappedFont(SMALL, font.getFontGroup()); big = new WrappedFont(full, font.getFontGroup()); below = made == LINE || made == ROAD || made == NIGHT || made == HALO;
         lamps = new OwnLamps(m, owner) { boolean seen() { return page.shouldRender() && root.isVisible(); } AbstractWidgetController page() { return page; } };
         if (screen / 100000 == 11 && new File(OwnTheme.file("page_11.png")).exists()) { back = OwnList.image(m, root, "page_11.png", HMIImage.PIXEL_FORMAT_RGB888, 0, owner); lamps.add(root, made == ROAD ? "lamp" : "page_11", 1, made == ROAD ? 256f : 0f, 0f); }
+        if (made == HALO && screen / 100000 == 11) { halo = new OwnHalo(m, root, 1, "page", OwnHalo.PAGE, owner); lamps.add(root, "page_11", 2, 0f, 0f); }
+        kind = screen / 100000;
+        if (made == HALO && screen == 600044) { // drive select: over the MMI's background (0), behind its 3D car (110)
+            layer = m.createLayer("own_ring", 105, 1024, 480); if (layer == null) throw new IllegalStateException("no layer"); halo = new OwnHalo(m, layer.getNode(), 0, null, OwnHalo.CAR, owner);
+        }
         if (made == LINE) { line = image("rule.png", 1); size(line, 1500f, 2f); line.setPosition(-440f, UNDER + 1f, 0f); line.setOpacity(.35f); }
-        if (made == ROAD || made == STRIPS) glow = image(made == ROAD ? "light.png" : "glow.png", 1);
-        if (made == WHEEL) bar = image("arc_page.png", 2); else if (made != LETTERS) bar = image("white.png", 2);
+        if (made == ROAD || made == STRIPS || made == HALO) glow = image(made != STRIPS ? "light.png" : "glow.png", 1);
+        if (made == WHEEL) bar = image("arc_page.png", 2); else if (made != LETTERS) bar = image(made == HALO ? "ray.png" : "white.png", 2);
         track = image("white.png", 2); fill = image("white.png", 3);
         OwnTheme.say("big page " + screen + (back == null ? "" : " with picture"));
     }
     private IWrappedNode3DImage image(String name, int index) { return OwnList.image(m, root, name, HMIImage.PIXEL_FORMAT_RGBA8888, index, owner); }
+    private IWrappedLayer layer; /** the ring behind the MMI's 3D car goes with its page */
+    public void ring(boolean b) { if (layer == null) return; layer.getMainNode().setVisible(b); layer.getNode().setVisible(b); layer.getViewport().setVisible(b); }
+    private final int kind; private OwnHalo halo; /** the light on the settings' car swings to and fro with the list, however long that is */
+    private static float swing(float here) { float t = (here * 24f) % 300f; if (t < 0f) t += 300f; return 165f - (t > 150f ? 300f - t : t); }
     private boolean options; private int of = -1; private String value; private float slider = -1f; /* the value below the chosen line, and which line it is of */
     /** while the title comes in front of the list */
-    public void fade(float f) { root.setVisible(f > .01f); root.setOpacity(f); if (key != null) { key.setVisible(options && f > .01f); key.setOpacity(f); } }
+    public void fade(float f) { root.setVisible(f > .01f); root.setOpacity(f); ring(f > .01f); if (key != null) { key.setVisible(options && f > .01f); key.setOpacity(f); } }
     public void draw(OwnRows r, float x, float y, int c) {
         root.setVisible(true); root.setOpacity(1f); root.setPosition(-x, -y, 0f); lamps.show();
         if (c != color) { color = c; int k = EALManager.createColorCode(c); if (bar != null) bar.setModulateColor(k); if (glow != null) glow.setModulateColor(k); }
+        if (halo != null) halo.set(swing(r.here), c, 1f); ring(page.shouldRender());
         for (Iterator i = rows.entrySet().iterator(); i.hasNext();) { // a list may have thousands of lines: only those near the chosen one are kept
             Map.Entry e = (Map.Entry) i.next(); Row o = (Row) e.getValue(); if (!r.text.containsKey(e.getKey())) { gone(o); i.remove(); continue; } hide(o); }
         if (of < 0 || Math.abs(r.here - r.focus) < .25f || Math.abs(r.here - of) >= .25f) { of = r.focus; value = r.more; slider = r.slider; } // turning: the old line keeps its value until it has left
@@ -55,6 +65,7 @@ public class OwnPage {
         if (made == FRONT || made == STAGE) { float h = (made == STAGE ? 56f : 84f) + 28f * two; size(bar, made == STAGE ? 5f : 6f, h); bar.setPosition(0f, 240f - h / 2f, 0f); }
         else if (made == WHEEL) bar.setPosition(-12f, 240f - bar.getUnscaledHeight() / 2f, 0f); /* its long marks end before the sign of the left menu */
         else if (made == STRIPS) { float h = 100f + 28f * two; size(bar, 4f, h); bar.setPosition(0f, 240f - h / 2f, 0f); size(glow, 620f, h); glow.setPosition(0f, 240f - h / 2f, 0f); glow.setOpacity(.6f); }
+        else if (made == HALO) { float to = halo != null && layer == null ? 545f : kind == 1 ? 626f : 0f; if (to > 0f) { size(bar, to - 36f, 24f); bar.setPosition(36f, UNDER - 11f, 0f); } else { size(bar, -(wide + 150f), 24f); bar.setPosition(wide + 150f, UNDER - 11f, 0f); } bar.setOpacity(seen); size(glow, wide + 200f, 90f); glow.setPosition(LEFT - 100f, UNDER - 60f, 0f); glow.setOpacity(.3f * seen); }
         else if (below) {
             size(bar, Math.max(1f, wide), 3f); bar.setPosition(LEFT, UNDER, 0f); bar.setOpacity(seen);
             if (glow != null) { size(glow, wide + 160f, 60f); glow.setPosition(LEFT - 80f, UNDER - 26f, 0f); glow.setOpacity(.75f * seen); }
@@ -90,5 +101,5 @@ public class OwnPage {
         return w;
     }
     private void gone(Row o) { m.destroy(o.small); m.destroy(o.big); m.destroy(o.dot); m.destroy(o.sw[0]); m.destroy(o.sw[1]); }
-    public void drop() { lamps.drop(); for (Iterator i = rows.values().iterator(); i.hasNext();) gone((Row) i.next()); rows.clear(); m.destroy(key); m.destroy(more); m.destroy(bar); m.destroy(line); m.destroy(glow); m.destroy(track); m.destroy(fill); m.destroy(back); m.destroy(root); }
+    public void drop() { lamps.drop(); if (halo != null) halo.drop(); IWrappedLayer l = layer; layer = null; if (l != null) m.destroy(l); for (Iterator i = rows.values().iterator(); i.hasNext();) gone((Row) i.next()); rows.clear(); m.destroy(key); m.destroy(more); m.destroy(bar); m.destroy(line); m.destroy(glow); m.destroy(track); m.destroy(fill); m.destroy(back); m.destroy(root); }
 }

@@ -50,16 +50,18 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
-| **Menus** (test version) | eight own designs with your car in them, in place of Audi's: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage |
+| **Menus** (test version) | nine own designs with your car in them, in place of Audi's: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage, Halo |
 
-**Menus.** One switch installs all eight. They cover the main menu, settings, drive select, car settings, radio and media. Which one is on
+**Menus.** One switch installs all nine. They cover the main menu, settings, drive select, car settings, radio and media. Which one is on
 you choose in the MMI under *MMI settings, Design*, and it stays when you install another look. In most designs the car's lamps go along: the indicators flash with the real ones, and seen from behind the brake
 lights come on too. With Audi's own design it is the same for the car in the main menu. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), so they are not for the A3 and S3; these get the lamps in Audi's main menu only (firmware `MHI2_ER_AU37x_P5089`, not tried in a car yet). An earlier test version has run
 **in one real car**, an A4 Avant; everything else has only run in Audi's own MMI software on a computer. Make the [rescue card](rescue_card/README.md) of v1.9 (or v1.9-beta1) or newer first: older ones do not remove them.
 
 ![Eight main menus with a black A4 Avant in them: Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
 
-*Audi's own MMI software with the new menus, running on a computer.*
+![Halo, the ninth: a black A4 Avant before a ring of light in the main menu, on the radio page, in drive select and in the settings](docs/img/halo.jpg)
+
+*Audi's own MMI software with the new menus, running on a computer. The last picture is Halo: the light follows the knob and glides over the car.*
 
 **Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
 

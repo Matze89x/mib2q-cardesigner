@@ -4,10 +4,10 @@ import java.util.*;
 /** Which look is on: 0 = the MMI's own, 1.. = NAMES. Anything that goes wrong switches back to 0 until the next start. */
 public final class OwnTheme {
     public static final String DIR = System.getProperty("own.menu.dir", new File("/over/own.txt").exists() ? "/over/" : "/mnt/app/eso/hmi/lsd/own_menus/");
-    public static final String[] NAMES = { "Audi", "b", "a", "c", "d", "e", "f", "g", "h" };
+    public static final String[] NAMES = { "Audi", "b", "a", "c", "d", "e", "f", "g", "h", "i" };
     /** the words of the entry in the settings, the same in every language */
-    public static final String[] WORDS = { "Audi", "Front", "Silhouette", "Horizon", "Wheel", "Night", "Letters", "Strips", "Stage" };
-    public static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8;
+    public static final String[] WORDS = { "Audi", "Front", "Silhouette", "Horizon", "Wheel", "Night", "Letters", "Strips", "Stage", "Halo" };
+    public static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8, HALO = 9;
     /** a design is only there if its pictures are */
     private static boolean there(int t) { return t == 0 || new File(DIR + NAMES[t] + "_menu.png").exists(); }
     private static int only = -1;

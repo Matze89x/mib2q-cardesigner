@@ -43,7 +43,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
     private void drop() { if (lamps != null) lamps.drop(); lamps = null; OwnList l = list; list = null; if (l != null) l.drop(); }
     private void fade() {
         if (list == null) return;
-        float f = menu.getInOutPosition(); list.root.setVisible(f > 0f && menu.shouldRender());
+        float f = menu.getInOutPosition(); list.root.setVisible(f > 0f && menu.shouldRender()); list.open(f);
         list.root.setOpacity(f * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening()));
     }
     private void draw(RedrawContextHigh rc) {
@@ -51,7 +51,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
         if (list != null && list.made != OwnTheme.now()) drop();
         if (list == null) {
             list = new OwnList(getEALManager(), rc.parentNode, rc.getCalculatedNodeIndex(menu.getDepth()), "menu", this);
-            list.image("menu.png", HMIImage.PIXEL_FORMAT_RGB888, 0); list.bar("bar.png"); IWrappedNode3DImage car = null; String t = OwnTheme.NAMES[OwnTheme.now()];
+            IWrappedNode3DImage all = list.image("menu.png", HMIImage.PIXEL_FORMAT_RGB888, 0); list.bar("bar.png"); IWrappedNode3DImage car = null; String t = OwnTheme.NAMES[OwnTheme.now()];
             if (t.equals("a")) { list.flat = true; list.left = 512; list.mid = 402; list.smallSize = 23; list.bigSize = 40; list.gap = 44; }
             if (t.equals("c")) { list.flat = true; list.left = 512; list.mid = 48; list.smallSize = 23; list.bigSize = 30; list.gap = 38; }
             if (t.equals("d")) list.arc(700f, 338f, "arc.png");
@@ -59,6 +59,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
             if (t.equals("f")) { car = list.image("car.png", HMIImage.PIXEL_FORMAT_RGBA8888, 4); list.letters(car); }
             if (t.equals("g")) list.strips();
             if (t.equals("h")) list.stage();
+            if (t.equals("i")) { OwnPage.size(all, 1024f, 480f); list.halo(); }
             // the car with its lamps off, and these on top of it; Strips and Stage have them on their single pictures
             lamps = new OwnLamps(getEALManager(), this) { boolean seen() { return list != null && menu.shouldRender() && menu.getInOutPosition() > 0f; } AbstractWidgetController page() { return menu; } };
             lamps.add(list.root, t.equals("c") ? "lamp" : "menu", 1, 0f, 0f); list.lamps = lamps; if (car != null) lamps.add(list.root, "car", 5, 120f, 34f);

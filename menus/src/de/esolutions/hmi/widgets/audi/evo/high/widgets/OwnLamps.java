@@ -27,6 +27,8 @@ abstract class OwnLamps implements OwnLights.View {
     }
     /** are there any for that picture in this design? */
     static boolean has(String picture) { return place(picture + "_tail") != null; }
+    /** where a picture of this design lies */
+    static int[] at(String name) { String s = place(name); if (s == null) throw new IllegalStateException("no place for " + name); StringTokenizer t = new StringTokenizer(s); return new int[] { Integer.parseInt(t.nextToken()), Integer.parseInt(t.nextToken()) }; }
     /** how wide the MMI's screen is: 1024, the A3's 800 (a line of its own in lamps.txt) */
     static int screen() { return Integer.parseInt(places().getProperty("screen", "1024").trim()); }
     private static String place(String name) { return places().getProperty(OwnTheme.NAMES[OwnTheme.now()] + "_" + name); }
