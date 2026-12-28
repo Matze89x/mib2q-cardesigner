@@ -1,0 +1,16 @@
+# The customizer as an iPhone app (test)
+
+The same customizer as on the web, inside an app. Safari runs a page that comes from the car (plain http) without its JavaScript compiler, so building
+a look with own menus takes minutes there. The app brings the page along, and the compiler stays on.
+
+- **In the car:** start the Wi-Fi card's script, connect the phone to the car's Wi-Fi, enter the PIN in the app. From there it is as in the browser.
+- **Without the car:** build a look with the files from your backup, save the zip, and send it in the car from the Tools page.
+
+There are no Audi files in the app. It is not in the App Store: build it yourself with a Mac, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```sh
+cd app/ios && xcodegen && open MMICustomizer.xcodeproj
+```
+
+Choose your team under *Signing & Capabilities* and press Run with the iPhone connected. With a free Apple account the app works for seven days, then it has to be
+built again.

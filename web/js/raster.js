@@ -69,6 +69,27 @@ export function boxMask(w, h, rects) {
   return m;
 }
 
+/**
+ * gaussianBlur for light: a wide one is worked out in larger pixels and drawn smoothly between them. The same to the eye, and many times faster: without
+ * the browser's compiler (a phone in the car) the glow of the lamps took more than half of the time of building
+ */
+export function glowBlur(src, w, h, sigma) {
+  const f = Math.floor(sigma / 2.5); if (f < 2) return gaussianBlur(src, w, h, sigma);
+  const nx = Math.ceil(w / f), ny = Math.ceil(h / f), small = new Float32Array(nx * ny), out = new Float32Array(w * h);
+  for (let y = 0, i = 0; y < h; y++) { const row = Math.floor(y / f) * nx; for (let x = 0; x < w; x++, i++) if (src[i] !== 0) small[row + Math.floor(x / f)] += src[i]; }
+  for (let y = 0, i = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) if (small[i] !== 0) small[i] /= Math.min(f, h - y * f) * Math.min(f, w - x * f);
+  // the larger pixels and the way between them blur a little too
+  const soft = gaussianBlur(small, nx, ny, Math.sqrt(sigma * sigma - (f * f) / 4) / f), at = new Int32Array(w), part = new Float32Array(w), row = new Float32Array(nx + 1);
+  for (let x = 0; x < w; x++) { const u = Math.min(nx - 1, Math.max(0, (x + 0.5) / f - 0.5)); at[x] = Math.floor(u); part[x] = u - at[x]; }
+  for (let y = 0; y < h; y++) {
+    const v = Math.min(ny - 1, Math.max(0, (y + 0.5) / f - 0.5)), y0 = Math.floor(v), y1 = Math.min(ny - 1, y0 + 1), t = v - y0; let a = nx, b = -1;
+    for (let x = 0; x < nx; x++) if ((row[x] = soft[y0 * nx + x] * (1 - t) + soft[y1 * nx + x] * t) !== 0) { if (a === nx) a = x; b = x; }
+    if (b < 0) continue; row[nx] = row[nx - 1];
+    for (let x = Math.max(0, (a - 1) * f), end = Math.min(w, (b + 2) * f); x < end; x++) { const c = at[x], p = row[c]; out[y * w + x] = p + (row[c + 1] - p) * part[x]; }
+  }
+  return out;
+}
+
 /** separable gaussian blur of a Float32Array (w*h), sigma in pixels */
 export function gaussianBlur(src, w, h, sigma) {
   if (sigma <= 0) return Float32Array.from(src);
@@ -85,14 +106,16 @@ export function gaussianBlur(src, w, h, sigma) {
   for (let y = y0; y <= y1; y++) {
     for (let x = left; x <= right; x++) {
       let a = 0;
-      for (let i = -r; i <= r; i++) a += k[i + r] * src[y * w + Math.min(w - 1, Math.max(0, x + i))];
+      if (x >= r && x + r < w) for (let i = 0, o = y * w + x - r; i <= 2 * r; i++) a += k[i] * src[o + i];
+      else for (let i = -r; i <= r; i++) a += k[i + r] * src[y * w + Math.min(w - 1, Math.max(0, x + i))];
       tmp[y * w + x] = a;
     }
   }
   for (let y = top; y <= bottom; y++) {
     for (let x = left; x <= right; x++) {
       let a = 0;
-      for (let i = -r; i <= r; i++) a += k[i + r] * tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x];
+      if (y >= r && y + r < h) for (let i = 0, o = (y - r) * w + x; i <= 2 * r; i++, o += w) a += k[i] * tmp[o];
+      else for (let i = -r; i <= r; i++) a += k[i + r] * tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x];
       out[y * w + x] = a;
     }
   }

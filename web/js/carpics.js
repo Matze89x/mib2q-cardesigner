@@ -34,7 +34,8 @@ export function viewScene(car, model, name, h = 0, low = 0) {
   let lift = 0;
   if (low && LIFTED.includes(name)) {
     const { positions: p, count } = car.mesh('Exterior'), [, u, f] = rows, y = (v, a) => v[0] * a[0] + v[1] * a[1] + v[2] * a[2] + v[3];
-    for (let i = 0; i < count; i++) { const a = [p[3 * i], p[3 * i + 1] + low + car.rideHeight(), p[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); }
+    const up = low + car.rideHeight();                 // (looked up in the file: once)
+    for (let i = 0; i < count; i++) { const a = [p[3 * i], p[3 * i + 1] + up, p[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); }
   }
   return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my - lift, lift,
     lights: car.lights('carMenu').map((l, i) => ({ ...l, pos: at(page.lights[i].pos), att: page.lights[i].att })),
