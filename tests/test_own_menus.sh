@@ -36,7 +36,7 @@ check "all typefaces are in one file" "$(ls "$PICS" | grep ttf)" fonts.ttf; chec
 check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 14
 check "designs with an indicator" "$(sed -n 's/^\([a-i]\)_.*_left[1-6]*=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" abcefghi
 check "designs with low and high beams" "$(for l in low high; do sed -n "s/^\([a-i]\)_.*_$l=.*/\1/p" "$PICS/lamps.txt" | sort -u | tr -d '\n'; done)" abefghiabefghi
-check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 8
+check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 11
 check "nothing but places in the list" "$(grep -v '^Audi_menu_\|^Audi_p[0-9]*r*_\|^page_' "$PICS/lamps.txt" | grep -vc '^[a-i]_[a-z0-9_]*=[0-9]* [0-9]*\( -*1\)*$')" 0
 check "the lamps on the 3D car: drive select, the start page, a page without a picture" "$(grep -c '^page_\(drive\|0_Default_Position\|Klima\|Aussenbeleuchtung\)=Audi_p[0-9]*$' "$PICS/lamps.txt")" 4
 check "none where a picture covers the car" "$(grep -c '^page_\(Reifendruckkontrolle\|Oelstand\|HUD\)=' "$PICS/lamps.txt")" 0
@@ -68,7 +68,7 @@ rm -rf "$T/lsd/jars/own_menus.jar" "$PICS" "$T/persist"/* "$T/unit"/*; for n in 
 use "$T/a3"; ok3() { check "A3, $1: rc" "$(run install)" 0; check "A3, $1: gone" "$(gone)" yes; check "A3, $1: says so" "$(said 'not the one of MHI2_ER_AU37x_P5089 MU1326')" yes; }
 ok3 "the A4's program"
 f=$T/a3/mod/custom.sh; sed -e "s/6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423/$(sum "$T/lsd.jxe")/" -e "s/d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3/$(sum "$T/lsd/lsd.sh")/" "$f" > "$f.new" && mv "$f.new" "$f"
-use "$T/a3"; check "A3: install rc" "$(run install)" 0; check "A3: nothing but the lamps" "$(ls "$PICS" | grep -v '^Audi_p[0-9]*r*_[a-z_]*\.png$' | LC_ALL=C sort | tr '\n' ' ')" "Audi_menu_brake.png Audi_menu_high.png Audi_menu_left.png Audi_menu_left_off.png Audi_menu_low.png Audi_menu_right.png Audi_menu_right_off.png Audi_menu_tail.png lamps.txt own.txt "
+use "$T/a3"; check "A3: install rc" "$(run install)" 0; check "A3: nothing but the lamps" "$(ls "$PICS" | grep -v '^Audi_p[0-9]*r*_[a-z_]*\.png$' | LC_ALL=C sort | tr '\n' ' ')" "Audi_menu_brake.png Audi_menu_dark.png Audi_menu_high.png Audi_menu_left.png Audi_menu_left_dim.png Audi_menu_left_off.png Audi_menu_low.png Audi_menu_right.png Audi_menu_right_dim.png Audi_menu_right_off.png Audi_menu_tail.png lamps.txt own.txt "
 check "A3: jar, design, screen" "$([ -f "$J" ] && echo jar) $(cat "$PICS/own.txt") $(grep screen "$PICS/lamps.txt")" "jar theme=0 screen=800"; check "A3: speaks of lamps, not of designs" "$(said "lamps are in the MMI's menus") $(said 'settings, Design')" "yes no"
 check "A3: restore rc" "$(run restore)" 0; check "A3: restore: gone" "$(gone)" yes
 

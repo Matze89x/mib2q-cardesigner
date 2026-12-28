@@ -23,7 +23,7 @@ final class OwnCar {
         if (car.getMode() == 1) return ((Boolean) OwnHook.get(car, "gyroVisible")).booleanValue() || ((Boolean) OwnHook.get(car, "driveSelectDDBOpen")).booleanValue() ? null : OwnLamps.page("drive");
         String[] names = (String[]) OwnHook.get(car, "widgetIDMapping"); int k = ((Integer) OwnHook.get(car, "currentCarMenuIndex")).intValue(); return names == null || k < 0 || k >= names.length ? null : OwnLamps.page(names[k]);
     }
-    private static float num(Object o, String name) throws Exception { return ((Float) OwnHook.get(o, name)).floatValue(); }
+    static float num(Object o, String name) throws Exception { return ((Float) OwnHook.get(o, name)).floatValue(); }
     private static void now() {
         if (given) return;
         try {

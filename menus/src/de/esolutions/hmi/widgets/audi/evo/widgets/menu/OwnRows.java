@@ -1,5 +1,5 @@
 package de.esolutions.hmi.widgets.audi.evo.widgets.menu;
-import de.esolutions.hmi.widgets.audi.base.AbstractWidget;
+import de.esolutions.hmi.widgets.audi.base.*;
 import de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController;
 import de.esolutions.hmi.widgets.audi.evo.widgets.*;
 import java.util.*;
@@ -12,6 +12,7 @@ public class OwnRows {
     /** every line in sight that is a switch: 0 or 1 by its number */ public final Map checks = new HashMap();
     /** the line that is in force (the drive mode, the station), -1 if none */
     public int active = -1;
+    /** nothing to read only for now: the list is on its way to a line that the MMI has not made yet */ public boolean late;
     private final MenuController menu;
     public OwnRows(MenuController m) { menu = m; }
     /** a press on the right key offers more for the chosen line */
@@ -23,9 +24,9 @@ public class OwnRows {
         boolean b = rows(even); if (b && info != null && (more == null || off.containsKey(new Integer(Math.round(here))))) { more = info; if (off.containsKey(new Integer(Math.round(here)))) { slider = -1f; check = -1; } } return b;
     }
     private boolean rows(boolean even) {
-        text.clear(); off.clear(); checks.clear(); more = null; often = null; slider = -1f; check = -1;
-        if (!even && menu instanceof NowPlayingMenuController && ((NowPlayingMenuController) menu).isNowPlayingActive() || menu.isComboBoxMenu() || menu.isSDSActive() || menu.hasMoveItem() || !menu.hasFocusedItem()) return false;
-        MenuItemIndex f = menu.getFocusedIndex(); int focus = menu.getFlatIndex(f); if (focus < 0) return false; this.focus = focus;
+        late = false; text.clear(); off.clear(); checks.clear(); more = null; often = null; slider = -1f; check = -1;
+        if (!even && menu instanceof NowPlayingMenuController && ((NowPlayingMenuController) menu).isNowPlayingActive() || menu.isComboBoxMenu() || menu.isSDSActive() || menu.hasMoveItem()) return false; late = true; if (!menu.hasFocusedItem()) return false;
+        MenuItemIndex f = menu.getFocusedIndex(); int focus = menu.getFlatIndex(f); if (focus < 0) return false; late = false; this.focus = focus;
         Map seen = new HashMap(); AbstractWidget cursor = menu.getChildOfRole(1); float c = 0f, best = -1f, below = -1f, yb = 0f, yh = 0f; int lo = -1, hi = -1;
         if (cursor instanceof AbstractWidgetController) c = ((AbstractWidgetController) cursor).getY();
         List items = menu.getLayout().getLayoutItems();
@@ -51,8 +52,9 @@ public class OwnRows {
             }
             n += parts;
         }
-        count = n; active = menu.getSelectedIndex() == null ? -1 : menu.getFlatIndex(menu.getSelectedIndex()); Object w = seen.get(new Integer(focus)); if (w == null || text.get(new Integer(focus)) == null) return false;
+        count = n; active = menu.getSelectedIndex() == null ? -1 : menu.getFlatIndex(menu.getSelectedIndex()); Object w = seen.get(new Integer(focus)); if (text.get(new Integer(focus)) == null) { late = w == null; return false; } if (w == null) return true; // its name is known, its value comes with it
         if (w instanceof TouchController) { more = ((TouchController) w).getInfoText(); if (more != null && more.trim().length() == 0) more = null; return true; }
+        if (w instanceof OwnThemeItem) { more = OwnLights.told(); return true; }
         first = text.get(new Integer(focus)); int part = menu.getInitContext().getScreenID() / 100000;
         if ((part == 1 || part == 2) && w instanceof MenuItemController && !labels((AbstractWidgetController) w, 0).isEmpty()) { below((AbstractWidgetController) w, part == 1); return true; }
         return value((AbstractWidgetController) w);
@@ -112,7 +114,8 @@ public class OwnRows {
     private String name(AbstractWidgetController w) {
         if (w instanceof TouchController) return search((TouchController) w);
         int id = w instanceof MenuItemController ? ((MenuItemController) w).getLabelId() : -1;
-        String s = id <= 0 ? null : menu.getInitContext().getScreenFactory().getText(id); if (s != null && s.trim().length() > 0) return s;
+        String s = id <= 0 ? null : menu.getInitContext().getScreenFactory().getText(id); if (s != null && s.trim().length() > 0 && s.indexOf("%1") < 0) return s; // "Software version: %1": the name before it, the value below
+        if (s != null) { String n = s.substring(0, s.indexOf("%1")).trim(); if (n.endsWith(":") && n.length() > 1) return n.substring(0, n.length() - 1); }
         LabelController l = piece(w) ? station(labels(w, 0), part() == 1) : null; if (l == null) l = left(w); return l == null ? null : l.getText();
     }
     private int part() { return menu.getInitContext().getScreenID() / 100000; }
@@ -137,7 +140,7 @@ public class OwnRows {
         if (w instanceof ComboBoxController) { ComboBoxController b = (ComboBoxController) w; if (b.isOpen() || b.isAnimating()) return false; if (b.getLabel() != null) more = b.getLabel().getText(); return true; }
         if (w instanceof RotaryController) { RotaryController r = (RotaryController) w; int a = r.getMinPosition(), b = r.getMaxPosition(); if (b > a) slider = Math.max(0f, Math.min(1f, (r.getValue() - a) / (float) (b - a))); return true; }
         if (w instanceof CheckboxController) { check = ((CheckboxController) w).getCheckMarkState() > .5f ? 1 : 0; return true; }
-        if (w instanceof LabelController && w.isVisible()) { String s = ((LabelController) w).getText(); if (s != null && s.trim().length() > 0) { if (!s.equals(first) && more == null) more = s; } return true; }
+        if (w instanceof LabelController && w.isVisible()) { String s = ((LabelController) w).getText(); if (s != null && s.trim().length() > 0) { if (!s.equals(first) && more == null) more = first instanceof String && s.startsWith(first + ":") ? s.substring(((String) first).length() + 1).trim() : s; } return true; }
         for (Iterator i = w.getChildren().iterator(); i.hasNext();) { Object o = i.next(); if (o instanceof AbstractWidgetController && !value((AbstractWidgetController) o)) return false; }
         return true;
     }

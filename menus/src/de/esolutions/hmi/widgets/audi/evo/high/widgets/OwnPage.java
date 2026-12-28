@@ -26,7 +26,7 @@ public class OwnPage {
         if (made == HALO && screen / 100000 == 11) { halo = new OwnHalo(m, root, 1, "page", OwnHalo.PAGE, owner); lamps.add(root, "page_11", 2, 0f, 0f); }
         kind = screen / 100000;
         if (made == HALO && screen == 600044) { // drive select: over the MMI's background (0), behind its 3D car (110)
-            layer = m.createLayer("own_ring", 105, 1024, 480); if (layer == null) throw new IllegalStateException("no layer"); halo = new OwnHalo(m, layer.getNode(), 0, null, OwnHalo.CAR, owner);
+            layer = m.createLayer("own_ring", 105, 1024, 480); if (layer == null) throw new IllegalStateException("no layer"); behind = this; halo = new OwnHalo(m, layer.getNode(), 0, null, OwnHalo.CAR, owner);
         }
         if (made == LINE) { line = image("rule.png", 1); size(line, 1500f, 2f); line.setPosition(-440f, UNDER + 1f, 0f); line.setOpacity(.35f); }
         if (made == ROAD || made == STRIPS || made == HALO) glow = image(made != STRIPS ? "light.png" : "glow.png", 1);
@@ -36,7 +36,18 @@ public class OwnPage {
     }
     private IWrappedNode3DImage image(String name, int index) { return OwnList.image(m, root, name, HMIImage.PIXEL_FORMAT_RGBA8888, index, owner); }
     private IWrappedLayer layer; /** the ring behind the MMI's 3D car goes with its page */
-    public void ring(boolean b) { if (layer == null) return; layer.getMainNode().setVisible(b); layer.getNode().setVisible(b); layer.getViewport().setVisible(b); }
+    public void ring(boolean b) { if (layer == null) return; if (b) b = follow(); layer.getMainNode().setVisible(b); layer.getNode().setVisible(b); layer.getViewport().setVisible(b); }
+    private static OwnPage behind;
+    /** the MMI moves, zooms and darkens the car when a page comes or something slides in beside it: the ring does the same. False: there is no car just now */
+    private boolean follow() {
+        try {
+            Car3DResourceHandler car = m.getCar3DResourceHandler(); if (car == null || !car.isVisible() || car.getMode() != 1) return false;
+            float seen = OwnCar.num(car, "opacity") * OwnCar.num(car, "skinOpacity"), s = OwnCar.num(car, "scale");
+            halo.follow(s, OwnCar.num(car, "transX") + OwnCar.num(car, "smallStageTransXDS"), OwnCar.num(car, "transY") + OwnCar.num(car, "smallStageTransYDS"), seen); return seen > .01f;
+        } catch (Exception e) { OwnTheme.say("the ring stays: " + e); return true; }
+    }
+    /** the car has changed */
+    static void moved() { OwnPage p = behind; if (p != null && p.layer != null) p.ring(p.page.shouldRender() && p.root.isVisible()); }
     private final int kind; private OwnHalo halo; /** the light on the settings' car swings to and fro with the list, however long that is */
     private static float swing(float here) { float t = (here * 24f) % 300f; if (t < 0f) t += 300f; return 165f - (t > 150f ? 300f - t : t); }
     private boolean options; private int of = -1; private String value; private float slider = -1f; /* the value below the chosen line, and which line it is of */
@@ -101,5 +112,5 @@ public class OwnPage {
         return w;
     }
     private void gone(Row o) { m.destroy(o.small); m.destroy(o.big); m.destroy(o.dot); m.destroy(o.sw[0]); m.destroy(o.sw[1]); }
-    public void drop() { lamps.drop(); if (halo != null) halo.drop(); IWrappedLayer l = layer; layer = null; if (l != null) m.destroy(l); for (Iterator i = rows.values().iterator(); i.hasNext();) gone((Row) i.next()); rows.clear(); m.destroy(key); m.destroy(more); m.destroy(bar); m.destroy(line); m.destroy(glow); m.destroy(track); m.destroy(fill); m.destroy(back); m.destroy(root); }
+    public void drop() { if (behind == this) behind = null; lamps.drop(); if (halo != null) halo.drop(); IWrappedLayer l = layer; layer = null; if (l != null) m.destroy(l); for (Iterator i = rows.values().iterator(); i.hasNext();) gone((Row) i.next()); rows.clear(); m.destroy(key); m.destroy(more); m.destroy(bar); m.destroy(line); m.destroy(glow); m.destroy(track); m.destroy(fill); m.destroy(back); m.destroy(root); }
 }

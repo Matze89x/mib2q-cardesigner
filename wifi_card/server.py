@@ -50,7 +50,7 @@ TYPES = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf
          'json': 'application/json', 'woff2': 'font/woff2'}
 CARD = LOOK + '/..'
 SHOTS = CARD + '/a4screens'
-LOGS = {'installer.txt': CARD + '/a4carmenu_log.txt', 'wifi-test.txt': CARD + '/a4wifi_log.txt', 'screenshots.txt': SHOTS + '/dmdt.txt'}
+LOGS = {'installer.txt': CARD + '/a4carmenu_log.txt', 'lights.txt': CARD + '/a4carmenu_lights.txt', 'wifi-test.txt': CARD + '/a4wifi_log.txt', 'screenshots.txt': SHOTS + '/dmdt.txt'}
 CHUNK = 8192
 BOOT_MAX = 4000000
 OWN_MAX = 8000000           # the own menus: nine designs are 4.5 MB

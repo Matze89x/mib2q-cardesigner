@@ -48,9 +48,9 @@ public final class OwnLights {
             } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
-            count++; if (ok != VALID || v == null) { note("not valid " + ok); return; }
+            count++; valid = ok; if (ok != VALID || v == null) { note("not valid " + ok); return; }
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
-            if (now.equals(before)) return; before = now; note(now);
+            if (now.equals(before)) return; before = now; note(now); last = "T" + b(v.daytimeRunningLightIsActive) + " A" + b(v.lowBeamHeadlightIsActive) + " F" + b(v.highBeamHeadlightIsActive) + " B" + b(v.driverIsBraking) + " L" + v.blinkingState;
             synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day; }
             wake(); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
@@ -68,7 +68,7 @@ public final class OwnLights {
         public void updateDynamicVehicleInfoSCR(DynamicVehicleInfoSCR var1, int var2) { }
     }
     private static final class General implements DSIGeneralVehicleStatesListener {
-        public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; } wake(); } }
+        public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); dim = b(on) + "/" + ok; if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; } wake(); } }
         public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateAirbagData(AirbagData var1, int var2) { }
@@ -124,6 +124,9 @@ public final class OwnLights {
     private static final StringBuffer heard = new StringBuffer(); private static final long T0 = System.currentTimeMillis(); private static long size = -1; private static int count, told;
     private static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
     private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
+    private static String last = "-", dim = "-"; private static int valid;
+    /** test versions: what the car says just now, for the line below "Design: ..". Day, low, high, brake, indicators; D: dimmed headlight; messages/state. Null in the finished ones */
+    public static String told() { return RECORD ? last + "  D" + dim + "  n" + count + "/" + valid : null; }
     /** at most every ten seconds, only if there is something new, and never more than MOST bytes in all */
     private static void write() {
         String s; synchronized (heard) { if (!RECORD || heard.length() == 0 || size > MOST) return; if (count != told) { heard.append(System.currentTimeMillis() - T0).append(" messages ").append(count).append('\n'); told = count; } s = heard.toString(); heard.setLength(0); }

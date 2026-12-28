@@ -21,10 +21,11 @@ final class OwnHalo {
     }
     OwnHalo(EALManager m, IWrappedNode3D parent, int index, String name, float[] at, Object owner) {
         this.m = m; this.owner = owner; this.name = name; x = at[0]; y = at[1]; r = at[2]; floor = at[3]; root = node(parent, index);
-        if (name != null) { black = image(root, "white.png", 0); black.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(black, 1024f, 480f); }
+        float side = name == null ? 1024f : 0f; // behind the 3D car it moves with the page: larger than the screen, so no edge is seen
+        black = image(root, "white.png", 0); black.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(black, 1024f + 2f * side, 480f + 2f * side); black.setPosition(-side, -side, 0f);
         glow = image(root, "glow.png", 1); up = new Ring(root, 2, x, y);
         if (floor > 0f) {
-            dark = image(root, "white.png", 3); dark.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(dark, 1024f, 480f - floor); dark.setPosition(0f, floor, 0f);
+            dark = image(root, "white.png", 3); dark.setModulateColor(EALManager.createColorCode(0xff000000)); OwnPage.size(dark, 1024f + 2f * side, 480f - floor + side); dark.setPosition(-side, floor, 0f);
             wet = m.createNode3D(root, "own_wet", 1024f, 480f - floor, 4); if (wet == null) throw new IllegalStateException("no floor"); wet.setClipping(true); wet.setPosition(0f, floor, 0f); wet.setOpacity(.5f);
             pool = image(wet, "glow.png", 0); down = new Ring(wet, 1, x, floor - y); fade = image(root, "fade.png", 5); OwnPage.size(fade, 1024f, 480f - floor); fade.setPosition(0f, floor, 0f);
         } else { dark = null; wet = null; pool = null; down = null; fade = null; }
@@ -52,6 +53,8 @@ final class OwnHalo {
     private static void tint(Ring g, int q) { g.ring.setModulateColor(q); g.light.setModulateColor(q); }
     /** from one colour to the next */
     static int mix(int a, int b, float f) { int o = 0; for (int s = 0; s < 32; s += 8) { int p = a >>> s & 255, q = b >>> s & 255; o |= Math.round(p + (q - p) * f) << s; } return o; }
+    /** with the page: how large, where, how much of it is seen */
+    void follow(float s, float dx, float dy, float seen) { root.setScale(s, s, 1f); root.setPosition(dx, dy, 0f); root.setOpacity(seen); }
     void show(boolean b) { root.setVisible(b); }
     void drop() { for (int i = 0; i < BEAMS; i++) m.destroy(beams[i]); m.destroy(car); up.drop(); if (down != null) { down.drop(); m.destroy(pool); m.destroy(wet); m.destroy(dark); m.destroy(fade); } m.destroy(glow); m.destroy(black); m.destroy(root); }
 }

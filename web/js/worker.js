@@ -24,8 +24,10 @@ async function task({ car, opts, name }) {
   return buildFile(originals, model, wheels, opts, name, log);
 }
 
+/** looks from the page of the test versions: the MMI keeps and shows what the car says about its lamps (OwnLights) */
+const TEST = /\/develop\//.test(self.location.pathname) ? { 'record.txt': new TextEncoder().encode('1\n') } : {};
 /** the finished parts of the own menus as one file */
-const pack = ({ parts, design, screen }) => menusPack(parts, design, unpackFiles(fixed), screen);
+const pack = ({ parts, design, screen }) => menusPack(parts, design, { ...unpackFiles(fixed), ...TEST }, screen);
 
 self.onmessage = async ({ data: m }) => {
   try {
