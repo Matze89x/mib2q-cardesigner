@@ -61,7 +61,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
             if (t.equals("h")) list.stage();
             if (t.equals("i")) { OwnPage.size(all, 1024f, 480f); list.halo(); }
             if (t.equals("j")) list.scan();
-            if (t.equals("k")) { OwnPage.size(all, 1024f, 480f); list.tunnel(); }
+            if (t.equals("k")) { OwnPage.size(all, 1024f, 480f); list.page = menu; list.tunnel(); }
             if (t.equals("l")) { list.above(list.image("grain.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3)); }
             // the car with its lamps off, and these on top of it; Strips and Stage have them on their single pictures
             lamps = new OwnLamps(getEALManager(), this) { boolean seen() { return list != null && menu.shouldRender() && menu.getInOutPosition() > 0f; } AbstractWidgetController page() { return menu; } };

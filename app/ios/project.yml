@@ -12,8 +12,16 @@ targets:
       - Sources
       - Assets.xcassets
       - { path: ../../web, type: folder, buildPhase: resources }
+    postBuildScripts:
+      # which version of the page is in the app: Web.swift compares it with the ones on GitHub. WEB_VERSION=... on xcodebuild's command line says it instead
+      - name: Version of the page
+        basedOnDependencyAnalysis: false
+        script: |
+          v=${WEB_VERSION:-$(git -C "$SRCROOT" describe --tags --match 'v*' 2>/dev/null || true)}
+          printf '%s\n' "$v" > "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/web-version.txt"
     settings:
       base:
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
         PRODUCT_BUNDLE_IDENTIFIER: io.github.mmicarcustomizer
         PRODUCT_NAME: MMICustomizer
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

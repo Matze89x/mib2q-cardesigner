@@ -50,7 +50,7 @@ public final class OwnLights {
         public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
             count++; valid = ok; if (ok != VALID || v == null) { note("not valid " + ok); return; }
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
-            if (now.equals(before)) return; before = now; note(now); last = "T" + b(v.daytimeRunningLightIsActive) + " A" + b(v.lowBeamHeadlightIsActive) + " F" + b(v.highBeamHeadlightIsActive) + " B" + b(v.driverIsBraking) + " L" + v.blinkingState;
+            if (now.equals(before)) return; before = now; note(now); boolean[] is = { v.daytimeRunningLightIsActive, v.lowBeamHeadlightIsActive, v.highBeamHeadlightIsActive, v.driverIsBraking }; StringBuffer t = new StringBuffer(); for (int i = 0; i < 4; i++) { ever[i] |= is[i]; t.append("TAFB".charAt(i)).append(b(is[i])).append(ever[i] ? "* " : " "); } last = t.append("L").append(v.blinkingState).toString();
             synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day; }
             wake(); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
@@ -124,8 +124,8 @@ public final class OwnLights {
     private static final StringBuffer heard = new StringBuffer(); private static final long T0 = System.currentTimeMillis(); private static long size = -1; private static int count, told;
     private static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
     private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
-    private static String last = "-", dim = "-"; private static int valid;
-    /** test versions: what the car says just now, for the line below "Design: ..". Day, low, high, brake, indicators; D: dimmed headlight; messages/state. Null in the finished ones */
+    private static final boolean[] ever = new boolean[4]; private static String last = "-", dim = "-"; private static int valid;
+    /** test versions: what the car says just now, for the line below "Design: ..". Day, low, high, brake (*: has been on since the MMI started), indicators; D: dimmed headlight; messages/state. Null in the finished ones */
     public static String told() { return RECORD ? last + "  D" + dim + "  n" + count + "/" + valid : null; }
     /** at most every ten seconds, only if there is something new, and never more than MOST bytes in all */
     private static void write() {

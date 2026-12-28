@@ -162,7 +162,7 @@ function horizon(camera, size, floor, only) {
     put(out, moved);
     return image(out);
   };
-  return { menu: at(0), page: only ? null : at(ASIDE), lamps: rearLamps(camera, cam) };
+  return { menu: at(0), page: only ? null : at(ASIDE), lamps: [...rearLamps(camera, cam), ...(only ? [] : ahead('lamp', cam, size, data))] };
 }
 // ------------------------------------------------------------------ Wheel, Night, Letters, Strips
 
@@ -463,6 +463,15 @@ function frameOf(d, wide, vx = TUNNEL.side) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = j * w + i, dark = Y + j + 0.5 > floor ? 0.45 : 1, v = 1 - (1 - line[o]) * (1 - clamp(0.85 * near[o] * dark)) * (1 - clamp(0.95 * soft[o] * dark)) * (1 - clamp(wet[o])) * (1 - clamp(1.2 * wetter[o])); a.fill(v < 0.006 ? 0 : v, 4 * o, 4 * o + 4); }
   const c = cutOut('', a, w, h, X, Y); return [c.img, c.x, c.y];
 }
+/** one stroke of the marks on the road, z metres beside the eye, two metres long, with its middle as far away as the chosen frame. It points to where all lines
+ * meet, so that the same picture, smaller, is right for every other stroke (OwnList.roll) */
+function stroke(z) {
+  const { F, up, depth } = TUNNEL, near = F / (depth - 1), far = F / (depth + 1), y0 = up * far - 6, X = Math.floor(Math.min(z * near, z * far)) - 8, w = Math.ceil(Math.abs(z) * (near - far)) + 18, h = Math.ceil(up * (near - far)) + 14, a = new Float32Array(4 * w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const q = (y0 + j + 0.5) / up; const v = clamp(0.075 * q + 0.5 - Math.abs(X + i + 0.5 - z * q)) * clamp((q - far) * up + 0.5) * clamp((near - q) * up + 0.5); if (v > 0.006) a.fill(v, 4 * (j * w + i), 4 * (j * w + i) + 4);
+  }
+  const c = cutOut('', a, w, h, X, Math.round(y0)); return [c.img, c.x, c.y];
+}
 LATER.k = (camera, size, only) => {
   const { x, y, F, up, side } = TUNNEL, s = size.half / 1.54, n = W * H, pictures = {}, places = {}, lamps = [];
   /** the car in the tunnel: end: which end of it is seen; at: where all lines meet */
@@ -478,6 +487,7 @@ LATER.k = (camera, size, only) => {
   };
   const put1 = (name, [img, X, Y]) => { pictures[name] = img; places[name] = [X, Y]; }, cut = (a) => { const c = cutOut('', a, W, H, 0, 0); return [c.img, c.x, c.y]; };
   const one = car(1, x, side, MAT.REAR); pictures.menu = { width: 8, height: 8, channels: 3, data: new Uint8Array(192) };
+  put1('mark1', stroke(side - 2.15)); put1('mark2', stroke(side + 2.15)); if (!only) lamps.push(...ahead('menu', one.cam, size, one.drawn.data));
   put1('car', cut(one.out)); put1('beam', cut(one.beam)); put1('frame', frameOf(TUNNEL.depth, 3.4)); put1('small', frameOf(TUNNEL.depth / 0.32, 1.5));
   if (only) return { pictures, places };
   lamps.push(...lit('menu', one.drawn, W, H, true, leftOf(camera, one.cam, size, true)));
@@ -730,7 +740,9 @@ function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook, alone,
       return (i) => o[i];
     }, white, cold, { shade }, [Math.max(1.5, 0.03 * r), Math.max(4, 0.14 * r), 0.7, 1.1, 0.7]);
     layer(all, 'low', glass(0.35, 0.45), white, cold, { shade }, [Math.max(2, 0.05 * r), Math.max(6, 0.27 * r), 0.7, 1.3, 0.6]);
-    layer(all, 'high', glass(0.2, 0.45, 0.3), white, cold, { shade }, [far * Math.max(2, 0.055 * r), Math.max(10, 0.5 * r), 0.55 * far, 1.3 * far, 0.8]);
+    // the smaller the lamp in the picture, the more light around it: else its high beam looks like the low one
+    const small = clamp((75 - r) / 40), s1 = Math.max(10, 0.5 * r), s2 = s1 + (Math.max(s1, 24) - s1) * small;
+    layer(all, 'high', glass(0.2, 0.45, 0.3), white, cold, { shade }, [far * Math.max(2 + 2 * small, 0.055 * r), s2, 0.55 * far * (1 + small), 1.3 * far * (s2 / s1) ** 1.5, 0.8 + 0.1 * small]);
   }
   if (rear) layer(sides.flat(), 'brake', (p, full) => (i) => clamp((level(i) / full - 0.3) / 0.25), [1, 0.3, 0.2], [1, 0.08, 0.05], { shade }, [4, 17, 1.2, 2.6, 0.92]);
   return out;
@@ -756,6 +768,23 @@ function behind(name, camera, cam, size) {
     return cutOut(`${name}_${which}`, a, W, H, 0, 0);
   };
   return [{ ...layer('tail2', [0.9, 0.08, 0.05], 0.7, [[3, 0.8]], 0), name: `${name}_tail2` }, { ...layer('brake', [1, 0.3, 0.2], 1, [[4, 2.6], [15, 5]], 0.5), name: `${name}_brake` }];
+}
+/**
+ * Seen from behind, the beams are what they light: the road before the car (the high beam reaches further), and for the high beam the air over it, too.
+ * data: what camera.free() returned for the car, which stands before it
+ */
+function ahead(name, cam, size, data) {
+  const { eye, C } = cam, s = size.half / 1.54, up = C[4] >= 0 ? 1 : -1;
+  return [['low', 0.5, 15, 2.2, 0], ['high', 0.9, 60, 2.9, 0.62]].map(([which, much, reach, wide, haze]) => {
+    const a = new Float32Array(4 * W * H), [hx, hy] = project([size.front - 45 * s, 0.7 * s, 0], eye, C, cam.F, cam.cx, cam.cy), wideAs = cam.F / 780;
+    for (let i = 0; i < W * H; i++) {
+      const free = 1 - data[4 * i + 3]; if (free <= 0) continue; const u = (i % W) + 0.5, v = Math.floor(i / W) + 0.5, x = (u - cam.cx) / cam.F, y = (cam.cy - v) / cam.F, d = [0, 1, 2].map((k) => C[3 * k] * x + C[3 * k + 1] * y - C[3 * k + 2]); let l = 0;
+      if (up * d[1] < -0.004) { const t = -eye[1] / d[1], far = (size.front - eye[0] - t * d[0]) / s, z = Math.abs(eye[2] + t * d[2]) / s; if (far > -3) l = much * Math.exp(-((z / (wide + 0.035 * Math.max(0, far))) ** 3)) * smooth(clamp((far + 3) / 8)) / (1 + (Math.max(0, far) / reach) ** 2) * clamp((-d[1] * up - 0.004) / 0.012); }
+      if (haze) l = 1 - (1 - l) * (1 - haze * (0.6 * Math.exp(-(((u - hx) / (62 * wideAs)) ** 2 + ((v - hy) / (34 * wideAs)) ** 2)) + 0.4 * Math.exp(-(((u - hx) / (170 * wideAs)) ** 2 + ((v - hy) / (80 * wideAs)) ** 2))));
+      l *= free; if (l > 0.006) { a[4 * i] = 0.93 * l; a[4 * i + 1] = 0.97 * l; a[4 * i + 2] = l; a[4 * i + 3] = l; }
+    }
+    return { ...cutOut('', a, W, H, 0, 0), name: `${name}_${which}` };
+  });
 }
 /** seen from the front the car's left is on the right, past its middle; from behind it is the other way round */
 const leftOf = (camera, cam, size, rear) => { const x = project([rear ? size.rear : size.front, size.top * 0.3, 0], cam.eye, cam.C, cam.F, cam.cx, cam.cy)[0]; return (at) => (rear ? at < x : at > x); };

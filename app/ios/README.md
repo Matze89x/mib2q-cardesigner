@@ -6,6 +6,11 @@ a look with own menus takes minutes there. The app brings the page along, and th
 - **In the car:** start the Wi-Fi card's script, connect the phone to the car's Wi-Fi, enter the PIN in the app. From there it is as in the browser.
 - **Without the car:** build a look with the files from your backup, save the zip, and send it in the car from the Tools page.
 
+**Updates:** when it starts, the app asks GitHub for a newer version, shows it, and gets it with one tap (every file is compared with its checksum; if one does
+not arrive, everything stays as it is). That is the page with the designs, cars and the building, so nearly everything. iOS does not let an app replace
+itself: the few changes in the app's own code need it installed again, and the app says so then (`needs.txt` and `Web.app` in `Sources/Web.swift`: raise both
+when a page needs new Swift code).
+
 There are no Audi files in the app. It is not in the App Store: build it yourself with a Mac, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh

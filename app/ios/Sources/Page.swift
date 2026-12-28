@@ -2,14 +2,15 @@ import SwiftUI
 import WebKit
 
 /**
- * The customizer's page out of the app itself, at mmi://app/. That is why it is quick: Safari runs a page that comes from the car (http) without its
+ * The customizer's page out of the phone itself (Web.swift), at mmi://app/. That is why it is quick: Safari runs a page that comes from the car (http) without its
  * JavaScript compiler, and so would a web view here; a page of the app's own has it. What is not in the app (/original/, /look/, /install ...) goes to the car.
  */
 final class Files: NSObject, WKURLSchemeHandler {
     static let types = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "json": "application/json",
                         "woff2": "font/woff2", "png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml", "txt": "text/plain; charset=utf-8"]
-    private let root = Bundle.main.resourceURL!.appendingPathComponent("web").standardizedFileURL
+    private let root: URL                                    // of the version that was there when the page was opened
     private let disk = DispatchQueue(label: "files", attributes: .concurrent)
+    init(root: URL) { self.root = root }
     private var open: [ObjectIdentifier: URLSessionTask?] = [:]           // a task that was stopped must not be answered
 
     func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
@@ -66,7 +67,7 @@ struct Page: UIViewRepresentable {
 }
 
 final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    let files = Files(), leave: () -> Void
+    let files = Files(root: MainActor.assumeIsolated { Web.shared.folder }), leave: () -> Void
     private var saved: [ObjectIdentifier: URL] = [:]
     init(leave: @escaping () -> Void) { self.leave = leave }
 

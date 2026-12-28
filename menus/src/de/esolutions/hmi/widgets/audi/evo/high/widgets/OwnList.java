@@ -9,7 +9,7 @@ class OwnList {
     float mid = 261, up = 78, down = 54, step = 42, left = 68; int smallSize = 26, bigSize = 60; /* the same places as on the pages (OwnPage) */
     private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f };
     final int made = OwnTheme.now(); boolean flat, road; float grow = 1f; /* 0: the chosen line is no larger than the others */ float gap = 40; final IWrappedNode3D root; private final EALManager m; private final Object owner;
-    OwnLamps lamps; IWrappedNode3DImage bar; private IWrappedFont like; private final Map rows = new IdentityHashMap(); private int color, layer = 2; /* the words' */
+    OwnLamps lamps; de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController page; IWrappedNode3DImage bar; private IWrappedFont like; private final Map rows = new IdentityHashMap(); private int color, layer = 2; /* the words' */
     private static class Row { IWrappedNode3DText small, big, huge; IWrappedFont low, high; String text; float w1, hugeW; int hugeZ; IWrappedNode3D strip, on; IWrappedNode3DImage pic; int no; }
 
     OwnList(EALManager m, IWrappedNode3D parent, int index, String name, Object owner) {
@@ -139,21 +139,38 @@ class OwnList {
     private IWrappedNode3DImage put(String name, int index) { IWrappedNode3DImage n = image(name + ".png", HMIImage.PIXEL_FORMAT_RGBA8888, index); int[] p = OwnLamps.at(name); n.setPosition(p[0], p[1], 0f); return n; }
     // ---- Tunnel: every function is a frame of light round the way. The chosen one stands round the car, the next ones wait further on and come towards one with the knob
     private static final float MEET_X = 560f, MEET_Y = 182f, FAR = 9f, APART = 5f; private static final int FRAMES = 10; /* as in web/js/menus.js */
-    private final IWrappedNode3DImage[] frames = new IWrappedNode3DImage[FRAMES], distant = new IWrappedNode3DImage[FRAMES]; private IWrappedNode3DImage beam; private int[] at1, at2;
+    private final IWrappedNode3DImage[] frames = new IWrappedNode3DImage[FRAMES], distant = new IWrappedNode3DImage[FRAMES]; private IWrappedNode3DImage beam; private int[] at1, at2; private final int[][] at3 = new int[2][];
+    // the way goes on for a moment after the knob: thin frames and the marks on the road rush by, always forwards, and stand still again
+    private static final int STROKES = 7; private static final float ROLL = 520f; private final IWrappedNode3DImage[] own = new IWrappedNode3DImage[2], strokes = new IWrappedNode3DImage[2 * STROKES]; private float way0, goal = 7f, before = -1f; private long at; private boolean rolling, gone;
+    private void roll() {
+        long t = System.currentTimeMillis(); float dt = at == 0L ? 0f : Math.min(80f, t - at); at = t; way0 += (goal - way0) * (1f - (float) Math.exp(-dt / ROLL)); if (goal - way0 < .012f) way0 = goal; float f = way0 - (float) Math.floor(way0);
+        for (int i = 0; i < FRAMES; i++) frame(frames, distant, i, i - f, i == 0 ? .34f * Math.max(0f, 1f - 1.5f * f) * (f > 0f ? 1f : 0f) : .34f * (float) Math.sqrt(FAR / (FAR + APART * (i - f))) * Math.min(1f, FRAMES - 1f - i + f), 0xffb8ccdc);
+        for (int i = 0; i < STROKES; i++) { // each reaches from one metre before its middle to one behind it
+            float d = FAR + APART * (i + .5f - f), z = (1f / (d - 1f) - 1f / (d + 1f)) / (1f / (FAR - 1f) - 1f / (FAR + 1f)), k = 780f * (1f / (d + 1f) - z / (FAR + 1f)), seen = .5f * (float) Math.sqrt(FAR / d) * Math.min(1f, (STROKES - .5f - i + f) / 2f);
+            for (int e = 0; e < 2; e++) { int j = 2 * i + e; if (strokes[j] == null) strokes[j] = image("mark" + (e + 1) + ".png", HMIImage.PIXEL_FORMAT_RGBA8888, 2);
+                strokes[j].setScale(z, z, 1f); strokes[j].setPosition(MEET_X + at3[e][0] * z + (e == 0 ? -.95f : 3.35f) * k, MEET_Y + at3[e][1] * z + 1.74f * k, 0f); strokes[j].setOpacity(seen); }
+        }
+        beam.setOpacity(.72f + .28f * (float) Math.cos(2d * Math.PI * f)); // the frames' light runs over the paint
+        if (way0 >= goal || rolling || gone) return; de.audi.atip.hmi.event.EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) { way0 = goal; return; }
+        rolling = true; d.postEvent(new de.audi.atip.hmi.event.RunnableEvent(new Runnable() { public void run() { rolling = false; if (!gone) try { if (root.isVisible()) { roll(); page.triggerRepaint(); } else { way0 = goal; at = 0L; } } catch (Throwable t) { OwnTheme.say("the way stands still: " + t); gone = true; } } }), 33L);
+    }
+    /** a frame of light, d frames behind the chosen one's place */
+    private void frame(IWrappedNode3DImage[] near, IWrappedNode3DImage[] far, int i, float d, float seen, int c) {
+        float s = FAR / (FAR + APART * d); boolean big = s > .45f || far == null; if (big && near[i] == null) near[i] = image("frame.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2); if (!big && far[i] == null) far[i] = image("small.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2);
+        IWrappedNode3DImage on = big ? near[i] : far[i], off = far == null ? null : big ? far[i] : near[i]; if (off != null) off.setVisible(false); on.setVisible(seen > .01f); if (seen <= .01f) return;
+        int[] p = big ? at1 : at2; float z = big ? s : s / .32f; on.setScale(z, z, 1f); on.setPosition(MEET_X + p[0] * z, MEET_Y + p[1] * z, 0f); on.setOpacity(seen); on.setModulateColor(EALManager.createColorCode(c));
+    }
     private final List more = new ArrayList();
-    void tunnel() { way = TUNNEL; smallSize = 25; bigSize = 54; m.destroy(bar); bar = null; at1 = OwnLamps.at("frame"); at2 = OwnLamps.at("small"); shine = image("i_glow.png", HMIImage.PIXEL_FORMAT_RGBA8888, 1); size(shine, 380f, 230f); shine.setPosition(MEET_X - 190f, MEET_Y - 115f, 0f); shine.setOpacity(.6f); more.add(put("car", 3)); beam = put("beam", 4); }
-    private static final float[] TUNNEL_Y = { 0f, -60f, -94f, -120f, -140f }, TUNNEL_Z = { 0f, 25f, 19f, 15f, 12f }, TUNNEL_SEEN = { 1f, .66f, .42f, .24f, 0f };
+    void tunnel() { way = TUNNEL; smallSize = 25; bigSize = 54; m.destroy(bar); bar = null; at1 = OwnLamps.at("frame"); at2 = OwnLamps.at("small"); at3[0] = OwnLamps.at("mark1"); at3[1] = OwnLamps.at("mark2"); shine = image("i_glow.png", HMIImage.PIXEL_FORMAT_RGBA8888, 1); size(shine, 380f, 230f); shine.setPosition(MEET_X - 190f, MEET_Y - 115f, 0f); shine.setOpacity(.6f); more.add(put("car", 3)); beam = put("beam", 4); }
+    private static final float[] TUNNEL_Y = { 0f, 54f, 90f, 118f, 140f }, TUNNEL_Z = { 0f, 25f, 19f, 15f, 12f }, TUNNEL_SEEN = { 1f, .66f, .42f, .24f, 0f };
     private void tunnel(RedrawContextHigh rc, List all, float here, boolean locking) {
         int k = all.size(); if (k == 0) return; float h = Math.max(0f, Math.min(k - 1f, here)); int lo = (int) h, hi = Math.min(k - 1, lo + 1); light = OwnHalo.mix(color(rc, entry(all, lo)), color(rc, entry(all, hi)), h - lo); int q = EALManager.createColorCode(light); shine.setModulateColor(q); beam.setModulateColor(q);
-        for (int i = 0; i < FRAMES; i++) { // the first one is the one that is leaving
-            float d = i + lo - h, s = FAR / (FAR + APART * d), near = Math.max(0f, 1f - Math.abs(d)), seen = d < 0f ? Math.max(0f, 1f + d * 1.25f) : .34f * (float) Math.sqrt(s) * Math.min(1f, FRAMES - 1f - d) + .66f * near; boolean big = s > .45f; int c = d < 0f ? color(rc, entry(all, lo)) : OwnHalo.mix(0xffb8ccdc, lo + i < k ? color(rc, entry(all, lo + i)) : light, near);
-            if (big && frames[i] == null) frames[i] = image("frame.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2); if (!big && distant[i] == null) distant[i] = image("small.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2);
-            IWrappedNode3DImage on = big ? frames[i] : distant[i], off = big ? distant[i] : frames[i]; if (off != null) off.setVisible(false); on.setVisible(seen > .01f); if (seen <= .01f) continue;
-            int[] at = big ? at1 : at2; float z = big ? s : s / .32f; on.setScale(z, z, 1f); on.setPosition(MEET_X + at[0] * z, MEET_Y + at[1] * z, 0f); on.setOpacity(seen); on.setModulateColor(EALManager.createColorCode(c));
-        }
-        for (int n = 0; n < k; n++) { // the names come the same way
+        // the chosen function's frame, and the one that comes for it or goes
+        float f = h - lo; frame(own, null, 0, -f, Math.max(0f, 1f - 1.25f * f), color(rc, entry(all, lo))); if (f > 0f) frame(own, null, 1, 1f - f, f, color(rc, entry(all, hi))); else if (own[1] != null) own[1].setVisible(false);
+        if (before >= 0f && Math.abs(h - before) > .001f) goal = Math.min(way0 + 12f, goal + 4f * Math.abs(h - before)); else goal = (float) Math.ceil(goal - .001f); before = h; if (!rolling) roll();
+        for (int n = 0; n < k; n++) { // the next ones below, as in all lists
             float d = n - here, a = Math.abs(d); if (d <= -2f || d >= TUNNEL_Y.length - 1) continue; AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); Row r = words(s); if (r == null) continue; float most = Math.min(bigSize, smallSize * 262f / Math.max(1f, r.w1)), y, z, seen;
-            if (d >= 0f) { y = between(TUNNEL_Y, d); z = d < 1f ? most + (TUNNEL_Z[1] - most) * d : between(TUNNEL_Z, d); seen = between(TUNNEL_SEEN, d); } else { y = 60f * Math.min(1f, a) + 40f * Math.max(0f, a - 1f); z = most + (24f - most) * Math.min(1f, a); seen = a < 1f ? 1f - .65f * a : .35f * (2f - a); }
+            if (d >= 0f) { y = between(TUNNEL_Y, d); z = d < 1f ? most + (TUNNEL_Z[1] - most) * d : between(TUNNEL_Z, d); seen = between(TUNNEL_SEEN, d); } else { y = -58f * Math.min(1f, a) - 36f * Math.max(0f, a - 1f); z = most + (24f - most) * Math.min(1f, a); seen = a < 1f ? 1f - .65f * a : .35f * (2f - a); }
             show(s, r, z, 60f, 262f + y, seen, locking, a < .5f);
         }
     }
@@ -177,7 +194,7 @@ class OwnList {
         for (Iterator i = rows.values().iterator(); i.hasNext();) { Row r = (Row) i.next(); gone(r); m.destroy(r.small); m.destroy(r.big); m.destroy(r.huge); }
         for (int i = 0; i < dots.length; i++) m.destroy(dots[i]);
         for (int i = 0; i < views.length; i++) { m.destroy(views[i]); m.destroy(ons[i]); }
-        for (int i = 0; i < parts.length; i++) { m.destroy(parts[i]); m.destroy(cuts[i]); } for (int i = 0; i < FRAMES; i++) { m.destroy(frames[i]); m.destroy(distant[i]); } m.destroy(rule); m.destroy(tick); m.destroy(beam); for (int i = 0; i < more.size(); i++) m.destroy((IWrappedNode3DImage) more.get(i));
+        for (int i = 0; i < parts.length; i++) { m.destroy(parts[i]); m.destroy(cuts[i]); } gone = true; for (int i = 0; i < FRAMES; i++) { m.destroy(frames[i]); m.destroy(distant[i]); } for (int i = 0; i < strokes.length; i++) m.destroy(strokes[i]); m.destroy(own[0]); m.destroy(own[1]); m.destroy(rule); m.destroy(tick); m.destroy(beam); for (int i = 0; i < more.size(); i++) m.destroy((IWrappedNode3DImage) more.get(i));
         if (halo != null) halo.drop(); m.destroy(shine); rows.clear(); m.destroy(bar); m.destroy(root);
     }
     /** the MMI only hands out the entries its ring has room for: from one of them the view's start is known, the others follow */

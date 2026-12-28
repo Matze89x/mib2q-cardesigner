@@ -390,8 +390,12 @@ function menusReady({ pictures: made, places, error }) {
       const s = 9 / (9 + 5 * i), n = s > 0.45 ? 'k_frame' : 'k_small', z = s > 0.45 ? s : s / 0.32, [x, y] = places[n];
       g.save(); g.translate(560 + x * z, 182 + y * z); g.scale(z, z); g.globalAlpha = i ? 0.34 * Math.sqrt(s) * Math.min(1, 9 - i) : 1; put(made[n], 0, 0, i ? [184, 204, 220] : colour); g.restore();
     }
+    for (let i = 6; i >= 0; i--) for (const [n, z] of [['k_mark1', -0.95], ['k_mark2', 3.35]]) {          // as OwnList.roll, standing still
+      const d = 9 + 5 * (i + 0.5), s = (1 / (d - 1) - 1 / (d + 1)) / (1 / 8 - 1 / 10), k = 780 * (1 / (d + 1) - s / 10), [x, y] = places[n];
+      g.save(); g.translate(560 + x * s + z * k, 182 + y * s + 1.74 * k); g.scale(s, s); g.globalAlpha = 0.5 * Math.sqrt(9 / d) * Math.min(1, (6.5 - i) / 2); put(made[n]); g.restore();
+    }
     put(made.k_car, ...places.k_car); put(made.k_beam, ...places.k_beam, colour); g.fillStyle = '#fff';
-    word(first, 60, 262, 54, 1); rest.slice(0, 3).forEach((s, i) => word(s, 60, 262 - [60, 94, 120][i], [25, 19, 15][i], [0.66, 0.42, 0.24][i]));
+    word(first, 60, 262, 54, 1); rest.slice(0, 3).forEach((s, i) => word(s, 60, 262 + [54, 90, 118][i], [25, 19, 15][i], [0.66, 0.42, 0.24][i]));
   }
   else if (letter === 'l') {          // as OwnList.above
     const colour = [245, 5, 55]; shine(g, 830, 230, 310, 150, colour, 0.15); for (const n of ['l_menu_tail', 'l_menu_low']) if (made[n]) put(made[n], ...places[n]);

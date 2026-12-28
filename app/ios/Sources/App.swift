@@ -13,6 +13,8 @@ struct Start: View {
     @State private var asking = false
     @State private var trouble: String?
     @FocusState private var typing: Bool
+    @ObservedObject private var web = Web.shared
+    private var busy: Bool { if case .loading = web.state { true } else { false } }          // the page is just being replaced
 
     var body: some View {
         if let place {
@@ -27,6 +29,7 @@ struct Start: View {
         } else {
             start
             #if DEBUG
+                .onAppear { if ProcessInfo.processInfo.environment["AT_HOME"] != nil { place = .home } }
                 .onAppear { if let p = ProcessInfo.processInfo.environment["PIN"], pin.isEmpty { address = ProcessInfo.processInfo.environment["ADDRESS"] ?? address; pin = p; connect() } }      // for tests in the simulator
             #endif
         }
@@ -36,6 +39,7 @@ struct Start: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("MMI car customizer").font(.largeTitle.bold()).padding(.top, 40)
+                Newer()
                 VStack(alignment: .leading, spacing: 14) {
                     Text("In the car").font(.title2.bold())
                     Text("Start the script on the MMI, connect the phone to the car's Wi-Fi, and enter the PIN that the MMI shows.").foregroundStyle(.secondary)
@@ -45,13 +49,14 @@ struct Start: View {
                     }.foregroundStyle(.secondary)
                     if let trouble { Text(trouble).foregroundStyle(.orange).accessibilityIdentifier("trouble") }
                     Button(action: connect) { HStack { if asking { ProgressView().tint(.black) }; Text("Connect").bold() }.frame(maxWidth: .infinity).padding(.vertical, 6) }
-                        .buttonStyle(.borderedProminent).foregroundStyle(.black).disabled(pin.count != 4 || asking)
+                        .buttonStyle(.borderedProminent).foregroundStyle(.black).disabled(pin.count != 4 || asking || busy)
                 }.card()
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Without the car").font(.title2.bold())
                     Text("Build a look at home with the files from your own backup. In the car, send it from the Tools page.").foregroundStyle(.secondary)
-                    Button { place = .home } label: { Text("Open the customizer").bold().frame(maxWidth: .infinity).padding(.vertical, 6) }.buttonStyle(.bordered)
+                    Button { place = .home } label: { Text("Open the customizer").bold().frame(maxWidth: .infinity).padding(.vertical, 6) }.buttonStyle(.bordered).disabled(busy)
                 }.card()
+                Current().card()
             }.padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity)
         }.background(Color.ground.ignoresSafeArea()).scrollDismissesKeyboard(.interactively)
     }
@@ -67,7 +72,7 @@ struct Start: View {
     }
 }
 
-private extension View {
+extension View {
     func card() -> some View { padding(18).background(Color.panel, in: RoundedRectangle(cornerRadius: 18)) }
     func box() -> some View { padding(13).background(Color.ground, in: RoundedRectangle(cornerRadius: 10)) }
 }
