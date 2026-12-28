@@ -11,6 +11,9 @@ not arrive, everything stays as it is). That is the page with the designs, cars 
 itself: the few changes in the app's own code need it installed again, and the app says so then (`needs.txt` and `Web.app` in `Sources/Web.swift`: raise both
 when a page needs new Swift code).
 
+**The Wi-Fi card** no longer has to be updated by itself: the app brings the card's files of its own version along (`web/data/card.json`), and when it is newer than
+the card, they go to the MMI together with the next look, without the internet. A card from before v1.9-beta23 has to be updated once with the button on the page.
+
 There are no Audi files in the app. It is not in the App Store: build it yourself with a Mac, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh

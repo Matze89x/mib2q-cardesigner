@@ -3,6 +3,7 @@
 # Make a release: write release_notes/v1.1.md (first line: one-line summary, then the notes; the install
 # section is added by tools/release_notes.sh), commit it, merge develop into main, then there  git tag v1.1 && git push origin v1.1
 # New things go on the branch develop, main has what is finished.
+# Before the tag: node tools/make_card_json.mjs v1.5-beta1 (web/data/card.json, what the app puts on a card), and commit it.
 # A test version: git tag v1.5-beta1 and so on, on develop. It takes the notes of v1.5.md and becomes a pre-release, which cards only get
 # offered with "Offer test versions" switched on.
 name: release
@@ -39,6 +40,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: The card in the app is of this version
+        run: node tools/make_card_json.mjs --check "$GITHUB_REF_NAME"
       - name: Build the zips
         run: tools/make_release.sh "$GITHUB_REF_NAME" dist
       - name: Release notes

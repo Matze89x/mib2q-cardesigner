@@ -296,6 +296,7 @@ PKG=$D/a4carmenu
 CARD=${D%/mod}
 MODE=$(cat "$PKG/MODE" 2>/dev/null) || MODE=
 case $MODE in *wifi*) MODE=wifi ;; *restore*) MODE=restore ;; *install*) MODE=install ;; *backup*) MODE=backup ;; *) MODE= ;; esac
+GO=${A4_GO:-}; unset A4_GO       # MODE wifi: goes on with an order from before the card's update
 
 # The card may be mounted read-only: remount the mount point that holds it.
 # Subshell: a failed redirection prints an error (and can end the shell) otherwise.
@@ -343,7 +344,7 @@ restart_mmi() {
 
 BK=$CARD/a4carmenu_backup
 STAT=$CARD/a4carmenu_status.txt         # MODE wifi: which file is Audi's and which is ours, for the Tools page
-[ "$MODE" = wifi ] && ( : > "$STAT" ) 2>/dev/null
+[ "$MODE" = wifi ] && [ -z "$GO" ] && ( : > "$STAT" ) 2>/dev/null
 stat() { [ "$MODE" = wifi ] && ( echo "$*" >> "$STAT" ) 2>/dev/null; return 0; }
 INSTALLED=$BK/installed_sha256.txt      # "NAME SHA256" of every file this card installed
 
@@ -456,7 +457,7 @@ if [ "$MODE" = wifi ]; then
         if grep "_$c " "$INSTALLED" >/dev/null 2>&1; then START="$START $c"; fi
     done
 fi
-if [ "$MODE" = backup ] || [ "$MODE" = wifi ]; then
+if [ "$MODE" = backup ] || [ "$MODE" = wifi ] && [ -z "$GO" ]; then
     rm -f "$BK/left_out.txt" 2>/dev/null
     good=; bad=; other=
     for c in $CARS; do [ -f "$TDIR/CARMENU_$c.kzb" ] && other=1; done
@@ -505,10 +506,11 @@ fi
 # originals). Then this script goes on as for install or restore, with all the checks below.
 if [ "$MODE" = wifi ]; then
     [ -f "$PKG/server.py" ] && [ -f "$PKG/web/index.html" ] || fail "this is not the Wi-Fi card (mod/a4carmenu/web is missing)"
+    L=$CARD/a4carmenu_look
+    if [ -z "$GO" ]; then       # else the look is there already, and the card has just got its new version
     addr() { ${A4_IFCONFIG:-ifconfig} "$1" 2>/dev/null | while read -r a b rest; do [ "$a" = inet ] && { echo "$b"; break; }; done; }
     IP=$(addr uap0)
     [ -n "$IP" ] || fail "the MMI's Wi-Fi hotspot is off: switch it on, connect the phone and run this again"
-    L=$CARD/a4carmenu_look
     mkdir -p "$L" && rm -f "$L"/* && can_write "$L" || fail "the card cannot be written"
     # leaving the engineering menu does not end this script: one that still runs sees another number here and makes room
     echo $$ > "$L/server.on"
@@ -534,12 +536,16 @@ if [ "$MODE" = wifi ]; then
     n=; [ -f "$L/server.on" ] && read -r n < "$L/server.on"
     [ "$n" = $$ ] || { say "The script was started again: this one ends."; exit 0; }      # what is in $L now belongs to the new one
     rm -f "$L/shots.on" "$L/server.on"
+    fi
     MODE=; new=
     [ -f "$L/order.txt" ] && while read -r k a b; do
         case $k in CAR) new=$a ;; DO) [ "$b" = end ] && MODE=$a ;; BSHA) BSHA=$b ;; MENUSHA) MENUSHA=$b ;; OWNSHA) OWNSHA=$b ;; esac
     done < "$L/order.txt"
     case $MODE in
-        install) LOOK=$L ;;
+        install) LOOK=$L
+            # the phone has sent a newer version of this card along: first that, then this look with the new script. Whether it works or not, it goes on
+            # from the start of the file, for the same reason as below
+            if [ -f "$L/update.txt" ]; then cp "$PKG/update.sh" "$L/update.sh"; say "--- update of the card"; /bin/sh "$L/update.sh" "$CARD" "$mp" || say "The look is installed with the version that is there."; rm -f "$L/update.txt"; flush; A4_GO=1; export A4_GO; exec /bin/sh "$D/custom.sh"; fi ;;
         restore) ;;
         update)     # a new version of this script: a copy of update.sh changes it, then it starts again
             cp "$PKG/update.sh" "$L/update.sh" 2>/dev/null || fail "the card cannot be written"

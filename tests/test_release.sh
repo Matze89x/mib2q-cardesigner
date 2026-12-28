@@ -54,6 +54,8 @@ check "test version: its own zips" "$(grep -c 'a4carmenu-sd-card-v1.4-beta2.zip'
 "$ROOT/tools/release_notes.sh" v0.0-missing o/r "$T/notes" >/dev/null 2>&1; check "notes missing" $? 1
 for f in "$ROOT"/web/js/*.js; do node --check "$f" 2>/dev/null; check "node --check ${f##*/}" $? 0; done
 
+if command -v node >/dev/null; then node "$ROOT/tools/make_card_json.mjs" --check; check "card.json is up to date" $? 0; fi
+
 for sh in $SHELLS; do
     command -v "$sh" >/dev/null || continue
     python3 "$ROOT/tests/test_wifi.py" "$(command -v "$sh")"; check "$sh Wi-Fi card" $? 0

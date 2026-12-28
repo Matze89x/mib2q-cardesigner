@@ -2,7 +2,7 @@
 import { buildParts, capTable, DEFAULTS, driveShine, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
-import { cardVersion, findUpdate, IN_CAR, install, original, restore, update as updateCard, watchPin } from './car.js';
+import { APP, cardNews, cardVersion, findUpdate, IN_CAR, install, original, restore, ownCard, update as updateCard, updateFromApp, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
 import { DESIGNS, LAMPS, PAGES, LETTERS, lettering, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
@@ -14,7 +14,7 @@ import { greyOf } from './raster.js';
 import { driveFloor, Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
 import { BUMPERS } from './bumpers.js';
-import { isBeta } from './versions.js';
+import { isBeta, newer } from './versions.js';
 import { RIMS } from './rims.js';
 import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 
@@ -718,6 +718,7 @@ async function putBack() {
 let looked = 0;
 /** a newer release on GitHub? The phone can put it on the card. Test versions only with the switch on (a card with one has it on) */
 async function lookForUpdate() {
+  if (APP) return offerOwn();
   const kept = localStorage.getItem('a4carmenu.betas'), n = ++looked;
   $('online').textContent = 'Looking for updates …'; $('update').hidden = true;
   const { online, card, latest } = await findUpdate(kept ? kept === 'yes' : isBeta(await cardVersion()));
@@ -728,10 +729,25 @@ async function lookForUpdate() {
   $('updateText').textContent = `${latest}${isBeta(latest) ? ', a test version,' : ''} is there, this card has ${card}. Your phone downloads it and puts it on the SD card in the car. Your look on the MMI stays as it is.`;
   $('updateNotes').href = `https://github.com/wrngwrld/mmi-car-customizer/releases/tag/${latest}`;
   $('update').hidden = false;
+  updateButton(latest, (say) => updateCard(latest, say));
+}
+/** in the app: the card's next version is in it, no internet needed. It goes along with the next look, or by itself with the button */
+async function offerOwn() {
+  document.querySelector('.betas').hidden = true;          // the app has that switch itself
+  const { card, mine, latest, along } = await cardNews();
+  $('online').textContent = !card ? '' : `Version on the card: ${card}. ` + (latest ? `The app brings ${latest} along.` : newer(card, mine) ? `This app has ${mine}: update it on its first screen.` : 'It is up to date.');
+  if (!latest) return;
+  $('updateText').textContent = along ? `The card gets ${latest} by itself with the next look you install. It has ${card} now.`
+    : `This card has ${card}, the app brings ${latest} along. Update the card once: from then on it gets new versions by itself, together with a look.`;
+  $('updateNotes').href = `https://github.com/wrngwrld/mmi-car-customizer/releases/tag/${latest}`;
+  $('updateGo').textContent = along ? 'Update it now' : 'Update the card'; $('update').hidden = false;
+  updateButton(latest, updateFromApp);
+}
+function updateButton(latest, go) {
   $('updateGo').onclick = async () => {
     $('updateGo').disabled = true;
     try {
-      await updateCard(latest, (s) => { $('updateGo').textContent = s; });
+      await go((s) => { $('updateGo').textContent = s; });
       $('updateGo').hidden = true;
       $('updateText').textContent = `${latest} is on its way to the card. The MMI then shows a new PIN, and this page asks for it.`;
     } catch (e) {
@@ -787,7 +803,7 @@ async function build() {
       say('Sent.');
       return;
     }
-    const get = async (p) => { const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
+    const get = async (p) => { if (APP) return (await ownCard()).scripts[p]; const r = await fetch('../sd_package/mod/' + p); if (!r.ok) throw new Error('cannot read sd_package/mod/' + p); return r.text(); };
     const zip = makeZip({
       commandSh: await get('command.sh'), customSh: customScript(await get('custom.sh'), m.id, shas, summary(m, o), bootSha, menuSha, ownSha),
       sha256Py: await get('a4carmenu/sha256.py'), originals, built, boot, menu, own, optionsJson: JSON.stringify(o, null, 1),

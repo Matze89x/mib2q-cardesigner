@@ -275,6 +275,13 @@ async function car() {
   check('the bar shows the car that was chosen last', !await p.$eval('#loadBar', (e) => e.hidden));
   await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('its originals are in the backup', ['CARMENU', 'MAINWIZARD', 'MEKKA_COMPASS', 'OPS'].every((n) => sha(readFileSync(join(dirs.backup, n + '_AU276.kzb'))) === sha(readFileSync(`${ROOT}files/${n}_AU276.orig.kzb`))));
+  // the same page inside the app, which is newer than the card: the card's update goes along with the look
+  const older = async (v) => { writeFileSync(join(dirs.card, 'mod/a4carmenu/VERSION'), v + '\n'); await p.reload(); await p.waitForFunction(() => window.a4 && !document.getElementById('update').hidden, { timeout: 60000 }); return p.text('updateText'); };
+  cpSync(ROOT + 'web/data/card.json', join(dirs.card, 'mod/a4carmenu/web/data/card.json'));                 // on the phone, not on the card
+  const asApp = await p.evaluateOnNewDocument(() => { const get = window.fetch; window.fetch = async (u, o) => { const r = await get(u, o); return u === 'data/card.json' ? new Response(JSON.stringify({ ...await r.json(), version: 'v9.9' })) : r; }; });
+  await p.goto(`http://mmi.test:${port}/web/index.html?car&app`);
+  check('app: a card from before has to be updated once', /Update the card once/.test(await older('v1.9-beta22')) && await p.$eval('.betas', (e) => e.hidden));
+  check('app: a newer card gets it with the look', /by itself with the next look/.test(await older('v1.9-beta23')), await p.text('updateText'));
   // an A3 whose parking aid belongs to another mod: it stays, the other screens get the look
   writeFileSync(join(dirs.unit, 'OPS_AU373.kzb'), "another mod's");
   await p.select('#model', 'AU373'); await p.waitForFunction(() => /^Parking aid: changed by another mod/.test(document.getElementById('carState').textContent)); await p.ready();
@@ -284,6 +291,10 @@ async function car() {
   check("another mod's file: sent", !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
   await ended;
   const part = readFileSync(join(dirs.look, 'order.txt'), 'utf8');
+  { const list = existsSync(join(dirs.look, 'update.txt')) ? readFileSync(join(dirs.look, 'update.txt'), 'utf8').trim().split('\n').map((l) => l.split(' ')) : [], of = JSON.parse(readFileSync(ROOT + 'web/data/card.json', 'utf8'));
+    check('app: the whole card has arrived with the look', list.length === of.files.length + Object.keys(of.scripts).length && readFileSync(join(dirs.look, 'version.txt'), 'utf8') === 'v9.9\n'
+      && list.every(([n, h]) => sha(readFileSync(join(dirs.look, n))) === h) && of.files.every(([f, to]) => list.find((l) => l[2] === to)?.[1] === sha(readFileSync(`${ROOT}web/${f}`))) && list.find((l) => l[2] === 'custom.sh')[1] === sha(readFileSync(ROOT + 'sd_package/mod/custom.sh')), list.length); }
+  await p.removeScriptToEvaluateOnNewDocument(asApp.identifier);
   check("another mod's file: not in the order", part.startsWith('CAR AU373') && part.trim().endsWith('DO install end') && (part.match(/^MSHA /gm) || []).length === 3 && !part.includes('OPS'), part);
   out = ''; server = start(); server.stdout.on('data', (d) => { out += d; }); ended = new Promise((ok) => server.on('exit', ok));
   while (!/PIN: \d+/.test(out)) await wait(100);

@@ -2,12 +2,15 @@
 // and the finished look goes back to it, where the installer takes over.
 
 import { MODELS } from './models.js';
-import { choose } from './versions.js';
+import { choose, newer } from './versions.js';
 import { sha256 } from './pack.js';
 import { strFromU8, unzipSync } from '../vendor/fflate.js';
 
 /** opened from the MMI? */
 export const IN_CAR = typeof location !== 'undefined' && new URLSearchParams(location.search).has('car');
+
+/** the page inside the iPhone app: it has all of itself on the phone, and what else belongs on a card (data/card.json). ?app: for tests */
+export const APP = typeof location !== 'undefined' && (location.protocol === 'mmi:' || new URLSearchParams(location.search).has('app'));
 
 /** started again on the MMI, the script has a new PIN and does not know this page any more: back to where the PIN is entered.
  *  Asks every few seconds while the page is to be seen, and at once when one comes back to it */
@@ -49,8 +52,12 @@ export async function original(name, progress = () => {}) {
 /** sends the look and starts the installer. files: [[name, bytes, sha256]]; left: names of the files that belong to another mod
  *  and stay; progress(sent, all) in bytes */
 export async function install(car, files, left, progress) {
-  const all = files.reduce((n, [, b]) => n + b.length, 0);
+  const news = APP ? await cardNews().catch(() => null) : null, card = news?.latest && news.along ? await ownFiles().catch(() => []) : [];
+  const size = card.reduce((n, [, b]) => n + b.length, 0), all = files.reduce((n, [, b]) => n + b.length, size);
   let sent = 0;
+  // the app is newer than the card: the card's update goes along. If it does not arrive, the look is installed all the same
+  if (card.length) try { await send(news.latest, card, () => {}, '/update/keep', (n) => progress(n, all)); } catch (e) { console.warn(e.message); }
+  sent = size;
   for (const [name, bytes, sha] of files) {
     let answer;
     for (let attempt = 0; answer !== sha; attempt++) {                       // the MMI answers with the checksum of what arrived
@@ -142,16 +149,36 @@ export async function readLook(zip) {
   return { car: cars[0], left, files: await Promise.all(mine.map(async ([n, b]) => [n, b, await sha256(b)])) };
 }
 
-/** sends a version to the card and has it put in place. files: [[place in mod/, bytes]] */
-export async function send(version, files, progress) {
+// ---- the app brings the card's next version along
+const WITH_LOOK = 'v1.9-beta23';                                             // since then a card takes its update together with a look
+let own;
+export const ownCard = () => (own ??= fetch('data/card.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
+/** {card, mine, latest, along}: the versions of the card and of this app; latest: the app's, if the card is older; along: the card can take it together with a look */
+export async function cardNews() {
+  const [card, mine] = await Promise.all([cardVersion(), ownCard()]), v = mine?.version || '';
+  return { card, mine: v, latest: card && newer(v, card) ? v : null, along: !newer(WITH_LOOK, card) };
+}
+async function ownFiles() {
+  const { files, scripts } = await ownCard();
+  return [...Object.entries(scripts).map(([to, text]) => [to, new TextEncoder().encode(text)]), ...await Promise.all(files.map(async ([from, to]) => {
+    const r = await fetch(from); if (!r.ok) throw new Error(`${from} is missing in the app`); return [to, new Uint8Array(await r.arrayBuffer())];
+  }))];
+}
+/** only the card's update, out of the app */
+export const updateFromApp = async (progress) => send((await ownCard()).version, await ownFiles(), progress);
+
+/** sends a version to the card and has it put in place, or keeps it for the look that follows (/update/keep). files: [[place in mod/, bytes]]; bytes(sent) */
+export async function send(version, files, progress, where = '/update', bytesSent = () => {}) {
+  let before = 0;
   for (const [i, [to, bytes]] of files.entries()) {
     progress(`Sending ${i + 1} of ${files.length} to the MMI`);
     const sha = await sha256(bytes);
     let answer;
     for (let attempt = 0; answer !== sha; attempt++) {
       if (attempt === 3) throw new Error(`${to} did not arrive (${answer}). The card is unchanged.`);
-      answer = await put('/update/' + i, bytes, () => {}).catch((e) => e.message);
+      answer = await put('/update/' + i, bytes, (n) => bytesSent(before + n)).catch((e) => e.message);
     }
+    before += bytes.length;
   }
-  await order('/update', [version, ...files.map(([to], i) => `${i} ${to}`)].join('\n'));
+  await order(where, [version, ...files.map(([to], i) => `${i} ${to}`)].join('\n'));
 }

@@ -339,8 +339,9 @@ def order(c, what, q):
     return True
 
 
-def update(c, text):
-    """a new version of the script and the page. text: the version, then "NUMBER PLACE" for every file; True: done"""
+def update(c, text, now=True):
+    """a new version of the script and the page. text: the version, then "NUMBER PLACE" for every file; True: done.
+    now=False: it waits for the look that comes next, custom.sh puts both in place"""
     lines = text.split('\n')
     version = lines[0]
     out = []
@@ -355,11 +356,11 @@ def update(c, text):
     if not plain(version) or 'custom.sh' not in places or 'a4carmenu/server.py' not in places or 'a4carmenu/web/index.html' not in places:
         reply(c, '400 Bad Request', 'not a whole version')
         return False
-    for name, text in (('update.txt', '\n'.join(out) + '\n'), ('version.txt', version + '\n'), ('order.txt', 'DO update end\n')):
+    for name, text in (('update.txt', '\n'.join(out) + '\n'), ('version.txt', version + '\n')) + ((('order.txt', 'DO update end\n'),) if now else ()):
         f = open(LOOK + '/' + name, 'w')
         f.write(text)
         f.close()
-    say('order from the phone: update to ' + version)
+    say(('order from the phone: update to ' if now else 'received: the card\'s update to ') + version)
     try:
         reply(c, '200 OK', 'ok')
     except Gone:
@@ -512,6 +513,8 @@ def handle(c):
         take(c, path[7:], rest, size)
     elif method == 'POST' and path == '/update':
         return update(c, body(c, rest, size, 20000))
+    elif method == 'POST' and path == '/update/keep':         # since v1.9-beta23
+        update(c, body(c, rest, size, 20000), False)
     elif path == '/tools' or path[:7] == '/tools/':
         return tools(c, method, path[6:], rest, size)
     elif method == 'POST' and path in ('/install', '/restore'):

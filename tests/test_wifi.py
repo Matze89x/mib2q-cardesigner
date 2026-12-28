@@ -102,7 +102,7 @@ st, h = s.login()
 check('right PIN', st == 303 and h['Location'] == '/web/index.html?car' and 'HttpOnly' in h['Set-Cookie'] and 'SameSite=Strict' in h['Set-Cookie'], st)
 LIST = [x.split() for x in open(ROOT + '/wifi_card/files.txt') if x[0] != '#']
 PAGE = [to[14:] for _, to in LIST if to.startswith('a4carmenu/web/')]
-have = sorted(os.path.relpath(os.path.join(d, f), ROOT + '/web') for d, _, fs in os.walk(ROOT + '/web') for f in fs if f[0] != '.')
+have = sorted(os.path.relpath(os.path.join(d, f), ROOT + '/web') for d, _, fs in os.walk(ROOT + '/web') for f in fs if f[0] != '.' and f != 'card.json')          # card.json: only for the app
 check('files.txt has the whole page', sorted(PAGE) == have, set(PAGE) ^ set(have))
 for name in PAGE:
     st, d, h = s.ask('GET', '/web/' + name + '?x')
@@ -202,6 +202,15 @@ newer = dict(new_files, **{'a4carmenu/web/js/new.js': b'// new', 'custom.sh': ne
 rc, said = updated(newer)
 now = tree(UP + '/mod')
 check('update: in place', rc == 0 and all(now[p] == d for p, d in newer.items()) and now['a4carmenu/VERSION'] == b'v9.9\n' and now['a4carmenu/MODE'] == b'wifi\n', said)
+# an update that waits for the look: the server goes on, and custom.sh finds the list
+s = Server()
+s.login()
+for i, d in enumerate(newer.values()):
+    s.ask('PUT', '/update/%d' % i, d)
+wanted = '\n'.join(['v9.9'] + ['%d %s' % x for x in enumerate(newer)])
+check('update with a look: refused when not whole', s.ask('POST', '/update/keep', 'v9.9\n0 command.sh')[0] == 400 and not os.path.exists(LOOK + '/update.txt') and s.p.poll() is None)
+check('update with a look: kept, no order yet', s.ask('POST', '/update/keep', wanted)[:2] == (200, b'ok') and s.p.poll() is None and len(open(LOOK + '/update.txt').read().split('\n')) == len(newer) + 1 and not os.path.exists(LOOK + '/order.txt'))
+s.stop()
 check('update: the old version is kept', {k: v for k, v in first.items() if k != 'a4carmenu/MODE'} == tree(UP + '/a4carmenu_previous'))
 
 # the Tools page: status, logs, screenshots (with a stand-in for the MMI's display tool), restart
@@ -375,6 +384,35 @@ if os.path.exists(AUDI + 'OPS_AU492.orig.kzb'):
     s.ask('POST', '/tools/restart', '')
     check('script: restart', p.wait(20) == 0 and open(T + '/restarts').read() == 'x\n' and 'Nothing was sent' not in open(T + '/said').read(), open(T + '/said').read()[-500:])
     check('script: files as before', all(open('%s/%s_AU492.kzb' % (unit, f), 'rb').read() == open('%s%s_AU492.orig.kzb' % (AUDI, f), 'rb').read() for f in FILES))
+    # the app is newer than the card: its update comes with the look. First the card, then the look with the new script, without a new PIN
+    def both(version, change, look):
+        global s
+        out = T + '/said3'
+        p = subprocess.Popen([SHELL, T + '/card/mod/custom.sh'], env=env, stdout=open(out, 'w'), stderr=subprocess.STDOUT)
+        until(lambda: 'Stops by itself' in open(out).read(), 60)
+        s.cookie, s.pin = '', re.search(r'PIN: (\d{4})', open(out).read())[1]
+        s.login()
+        files = dict({to: open(T + '/card/mod/' + to, 'rb').read() for _, to in LIST}, **change)
+        for i, d in enumerate(files.values()):
+            s.ask('PUT', '/update/%d' % i, d)
+        s.ask('POST', '/update/keep', '\n'.join([version] + ['%d %s' % x for x in enumerate(files)]))
+        for f in FILES:
+            s.ask('PUT', '/look/%s_AU492.mod.kzb' % f, look[f])
+        st = s.ask('POST', '/install', 'car=AU492&boot=0')[0]
+        p.wait(90)
+        return st, open(out).read()
+
+    looks = [{f: bytes([k]) * os.path.getsize('%s%s_AU492.orig.kzb' % (AUDI, f)) for f in FILES} for k in (1, 2)]
+    there = lambda look: all(open('%s/%s_AU492.kzb' % (unit, f), 'rb').read() == look[f] for f in FILES)
+    script = open(T + '/card/mod/custom.sh', 'rb').read()
+    new_script = script.replace(b'say "--- $MODE: $LABEL', b'echo "I AM THE NEW ONE"; say "--- $MODE: $LABEL')
+    os.remove(T + '/restarts')
+    st, said = both('v9.9', {'custom.sh': new_script}, looks[0])
+    check('update with a look: card, then look', st == 200 and 'Updated to v9.9' in said and 'I AM THE NEW ONE' in said and said.count('PIN:') == 1 and open(T + '/card/mod/a4carmenu/VERSION').read() == 'v9.9\n', said[-900:])
+    check('update with a look: installed, one restart', there(looks[0]) and open(T + '/restarts').read() == 'x\n' and not os.path.exists(T + '/card/a4carmenu_status.txt'), said[-900:])
+    st, said = both('v9.10', {'custom.sh': b'#!/bin/sh\nif then\n'}, looks[1])
+    check('update with a look: a broken one is not taken, the look comes all the same', st == 200 and 'has an error' in said and 'with the version that is there' in said and there(looks[1]) and open(T + '/restarts').read() == 'x\nx\n'
+          and open(T + '/card/mod/a4carmenu/VERSION').read() == 'v9.9\n' and open(T + '/card/mod/custom.sh', 'rb').read() == new_script, said[-900:])
 shutil.rmtree(T)
 print('%s: wifi %d passed, %d failed' % (SHELL, passed, failed))
 sys.exit(1 if failed else 0)
