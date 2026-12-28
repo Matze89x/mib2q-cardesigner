@@ -9,7 +9,7 @@ class OwnList {
     float mid = 261, up = 78, down = 54, step = 42, left = 68; int smallSize = 26, bigSize = 60; /* the same places as on the pages (OwnPage) */
     private static final float[] SEEN = { 1f, .7f, .45f, .25f, 0f };
     final int made = OwnTheme.now(); boolean flat, road; float grow = 1f; /* 0: the chosen line is no larger than the others */ float gap = 40; final IWrappedNode3D root; private final EALManager m; private final Object owner;
-    OwnLamps lamps; IWrappedNode3DImage bar; private IWrappedFont like; private final Map rows = new IdentityHashMap(); private int color;
+    OwnLamps lamps; IWrappedNode3DImage bar; private IWrappedFont like; private final Map rows = new IdentityHashMap(); private int color, layer = 2; /* the words' */
     private static class Row { IWrappedNode3DText small, big, huge; IWrappedFont low, high; String text; float w1, hugeW; int hugeZ; IWrappedNode3D strip, on; IWrappedNode3DImage pic; int no; }
 
     OwnList(EALManager m, IWrappedNode3D parent, int index, String name, Object owner) {
@@ -34,7 +34,7 @@ class OwnList {
         z = Math.min(z, 400f * smallSize / Math.max(1f, r.w1)); show(s, r, z, left - r.w1 * z / smallSize / 2f, y, seen, locking, true);
     }
     // ---- Wheel: round the rim; Letters: one word, huge, behind the car; Strips: every function on its own part of the car
-    private static final int ARC = 1, LETTERS = 2, STRIPS = 3, STAGE = 4, HALO = 5; private int way; private IWrappedNode3DImage[] views = {}; private float cx, radius; private IWrappedNode3DImage[] dots = {};
+    private static final int ARC = 1, LETTERS = 2, STRIPS = 3, STAGE = 4, HALO = 5, SCAN = 6, TUNNEL = 7, ABOVE = 8; private int way; private IWrappedNode3DImage[] views = {}; private float cx, radius; private IWrappedNode3DImage[] dots = {};
     void arc(float x, float r, String mark) { way = ARC; cx = x; radius = r; smallSize = 23; bigSize = 46; m.destroy(bar); bar = image(mark, HMIImage.PIXEL_FORMAT_RGBA8888, 1); bar.setPosition(x - r + 6f, 240f - bar.getUnscaledHeight() / 2f, 0f); }
     void letters(IWrappedNode3DImage car) { way = LETTERS; car.setPosition(120f, 34f, 0f); m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 5); size(bar, 50f, 3f); }
     void strips() { way = STRIPS; smallSize = 23; bigSize = 48; m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 9); }
@@ -114,6 +114,58 @@ class OwnList {
             float q = z / bigSize; r.huge.setScale(q, -q * .65f, 1f); r.huge.setPosition(x, y + 5f, 0f); r.huge.setOpacity(.2f * lit * (s.isEnabled() ? 1f : .5f)); r.huge.setColor(EALManager.createColorCode(OwnHalo.mix(light, -1, .35f))); r.huge.setVisible(true);
         }
     }
+    // ---- Scan: the car is a drawing, up to the cut of light it is real. The cut goes along it with the knob, over the name of the chosen function
+    private static final int CUTS = 18, LEAST = 3; /* as in web/js/menus.js; after the first ones the headlight is whole */
+    private IWrappedNode3DImage[] parts = {}, cuts = {}; private IWrappedNode3DImage rule; private float[] foot;
+    void scan() {
+        way = SCAN; smallSize = 20; bigSize = 38; gap = 40; m.destroy(bar); bar = null; parts = new IWrappedNode3DImage[CUTS]; cuts = new IWrappedNode3DImage[CUTS]; foot = new float[CUTS]; for (int i = 0; i < CUTS; i++) foot[i] = OwnLamps.at("foot" + (i + 1))[0];
+        rule = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 5); rule.setModulateColor(EALManager.createColorCode(0xff8c99a6)); rule.setOpacity(.5f); size(rule, foot[CUTS - 1] - foot[LEAST - 1] + 60f, 1f); rule.setPosition(foot[LEAST - 1] - 30f, 391f, 0f); tick = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 6); size(tick, 3f, 14f); shine = image("i_glow.png", HMIImage.PIXEL_FORMAT_RGBA8888, 5); OwnPage.size(shine, 90f, 46f);
+    }
+    private IWrappedNode3DImage tick;
+    /** which cut stands for the function n of k */
+    private static int cut(int n, int k) { return k < 2 ? CUTS / 2 : LEAST + Math.round((CUTS - 1f - LEAST) * n / (k - 1)); }
+    private void scan(RedrawContextHigh rc, List all, float here, boolean locking) {
+        int k = all.size(); if (k == 0) return; float h = Math.max(0f, Math.min(k - 1f, here)); int lo = (int) h, hi = Math.min(k - 1, lo + 1); float g = cut(lo, k) + (cut(hi, k) - cut(lo, k)) * (h - lo);
+        light = OwnHalo.mix(color(rc, entry(all, lo)), color(rc, entry(all, hi)), h - lo); int q = EALManager.createColorCode(light);
+        for (int i = 0; i < CUTS; i++) {
+            float seen = Math.max(0f, Math.min(1f, g - i)), near = Math.max(0f, 1f - Math.abs(i + 1 - g));
+            if (seen > 0f && parts[i] == null) parts[i] = put("part" + (i + 1), 1); if (parts[i] != null) { parts[i].setVisible(seen > 0f); parts[i].setOpacity(seen); }
+            if (near > .01f && cuts[i] == null) cuts[i] = put("cut" + (i + 1), 4); if (cuts[i] != null) { cuts[i].setVisible(near > .01f); if (near > .01f) { cuts[i].setOpacity(near); cuts[i].setModulateColor(q); } }
+        }
+        float x = between(foot, g - 1f); tick.setPosition(x - 1.5f, 379f, 0f); tick.setModulateColor(q); shine.setPosition(x - 45f, 363f, 0f); shine.setModulateColor(q); shine.setOpacity(.8f);
+        // the name stands below its mark, as far as it has room there
+        float room = 60f; for (int n = lo; n <= hi; n++) { Row r = words(entry(all, n)); if (r != null) room = Math.max(room, 50f + r.w1 * bigSize / smallSize / 2f); } left = Math.max(room, Math.min(1024f - room, x)); mid = 430f; across(rc, all, here, locking);
+    }
+    private IWrappedNode3DImage put(String name, int index) { IWrappedNode3DImage n = image(name + ".png", HMIImage.PIXEL_FORMAT_RGBA8888, index); int[] p = OwnLamps.at(name); n.setPosition(p[0], p[1], 0f); return n; }
+    // ---- Tunnel: every function is a frame of light round the way. The chosen one stands round the car, the next ones wait further on and come towards one with the knob
+    private static final float MEET_X = 560f, MEET_Y = 182f, FAR = 9f, APART = 5f; private static final int FRAMES = 10; /* as in web/js/menus.js */
+    private final IWrappedNode3DImage[] frames = new IWrappedNode3DImage[FRAMES], distant = new IWrappedNode3DImage[FRAMES]; private IWrappedNode3DImage beam; private int[] at1, at2;
+    private final List more = new ArrayList();
+    void tunnel() { way = TUNNEL; smallSize = 25; bigSize = 54; m.destroy(bar); bar = null; at1 = OwnLamps.at("frame"); at2 = OwnLamps.at("small"); shine = image("i_glow.png", HMIImage.PIXEL_FORMAT_RGBA8888, 1); size(shine, 380f, 230f); shine.setPosition(MEET_X - 190f, MEET_Y - 115f, 0f); shine.setOpacity(.6f); more.add(put("car", 3)); beam = put("beam", 4); }
+    private static final float[] TUNNEL_Y = { 0f, -60f, -94f, -120f, -140f }, TUNNEL_Z = { 0f, 25f, 19f, 15f, 12f }, TUNNEL_SEEN = { 1f, .66f, .42f, .24f, 0f };
+    private void tunnel(RedrawContextHigh rc, List all, float here, boolean locking) {
+        int k = all.size(); if (k == 0) return; float h = Math.max(0f, Math.min(k - 1f, here)); int lo = (int) h, hi = Math.min(k - 1, lo + 1); light = OwnHalo.mix(color(rc, entry(all, lo)), color(rc, entry(all, hi)), h - lo); int q = EALManager.createColorCode(light); shine.setModulateColor(q); beam.setModulateColor(q);
+        for (int i = 0; i < FRAMES; i++) { // the first one is the one that is leaving
+            float d = i + lo - h, s = FAR / (FAR + APART * d), near = Math.max(0f, 1f - Math.abs(d)), seen = d < 0f ? Math.max(0f, 1f + d * 1.25f) : .34f * (float) Math.sqrt(s) * Math.min(1f, FRAMES - 1f - d) + .66f * near; boolean big = s > .45f; int c = d < 0f ? color(rc, entry(all, lo)) : OwnHalo.mix(0xffb8ccdc, lo + i < k ? color(rc, entry(all, lo + i)) : light, near);
+            if (big && frames[i] == null) frames[i] = image("frame.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2); if (!big && distant[i] == null) distant[i] = image("small.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2);
+            IWrappedNode3DImage on = big ? frames[i] : distant[i], off = big ? distant[i] : frames[i]; if (off != null) off.setVisible(false); on.setVisible(seen > .01f); if (seen <= .01f) continue;
+            int[] at = big ? at1 : at2; float z = big ? s : s / .32f; on.setScale(z, z, 1f); on.setPosition(MEET_X + at[0] * z, MEET_Y + at[1] * z, 0f); on.setOpacity(seen); on.setModulateColor(EALManager.createColorCode(c));
+        }
+        for (int n = 0; n < k; n++) { // the names come the same way
+            float d = n - here, a = Math.abs(d); if (d <= -2f || d >= TUNNEL_Y.length - 1) continue; AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); Row r = words(s); if (r == null) continue; float most = Math.min(bigSize, smallSize * 262f / Math.max(1f, r.w1)), y, z, seen;
+            if (d >= 0f) { y = between(TUNNEL_Y, d); z = d < 1f ? most + (TUNNEL_Z[1] - most) * d : between(TUNNEL_Z, d); seen = between(TUNNEL_SEEN, d); } else { y = 60f * Math.min(1f, a) + 40f * Math.max(0f, a - 1f); z = most + (24f - most) * Math.min(1f, a); seen = a < 1f ? 1f - .65f * a : .35f * (2f - a); }
+            show(s, r, z, 60f, 262f + y, seen, locking, a < .5f);
+        }
+    }
+    // ---- Above: the car's own headlights shine on the list, which lies on the road before it
+    void above(IWrappedNode3DImage grain) { way = ABOVE; layer = 8; left = 640; smallSize = 26; bigSize = 58; size(grain, 1024f, 480f); m.destroy(bar); bar = image("white.png", HMIImage.PIXEL_FORMAT_RGBA8888, 7); size(bar, 4f, 48f); bar.setPosition(614f, 206f, 0f); shine = image("i_glow.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2); size(shine, 620f, 300f); shine.setPosition(520f, 80f, 0f); shine.setOpacity(.3f); more.add(put("car", 4)); beam = put("beam", 5); }
+    private void above(RedrawContextHigh rc, List all, float here, boolean locking) {
+        int k = all.size(); if (k == 0) return; float h = Math.max(0f, Math.min(k - 1f, here)); int lo = (int) h, hi = Math.min(k - 1, lo + 1); int q = EALManager.createColorCode(OwnHalo.mix(color(rc, entry(all, lo)), color(rc, entry(all, hi)), h - lo)); shine.setModulateColor(q); beam.setModulateColor(q);
+        for (int n = 0; n < k; n++) {
+            float d = n - here, a = Math.abs(d), y = 230f + away(d); AbstractPlaceholderMenuController.PlaceholderItemEntry s = entry(all, n); if (a < .5f) tint(rc, s); if (a >= SEEN.length - 1 || y < 30f || y > 424f) continue; Row r = words(s); if (r == null) continue;
+            float near = Math.max(0f, 1f - a), z = smallSize + (Math.min(bigSize, smallSize * 330f / Math.max(1f, r.w1)) - smallSize) * near; show(s, r, z, left, y + z * .35f, between(SEEN, a), locking, near > .5f);
+        }
+    }
     static String capitals(String s) { for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '\u00df' || s.charAt(i) > 0x24f) return s; return s.toUpperCase(); }
     /** wide capitals; a script whose letters belong together stays as it is */
     static String wide(String s) {
@@ -125,6 +177,7 @@ class OwnList {
         for (Iterator i = rows.values().iterator(); i.hasNext();) { Row r = (Row) i.next(); gone(r); m.destroy(r.small); m.destroy(r.big); m.destroy(r.huge); }
         for (int i = 0; i < dots.length; i++) m.destroy(dots[i]);
         for (int i = 0; i < views.length; i++) { m.destroy(views[i]); m.destroy(ons[i]); }
+        for (int i = 0; i < parts.length; i++) { m.destroy(parts[i]); m.destroy(cuts[i]); } for (int i = 0; i < FRAMES; i++) { m.destroy(frames[i]); m.destroy(distant[i]); } m.destroy(rule); m.destroy(tick); m.destroy(beam); for (int i = 0; i < more.size(); i++) m.destroy((IWrappedNode3DImage) more.get(i));
         if (halo != null) halo.drop(); m.destroy(shine); rows.clear(); m.destroy(bar); m.destroy(root);
     }
     /** the MMI only hands out the entries its ring has room for: from one of them the view's start is known, the others follow */
@@ -146,7 +199,7 @@ class OwnList {
                 if (start <= p) { here = n == 0 ? start - p : n - (p - start) / Math.max(.001f, p - pos(all, n - 1)); break; }
                 here = n + Math.min(1f, start - p);
             }
-            if (way != 0) { if (way == ARC) onArc(rc, all, here, locking); else if (way == LETTERS) letters(rc, all, here, locking); else if (way == STRIPS) strips(rc, all, here, locking); else if (way == HALO) halo(rc, all, here, locking); else stage(rc, all, here, locking); return; }
+            if (way != 0) { if (way == ARC) onArc(rc, all, here, locking); else if (way == LETTERS) letters(rc, all, here, locking); else if (way == STRIPS) strips(rc, all, here, locking); else if (way == HALO) halo(rc, all, here, locking); else if (way == SCAN) scan(rc, all, here, locking); else if (way == TUNNEL) tunnel(rc, all, here, locking); else if (way == ABOVE) above(rc, all, here, locking); else stage(rc, all, here, locking); return; }
             if (flat) { across(rc, all, here, locking); return; }
             if (road) { for (int n = 0; n < all.size(); n++) onRoad(rc, (AbstractPlaceholderMenuController.PlaceholderItemEntry) all.get(n), n - here, locking); return; }
             for (int n = 0; n < all.size(); n++) row(rc, (AbstractPlaceholderMenuController.PlaceholderItemEntry) all.get(n), n - here, locking);
@@ -186,7 +239,7 @@ class OwnList {
         String text = s.getLabelText(); if (text == null) return null; if (way == HALO) text = wide(text); else if (way == LETTERS) text = capitals(text);
         Row r = (Row) rows.get(s);
         if (r == null) {
-            r = new Row(); r.text = text; fonts(r); r.small = OwnFont.text(m, root, "own_s", text, r.low, 2); r.big = OwnFont.text(m, root, "own_b", text, r.high, 2);
+            r = new Row(); r.text = text; fonts(r); r.small = OwnFont.text(m, root, "own_s", text, r.low, layer); r.big = OwnFont.text(m, root, "own_b", text, r.high, layer);
             if (r.small == null || r.big == null) throw new IllegalStateException("no text");
             r.small.setVisible(false); r.big.setVisible(false); rows.put(s, r); r.w1 = OwnFont.width(m, text, r.low);
         } else if (!text.equals(r.text)) { r.text = text; fonts(r); OwnFont.set(r.small, text, r.low); OwnFont.set(r.big, text, r.high); m.destroy(r.huge); r.huge = null; r.w1 = OwnFont.width(m, text, r.low); }

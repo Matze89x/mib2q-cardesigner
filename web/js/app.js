@@ -21,7 +21,7 @@ import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
 const $ = (id) => document.getElementById(id);
 const SWATCHES = [['Black', '#000000'], ['Dark grey', '#3c3f44'], ['Silver', '#a9adb2'], ['White', '#f6f6f4'],
   ['Dark blue', '#14223f'], ['Blue', '#1f4f9a'], ['Red', '#8a0f12'], ['Green', '#1f3a2c']];
-const DEFAULT_DESIGN = 'front';                  // the MMI starts with it the first time, then with the one chosen there
+const DEFAULT_DESIGN = 'halo';                  // the MMI starts with it the first time, then with the one chosen there
 const MIRRORS = { body: 'body colour', alu: 'aluminium', black: 'black', own: 'own colour' };
 const PICTURE_NAMES = { MAINWIZARD: 'Main menu', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
 // every file the page knows, by its checksum: the cars' own, their boot animations and the A5's for its wheels. Some are the
@@ -342,7 +342,7 @@ function showMenus() {
   $('menusBox').hidden = !on;
   if (!on) return;
   const there = $('menusBox').dataset.of === lookKey();
-  $('menusCaption').textContent = `Main menu, ${DESIGNS[design].label} (${DESIGNS[design].no} of ${LETTERS.length})${there ? '' : ': drawing …'}`;
+  $('menusCaption').textContent = `Main menu, ${DESIGNS[design].label} (${Object.keys(DESIGNS).indexOf(design) + 1} of ${LETTERS.length})${there ? '' : ': drawing …'}`;
   if (designing) { designNext = true; return; }
   if (there) return;
   designing = lookKey(); designNext = false;
@@ -360,7 +360,7 @@ function menusReady({ pictures: made, places, error }) {
     for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) rgba[4 * i + c] = tint ? tint[c] : img.data[ch * i + c]; rgba[4 * i + 3] = ch === 4 ? img.data[ch * i + 3] : 255; }
     const c = new OffscreenCanvas(img.width, img.height); c.getContext('2d').putImageData(new ImageData(rgba, img.width, img.height), 0, 0); g.drawImage(c, x, y);
   };
-  if (letter !== 'i') put(made[letter + '_menu']);
+  if (letter === 'k') { g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 480); } else if (letter !== 'i') put(made[letter + '_menu']);
   if (letter === 'c') put(made.c_lamp_tail, ...places.c_lamp_tail);
   const word = (s, x, y, size, alpha, align = 'left') => { g.globalAlpha = alpha; g.font = `${size}px 'Own menus', Archivo, sans-serif`; s = lettering(s, letter, size < 34); g.textAlign = align; g.fillText(s, x, y); const w = g.measureText(s).width; g.globalAlpha = 1; return w; };
   g.fillStyle = '#fff';
@@ -378,6 +378,27 @@ function menusReady({ pictures: made, places, error }) {
   }
   else if (letter === 'h') { put(made.h_view1, 1024 - made.h_view1.width); word(first, 68, 256, 46, 1); rest.forEach((s, i) => word(s, 68, 311 + 48 * i, 26, [0.8, 0.5, 0.26, 0.12][i])); g.fillStyle = red; g.fillRect(0, 206, 5, 68); }
   else if (letter === 'i') halo(g, put, word, made, places, [first, ...rest]);
+  else if (letter === 'j') {          // as OwnList.scan
+    const at = (n, tint) => { if (made['j_' + n]) put(made['j_' + n], ...places['j_' + n], tint); }, foot = places.j_foot3[0], colour = [245, 5, 55], x = foot;
+    for (const n of ['part1', 'part2', 'part3']) at(n); at('cut3', colour); at('menu_tail'); at('menu_tail2');
+    g.fillStyle = 'rgba(140,153,166,.5)'; g.fillRect(foot - 30, 391, 1024 - 2 * foot + 260, 1); shine(g, foot, 386, 45, 23, colour, 0.5); g.fillStyle = red; g.fillRect(foot - 1.5, 379, 3, 14); g.fillStyle = '#fff';
+    let to = x + word(first, x, 432, 38, 1, 'center') / 2 + 40; rest.forEach((s, i) => { to += word(s, to, 432, 20, [0.75, 0.55, 0.4, 0.2][i]) + 40; });
+  }
+  else if (letter === 'k') {          // as OwnList.tunnel
+    const colour = [245, 5, 55]; shine(g, 560, 182, 190, 115, colour, 0.3);
+    for (let i = 8; i >= 0; i--) {
+      const s = 9 / (9 + 5 * i), n = s > 0.45 ? 'k_frame' : 'k_small', z = s > 0.45 ? s : s / 0.32, [x, y] = places[n];
+      g.save(); g.translate(560 + x * z, 182 + y * z); g.scale(z, z); g.globalAlpha = i ? 0.34 * Math.sqrt(s) * Math.min(1, 9 - i) : 1; put(made[n], 0, 0, i ? [184, 204, 220] : colour); g.restore();
+    }
+    put(made.k_car, ...places.k_car); put(made.k_beam, ...places.k_beam, colour); g.fillStyle = '#fff';
+    word(first, 60, 262, 54, 1); rest.slice(0, 3).forEach((s, i) => word(s, 60, 262 - [60, 94, 120][i], [25, 19, 15][i], [0.66, 0.42, 0.24][i]));
+  }
+  else if (letter === 'l') {          // as OwnList.above
+    const colour = [245, 5, 55]; shine(g, 830, 230, 310, 150, colour, 0.15); for (const n of ['l_menu_tail', 'l_menu_low']) if (made[n]) put(made[n], ...places[n]);
+    const c = new OffscreenCanvas(1024, 480), k = c.getContext('2d'), { width, height, data } = made.l_grain; const d = new OffscreenCanvas(width, height); d.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0); k.drawImage(d, 0, 0, 1024, 480); g.drawImage(c, 0, 0);
+    put(made.l_car, ...places.l_car); put(made.l_beam, ...places.l_beam, colour); if (made.l_car_tail) put(made.l_car_tail, ...places.l_car_tail);
+    g.fillStyle = red; g.fillRect(614, 206, 4, 48); g.fillStyle = '#fff'; word(first, 640, 250, 58, 1); rest.slice(0, 3).forEach((s, i) => word(s, 640, [299, 347, 395][i], 26, [0.75, 0.5, 0.26][i]));
+  }
   else if (letter === 'b') { word(first, 68, 257, 50, 1); rest.slice(0, 3).forEach((s, i) => word(s, 68, [319, 359, 399][i], 25, [0.85, 0.6, 0.4][i])); g.fillStyle = red; g.fillRect(0, 208, 6, 64); }
   else {
     const low = letter !== 'c', y = low ? 402 : 48, size = low ? 40 : 30, w = word(first, 512, y, size, 1, 'center');
@@ -387,6 +408,11 @@ function menusReady({ pictures: made, places, error }) {
   $('menusBox').dataset.of = key; showMenus();
 }
 
+/** a soft light around x, y */
+function shine(g, x, y, w, h, colour, much) {
+  const soft = g.createRadialGradient(0, 0, 0, 0, 0, 1); [[0, 1], [0.5, 0.38], [1, 0]].forEach(([at, a]) => soft.addColorStop(at, `rgba(${colour},${a * much})`));
+  g.save(); g.translate(x, y); g.scale(w, h); g.fillStyle = soft; g.fillRect(-1, -1, 2, 2); g.restore();
+}
 /** Halo, as OwnHalo and OwnList in the MMI's part draw it: the ring with its light at the left, its mirror image in the floor, the car, the names */
 function halo(g, put, word, made, places, [first, ...rest]) {
   const [X, Y, R, floor] = [512, 196, 180, 336], colour = [245, 5, 55], rgba = (a, c = colour) => `rgba(${c},${a})`, from = (165 * Math.PI) / 180;
@@ -552,10 +578,10 @@ function syncControls() {
   if (car && !ready && !loading) opts.menus = 'off';
   $('menusLabel').textContent = model.lampsOnly ? "Car's lamps in Audi's menus" : 'Install own menus';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
-  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu, in drive select and in the car menu has its daytime running lights and tail lamps on, by day too, and its low and high beams, indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). The nine own menus are not for this car: its screen is smaller."
+  $('menusHint').textContent = model.lampsOnly ? "The car in Audi's main menu, in drive select and in the car menu has its daytime running lights and tail lamps on, by day too, and its low and high beams, indicators and brake lights work with the real ones. Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). The twelve own menus are not for this car: its screen is smaller."
       + (opts.menus === 'off' ? '' : ' Make the rescue card of v1.9 first: older ones do not remove this.')
     : !originals[MENU.name] ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
-    : 'Nine designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
+    : 'Twelve designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
       + (opts.menus === 'off' ? '' : ' So far they have been seen in one car, an A4 Avant. Make the rescue card of this version first: older ones do not know these menus.');
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);

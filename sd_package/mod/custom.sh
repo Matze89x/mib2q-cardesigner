@@ -722,7 +722,7 @@ own_on() {
     rm -f "$OWNPICS/own_menus.jar" "$OWNKEEP/own_theme.txt.new" 2>/dev/null
     # the design chosen in the MMI stays; only the count of starts that broke off begins again
     t=
-    [ -f "$OWNKEEP/own_theme.txt" ] && while read -r a; do case $a in theme=[0-9]) t=$a ;; esac; done < "$OWNKEEP/own_theme.txt"
+    [ -f "$OWNKEEP/own_theme.txt" ] && while read -r a; do case $a in theme=[0-9]|theme=1[0-2]) t=$a ;; esac; done < "$OWNKEEP/own_theme.txt"
     if [ -n "$t" ]; then { echo "$t"; echo starts=0; } > "$OWNKEEP/own_theme.txt.new" 2>/dev/null && mv -f "$OWNKEEP/own_theme.txt.new" "$OWNKEEP/own_theme.txt" 2>/dev/null
     else rm -f "$OWNKEEP/own_theme.txt" 2>/dev/null; fi
     mv -f "$OWNJAR.new" "$OWNJAR" 2>/dev/null; flush

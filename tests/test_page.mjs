@@ -120,11 +120,11 @@ async function page() {
   await p.ready();
 
   // the own menus: drawn with this car in it, and in the package; the picture goes with the switch
-  const drawn = () => p.waitForFunction(() => !document.getElementById('menusBox').hidden && /of 9\)$/.test(document.getElementById('menusCaption').textContent));
+  const drawn = () => p.waitForFunction(() => !document.getElementById('menusBox').hidden && /of 12\)$/.test(document.getElementById('menusCaption').textContent));
   await p.select('#model', 'AU492'); await p.ready();
   const menus = {};
-  for (const d of ['front', 'silhouette', 'horizon', 'wheel', 'night', 'letters', 'strips', 'stage', 'halo']) { if (d === 'front') await p.tap('#menus'); else await p.tap('#menusNext'); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
-  check('nine designs', new Set(Object.values(menus)).size === 9, Object.keys(menus).join());
+  for (const d of ['halo', 'scan', 'tunnel', 'above', 'front', 'silhouette', 'horizon', 'wheel', 'night', 'letters', 'strips', 'stage']) { if (d === 'halo') await p.tap('#menus'); else await p.tap('#menusNext'); await drawn(); menus[d] = await p.$eval('#menusCanvas', (c) => c.toDataURL()); }
+  check('twelve designs', new Set(Object.values(menus)).size === 12, Object.keys(menus).join());
   if (process.env.SHOTS) for (const [d, u] of Object.entries(menus)) (await import('node:fs')).writeFileSync(`${process.env.SHOTS}/${d}.png`, Buffer.from(u.split(',')[1], 'base64'));
   await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.stage);
   await p.click('#build'); await built(); info = await p.text('zipInfo');

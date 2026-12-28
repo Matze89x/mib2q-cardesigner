@@ -53,7 +53,7 @@ SHOTS = CARD + '/a4screens'
 LOGS = {'installer.txt': CARD + '/a4carmenu_log.txt', 'lights.txt': CARD + '/a4carmenu_lights.txt', 'wifi-test.txt': CARD + '/a4wifi_log.txt', 'screenshots.txt': SHOTS + '/dmdt.txt'}
 CHUNK = 8192
 BOOT_MAX = 4000000
-OWN_MAX = 8000000           # the own menus: nine designs are 4.5 MB
+OWN_MAX = 16000000          # the own menus: twelve designs are 7 to 8 MB
 
 
 def say(s):

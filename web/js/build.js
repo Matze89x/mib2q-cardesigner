@@ -52,7 +52,7 @@ export function optionsFor(model, opts) {
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
   if (o.menus !== 'off' && model.lampsOnly) o.menus = LAMPS;           // the A3's screen is 800 x 480: the own menus are made for 1024 x 480, only the lamps fit Audi's
-  else if (o.menus === LAMPS) o.menus = 'front';
+  else if (o.menus === LAMPS) o.menus = 'halo';
   o.rimSize = rimSize(o, model.rims);
   o.lowerCm = Math.min(lowest(model, o.bumpers).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);
@@ -516,7 +516,7 @@ export function buildParts(model, opts, there) {
   const files = Object.keys(model.fileOf).filter((f) => f === 'CARMENU' || there(model.fileOf[f])).map((f) => [f, time[f]]);
   if (opts.boot !== 'off') files.push(['boot', 6]);
   if (there(MENU.name) && lightTint(opts)) files.push(['background', 1]);
-  const designs = opts.menus === LAMPS ? [[PAGES, 10], [LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2, [PAGES]: 10 }) : [];
+  const designs = opts.menus === LAMPS ? [[PAGES, 10], [LAMPS, 3]] : DESIGNS[opts.menus] ? Object.entries({ j: 14, k: 12, l: 12, e: 22, i: 20, h: 19, c: 15, g: 8, a: 5, f: 4, b: 3, d: 2, [PAGES]: 10 }) : [];
   return { files: files.sort((x, y) => y[1] - x[1]), designs };
 }
 

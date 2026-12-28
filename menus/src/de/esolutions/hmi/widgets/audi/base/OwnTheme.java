@@ -4,10 +4,12 @@ import java.util.*;
 /** Which look is on: 0 = the MMI's own, 1.. = NAMES. Anything that goes wrong switches back to 0 until the next start. */
 public final class OwnTheme {
     public static final String DIR = System.getProperty("own.menu.dir", new File("/over/own.txt").exists() ? "/over/" : "/mnt/app/eso/hmi/lsd/own_menus/");
-    public static final String[] NAMES = { "Audi", "b", "a", "c", "d", "e", "f", "g", "h", "i" };
+    public static final String[] NAMES = { "Audi", "b", "a", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l" };
     /** the words of the entry in the settings, the same in every language */
-    public static final String[] WORDS = { "Audi", "Front", "Silhouette", "Horizon", "Wheel", "Night", "Letters", "Strips", "Stage", "Halo" };
-    public static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8, HALO = 9;
+    public static final String[] WORDS = { "Audi", "Front", "Silhouette", "Horizon", "Wheel", "Night", "Letters", "Strips", "Stage", "Halo", "Scan", "Tunnel", "Above" };
+    public static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8, HALO = 9, SCAN = 10, TUNNEL = 11, ABOVE = 12;
+    /** in this order the entry in the settings goes through them; the numbers stay, the choice is kept as one */
+    private static final int[] ORDER = { 0, HALO, SCAN, TUNNEL, ABOVE, FRONT, LINE, ROAD, WHEEL, NIGHT, LETTERS, STRIPS, STAGE };
     /** a design is only there if its pictures are */
     private static boolean there(int t) { return t == 0 || new File(DIR + NAMES[t] + "_menu.png").exists(); }
     private static int only = -1;
@@ -30,7 +32,7 @@ public final class OwnTheme {
     private static synchronized void begin() {
         if (theme >= 0) return;
         if ("swdl".equals(System.getProperty("RUN_MODE"))) { theme = 0; silent = true; say("software update, off"); return; }
-        int want = number("theme", 1), bad = number("starts", 0); if (want < 0 || want >= NAMES.length || !there(want)) want = 0;
+        int want = number("theme", HALO), bad = number("starts", 0); if (want < 0 || want >= NAMES.length || !there(want)) want = 0;
         if (bad >= TRIES) { theme = 0; silent = true; say("off after " + bad + " starts that broke off"); return; }
         theme = want;
         keep(want, bad + 1);
@@ -41,7 +43,7 @@ public final class OwnTheme {
     static boolean silent; public static boolean silent() { return silent; }
     public static boolean on() { return now() > 0; }
     public static synchronized void choose(int t) { theme = t < 0 || t >= NAMES.length ? 0 : t; chosen = theme; say("theme " + NAMES[theme]); keep(theme, 0); }
-    public static void next() { int t = now(); do t = (t + 1) % NAMES.length; while (!there(t)); choose(t); }
+    public static void next() { int k = 0; while (ORDER[k] != now()) k++; do k = (k + 1) % ORDER.length; while (!there(ORDER[k])); choose(ORDER[k]); }
     public static String word() { return WORDS[now()]; }
     /** first beside the file, then in its place, so that a cut in between leaves the old one */
     private static void keep(int which, int starts) {

@@ -60,9 +60,12 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
             if (t.equals("g")) list.strips();
             if (t.equals("h")) list.stage();
             if (t.equals("i")) { OwnPage.size(all, 1024f, 480f); list.halo(); }
+            if (t.equals("j")) list.scan();
+            if (t.equals("k")) { OwnPage.size(all, 1024f, 480f); list.tunnel(); }
+            if (t.equals("l")) { list.above(list.image("grain.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3)); }
             // the car with its lamps off, and these on top of it; Strips and Stage have them on their single pictures
             lamps = new OwnLamps(getEALManager(), this) { boolean seen() { return list != null && menu.shouldRender() && menu.getInOutPosition() > 0f; } AbstractWidgetController page() { return menu; } };
-            lamps.add(list.root, t.equals("c") ? "lamp" : "menu", 1, 0f, 0f); list.lamps = lamps; if (car != null) lamps.add(list.root, "car", 5, 120f, 34f);
+            lamps.add(list.root, t.equals("c") ? "lamp" : "menu", t.equals("j") || t.equals("k") ? 5 : 1, 0f, 0f); list.lamps = lamps; if (car != null) lamps.add(list.root, "car", 5, 120f, 34f); if (t.equals("l")) lamps.add(list.root, "car", 6, 0f, 0f);
             OwnTheme.say("main menu");
         }
         if (lamps != null && menu.getInOutPosition() > 0f) lamps.show();

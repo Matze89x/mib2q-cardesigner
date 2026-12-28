@@ -6,12 +6,12 @@ import { isGlass, MAT } from './kzb.js';
 import { decodePng, encodePng, NATIVE, ownHeader } from './png.js';
 import { glowBlur } from './raster.js';
 
-/** the designs: number (as the MMI's part counts them), letter in the pictures' names, words */
-export const DESIGNS = { front: { no: 1, letter: 'b', label: 'Front' }, silhouette: { no: 2, letter: 'a', label: 'Silhouette' }, horizon: { no: 3, letter: 'c', label: 'Horizon' },
-  wheel: { no: 4, letter: 'd', label: 'Wheel' }, night: { no: 5, letter: 'e', label: 'Night' }, letters: { no: 6, letter: 'f', label: 'Letters' }, strips: { no: 7, letter: 'g', label: 'Strips' }, stage: { no: 8, letter: 'h', label: 'Stage' }, halo: { no: 9, letter: 'i', label: 'Halo' } };
+/** the designs in the order one goes through them (as OwnTheme.ORDER): number (as the MMI keeps the choice), letter in the pictures' names, words */
+export const DESIGNS = { halo: { no: 9, letter: 'i', label: 'Halo' }, scan: { no: 10, letter: 'j', label: 'Scan' }, tunnel: { no: 11, letter: 'k', label: 'Tunnel' }, above: { no: 12, letter: 'l', label: 'Above' }, front: { no: 1, letter: 'b', label: 'Front' }, silhouette: { no: 2, letter: 'a', label: 'Silhouette' }, horizon: { no: 3, letter: 'c', label: 'Horizon' },
+  wheel: { no: 4, letter: 'd', label: 'Wheel' }, night: { no: 5, letter: 'e', label: 'Night' }, letters: { no: 6, letter: 'f', label: 'Letters' }, strips: { no: 7, letter: 'g', label: 'Strips' }, stage: { no: 8, letter: 'h', label: 'Stage' } };
 export const W = 1024, H = 480;
 /** words in a design's own typeface: all are in one file, each on characters of its own (menus/fonts.py, OwnFont.java); small: for small words */
-export const lettering = (s, letter, small) => [...s].map((c) => { const n = c.charCodeAt(0), k = 'abcdefgh'.indexOf(letter); return k < 0 || n < 0x20 || n > 0x7e ? c : String.fromCharCode(0xe000 + (2 * k + (small ? 1 : 0)) * 0x160 + n - 0x20); }).join('');
+export const lettering = (s, letter, small) => [...s].map((c) => { const n = c.charCodeAt(0), k = 'abcdefgh'.indexOf({ j: 'c', k: 'b', l: 'b' }[letter] || letter); return k < 0 || n < 0x20 || n > 0x7e ? c : String.fromCharCode(0xe000 + (2 * k + (small ? 1 : 0)) * 0x160 + n - 0x20); }).join('');
 
 const rad = (a) => (a * Math.PI) / 180, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -324,13 +324,9 @@ function beam(camera, cam, a) {
   const pos = dir(c * 7, s * 5 + 1.5, -4.5).map((v, i) => v + cam.target[i]);
   return { materials, cube, lights: [{ pos, color: [1, 1, 1], att: 1 }, { pos, color: [0, 0, 0], att: 0 }] };
 }
-/**
- * The car before the ring, for the page `name`: {pictures, lamps}. car: the car in little light with its lamps on, its shadow and its mirror image in the
- * floor; beam1..: what the ring's light adds, white (the MMI's part gives it the function's colour); lamps: the indicators
- */
-function before(name, camera, cam, size, mark, only) {
+/** the car in little light (dim) with its lamps on, its shadow and its mirror image in a wet floor, which begins at `floor`; wet(y): how much it mirrors there */
+function onWet(camera, cam, size, mark, floor, wet, dim) {
   const n = W * H, rear = mark === MAT.REAR, view = { ...cam, materials: camera.grille }, drawn = camera.free(view, W, H, mark), { data, lamps } = drawn, below = mirrored(cam), under = camera.free({ ...below, materials: camera.grille }, W, H, mark);
-  const { floor } = HALO[name], wet = (y) => 0.5 * clamp(1 - (y - floor - 40) / 95) ** 1.2, dim = 0.62 - 0.2 * paintOf(camera.paint).light;
   /** four numbers a pixel, made soft: the floor is not a mirror */
   const softly = (d) => { const o = new Float32Array(4 * n); for (let k = 0; k < 4; k++) { const c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = d[4 * i + k]; const g = glowBlur(c, W, H, 1.6); for (let i = 0; i < n; i++) o[4 * i + k] = g[i]; } return o; };
   const out = new Float32Array(4 * n), over = (i, r, g, b, a) => { const o = 4 * i, q = 1 - a; out[o] = out[o] * q + r; out[o + 1] = out[o + 1] * q + g; out[o + 2] = out[o + 2] * q + b; out[o + 3] = out[o + 3] * q + a; };
@@ -347,6 +343,14 @@ function before(name, camera, cam, size, mark, only) {
   // its lamps are on
   const tint = rear ? [0.62, 0.25, 0.25] : [1, 1, 1], lit3 = [0, 1, 2].map((k) => { const c = new Float32Array(n); for (let i = 0; i < n; i++) if (lamps[i]) c[i] = Math.min(1, data[4 * i + k] * 1.6 * tint[k]) * lamps[i]; return c; }), near = lit3.map((c) => glowBlur(c, W, H, 4)), wide = lit3.map((c) => glowBlur(c, W, H, 15));
   for (let i = 0; i < n; i++) { const g = [0, 1, 2].map((k) => clamp((rear ? 0.6 : 1) * (0.4 * near[k][i] + 0.6 * wide[k][i]))), top = Math.max(...g); for (let k = 0; k < 3; k++) { const v = Math.max(out[4 * i + k], lit3[k][i]); out[4 * i + k] = v + g[k] * (1 - v); } out[4 * i + 3] = Math.max(out[4 * i + 3], out[4 * i + 3] + 0.5 * top * (1 - out[4 * i + 3])); }
+  return { out, data, lamps, drawn, below, softly };
+}
+/**
+ * The car before the ring, for the page `name`: {pictures, lamps}. car: the car in little light with its lamps on, its shadow and its mirror image in the
+ * floor; beam1..: what the ring's light adds, white (the MMI's part gives it the function's colour); lamps: the indicators
+ */
+function before(name, camera, cam, size, mark, only) {
+  const n = W * H, rear = mark === MAT.REAR, { floor } = HALO[name], wet = (y) => 0.5 * clamp(1 - (y - floor - 40) / 95) ** 1.2, { out, data, lamps, drawn, below, softly } = onWet(camera, cam, size, mark, floor, wet, 0.62 - 0.2 * paintOf(camera.paint).light);
   const { x, y, img } = cutOut('', out, W, H, 0, 0), pictures = { [name + '_car']: img }, places = { [name + '_car']: [x, y] };
   for (let k = only ? 1 : 0; k < (only ? 2 : BEAMS); k++) {                  // only: the light the page's picture shows
     const light = beam(camera, cam, 180 - (180 * k) / (BEAMS - 1)), up = camera.free({ ...cam, ...light, knee: 0 }, W, H).data, down = softly(camera.free({ ...below, ...light, knee: 0 }, W, H).data), a = new Float32Array(4 * n);
@@ -364,6 +368,171 @@ LATER.i = (camera, size, only) => {
   if (only) return { pictures, places: one.places };
   const two = before('page', camera, see(40, 4, 762, 356, 440, 190), size, MAT.REAR);
   return { pictures: { ...pictures, ...two.pictures }, places: { ...one.places, ...two.places }, lamps: [...one.lamps, ...two.lamps] };
+};
+
+// ------------------------------------------------------------------ Scan: the car as a drawing, made real by a cut of light
+
+/**
+ * The car as a line drawing, as free() would see it: {ink: how much of a line is at a pixel, x: where along the car the pixel is, 99 beside it}.
+ * Drawn are the edges with a crease, between two materials and on the outline, as far as nothing is in front of them
+ */
+function drawing(camera, cam, Q = 2) {
+  const w = W * Q, h = H * Q, z = new Float32Array(w * h).fill(1e9), at = new Float32Array(w * h).fill(99), ink = new Float32Array(w * h), edges = new Map(), { eye, C } = cam, corner = new Map();
+  for (const name of ['Exterior', 'Glas', 'Tires']) {
+    const { positions: p, count, subs } = camera.meshes[name], low = name === 'Tires' ? 0 : camera.dy, crease = Math.cos(rad(name === 'Tires' ? 50 : 32)), q = new Float32Array(3 * count), same = new Uint32Array(count);
+    for (let i = 0; i < count; i++) {
+      const a = p[3 * i] - eye[0], b = p[3 * i + 1] + low - eye[1], c = p[3 * i + 2] - eye[2], d = -(C[2] * a + C[5] * b + C[8] * c);
+      q[3 * i] = Q * (cam.cx + (cam.F * (C[0] * a + C[3] * b + C[6] * c)) / d); q[3 * i + 1] = Q * (cam.cy - (cam.F * (C[1] * a + C[4] * b + C[7] * c)) / d); q[3 * i + 2] = d;
+      const key = (Math.round(p[3 * i] * 400) + 4096) * 67108864 + (Math.round((p[3 * i + 1] + low) * 400) + 4096) * 8192 + Math.round(p[3 * i + 2] * 400) + 4096; let k = corner.get(key); if (k === undefined) corner.set(key, (k = corner.size)); same[i] = k;
+    }
+    for (const { mat, indices: I } of subs) for (let t = 0; t + 2 < I.length; t += 3) {
+      const [i, j, k] = [I[t], I[t + 1], I[t + 2]], ux = p[3 * j] - p[3 * i], uy = p[3 * j + 1] - p[3 * i + 1], uz = p[3 * j + 2] - p[3 * i + 2], vx = p[3 * k] - p[3 * i], vy = p[3 * k + 1] - p[3 * i + 1], vz = p[3 * k + 2] - p[3 * i + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-9) continue; nx /= l; ny /= l; nz /= l;
+      const face = nx * (eye[0] - p[3 * i]) + ny * (eye[1] - p[3 * i + 1] - low) + nz * (eye[2] - p[3 * i + 2]) > 0;
+      for (const [a, b] of [[i, j], [j, k], [k, i]]) {
+        const A = Math.min(same[a], same[b]), B = Math.max(same[a], same[b]); if (A === B) continue; const e = edges.get(A * 1048576 + B);
+        if (!e) edges.set(A * 1048576 + B, { a: [q[3 * a], q[3 * a + 1], q[3 * a + 2]], b: [q[3 * b], q[3 * b + 1], q[3 * b + 2]], nx, ny, nz, face, mat, crease, k: 0.55 });
+        else if (e.k === 0.55) { const dot = Math.abs(nx * e.nx + ny * e.ny + nz * e.nz); e.k = face !== e.face && dot < 0.995 ? 1 : dot < e.crease ? 0.6 : mat !== e.mat ? 0.5 : 0; }
+      }
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = [q[3 * i], q[3 * i + 1], 1 / q[3 * i + 2], q[3 * j], q[3 * j + 1], 1 / q[3 * j + 2], q[3 * k], q[3 * k + 1], 1 / q[3 * k + 2]], area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(area) < 1e-6) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx, cx))), y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by, cy)));
+      for (let y = y0; y <= y1; y++) for (let x = x0, o = y * w + x0; x <= x1; x++, o++) {
+        const b1 = ((x + 0.5 - ax) * (cy - ay) - (y + 0.5 - ay) * (cx - ax)) / area, b2 = ((bx - ax) * (y + 0.5 - ay) - (by - ay) * (x + 0.5 - ax)) / area, b0 = 1 - b1 - b2; if (b0 < 0 || b1 < 0 || b2 < 0) continue;
+        const d = 1 / (b0 * az + b1 * bz + b2 * cz); if (d < z[o]) { z[o] = d; at[o] = d * (b0 * az * p[3 * i] + b1 * bz * p[3 * j] + b2 * cz * p[3 * k]); }
+      }
+    }
+  }
+  for (const { a, b, k } of edges.values()) {
+    if (!k) continue; const n = Math.ceil(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))) + 1; if (n > 4000) continue;
+    for (let s = 0; s <= n; s++) {
+      const t = s / n, x = Math.floor(a[0] + (b[0] - a[0]) * t), y = Math.floor(a[1] + (b[1] - a[1]) * t); if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+      const o = y * w + x, d = 1 / ((1 - t) / a[2] + t / b[2]); if (d < Math.max(z[o], z[o - 1], z[o + 1], z[o - w], z[o + w]) + 0.012) for (const c of Q > 2 ? [o, o + 1, o + w] : [o]) if (ink[c] < k) ink[c] = k;
+    }
+  }
+  const small = new Float32Array(W * H), x = new Float32Array(W * H);
+  for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) { let s = 0, far = 99; for (let b = 0; b < Q; b++) for (let a = 0; a < Q; a++) { const o = (v * Q + b) * w + u * Q + a; s += ink[o]; far = Math.min(far, at[o]); } small[v * W + u] = Math.min(1, (s * 1.25) / (Q * (Q > 2 ? 3 : 1.6))); x[v * W + u] = far; }
+  return { ink: small, x };
+}
+/** into how many slices the car is cut; the MMI's part (OwnScan) has the same number. After the first ones the headlight is whole */
+const CUTS = 18;
+/** the light of the cut at x0, in white: along the car's skin, a little on the paint before it, and on the floor beside the car. foot: where the cut meets the floor there */
+function cutLight(at, cam, size, x0) {
+  const n = W * H, core = new Float32Array(n), a = new Float32Array(4 * n), s = size.half / 1.54, p = [0.95, 1.65].map((z) => project([x0, 0, z * size.half], cam.eye, cam.C, cam.F, cam.cx, cam.cy));
+  for (let i = 0; i < n; i++) if (at[i] < 50) core[i] = Math.exp(-(((at[i] - x0) / (0.022 * s)) ** 2));
+  const long = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1;
+  for (let y = Math.floor(Math.min(p[0][1], p[1][1])) - 2; y <= Math.max(p[0][1], p[1][1]) + 2; y++) for (let x = Math.floor(Math.min(p[0][0], p[1][0])) - 2; x <= Math.max(p[0][0], p[1][0]) + 2; x++) {
+    const i = y * W + x; if (y < 0 || y >= H || x < 0 || x >= W || at[i] < 50) continue;
+    const t = ((x + 0.5 - p[0][0]) * (p[1][0] - p[0][0]) + (y + 0.5 - p[0][1]) * (p[1][1] - p[0][1])) / long, d = Math.abs((x + 0.5 - p[0][0]) * (p[1][1] - p[0][1]) - (y + 0.5 - p[0][1]) * (p[1][0] - p[0][0])) / long;
+    core[i] = Math.max(core[i], 0.85 * clamp(1.4 - d) * clamp(t / 4 + 1) * clamp(1.3 * (1 - t / long)));
+  }
+  const near = glowBlur(core, W, H, 5), wide = glowBlur(core, W, H, 20);
+  for (let i = 0; i < n; i++) { const skin = at[i] < x0 ? 0.3 * Math.exp((at[i] - x0) / (0.42 * s)) : 0, v = 1 - (1 - clamp(core[i])) * (1 - clamp(1.1 * near[i])) * (1 - clamp(1.7 * wide[i])) * (1 - skin); a.fill(v < 0.006 ? 0 : v, 4 * i, 4 * i + 4); }
+  return { a, foot: Math.round((p[0][0] + p[1][0]) / 2 - (p[1][0] - p[0][0]) / 2) };
+}
+LATER.j = (camera, size, only) => {
+  const target = [(size.front + size.rear) / 2, size.top * 0.2, 0], s = size.half / 1.54, plane = (k) => size.front + ((size.rear - size.front) * k) / CUTS;
+  const see = (yaw, pitch, ...at) => whole(camera, lookAt(yaw, pitch, 9.5 * s, target), ...at), drawn = (cam) => camera.free({ ...cam, materials: camera.grille }, W, H, MAT.HEADLIGHT_GLASS);
+  const paper = (cam, ink, x, y) => { const out = blank(); spot(out, x, y, 520, 260, [0.03, 0.036, 0.046], [[0, 1], [0.4, 0.6], [0.7, 0.2], [1, 0]]); for (let i = 0; i < W * H; i++) if (ink[i]) for (let k = 0; k < 3; k++) out[3 * i + k] += (1 - out[3 * i + k]) * 0.72 * ink[i] * [0.62, 0.72, 0.82][k]; return out; };
+  const bright = 1.25 - 0.35 * paintOf(camera.paint).light, cam = see(-34, 9, 512, 366, 760, 296), one = drawn(cam), { ink, x: at } = drawing(camera, cam), pictures = { menu: image(paper(cam, ink, 512, 240)) }, places = {};
+  for (let k = 1; k <= CUTS; k++) {
+    if (only && k > 3) break;
+    // the slice before this cut; a little of the one before it as well, so that no line is left between them
+    const a = new Float32Array(4 * W * H), lo = plane(k - 1) - (k === 1 ? 9 : 0.03 * s), hi = k === CUTS ? 50 : plane(k);
+    for (let i = 0; i < W * H; i++) { const m = one.data[4 * i + 3]; if (!m || at[i] < lo || at[i] > hi) { if (!(k === CUTS && m && at[i] > 50)) continue; } for (let c = 0; c < 3; c++) a[4 * i + c] = Math.min(m, one.data[4 * i + c] * bright); a[4 * i + 3] = m; }
+    const p = cutOut('', a, W, H, 0, 0); pictures['part' + k] = p.img; places['part' + k] = [p.x, p.y];
+    const { a: light, foot } = cutLight(at, cam, size, plane(k)), l = cutOut('', light, W, H, 0, 0); pictures['cut' + k] = l.img; places['cut' + k] = [l.x, l.y]; places['foot' + k] = [foot, 0];
+  }
+  if (only) return { pictures, places };
+  // the settings: seen from behind, one half drawn, one real
+  const other = see(38, 7, 748, 352, 470, 210), two = camera.free({ ...other, materials: camera.grille }, W, H, MAT.REAR), draft = drawing(camera, other), x0 = size.front + 0.52 * (size.rear - size.front), page = paper(other, draft.ink, 748, 230), { a: light } = cutLight(draft.x, { ...other }, size, x0);
+  for (let i = 0; i < W * H; i++) { const m = two.data[4 * i + 3]; if (m && draft.x[i] > x0) for (let c = 0; c < 3; c++) page[3 * i + c] = page[3 * i + c] * (1 - m) + Math.min(1, two.data[4 * i + c] * bright); for (let c = 0; c < 3; c++) page[3 * i + c] += (1 - page[3 * i + c]) * light[4 * i] * [0.8, 0.9, 1][c]; }
+  return { pictures: { ...pictures, page_11: image(page) }, places, lamps: [...lit('menu', one, W, H, false, leftOf(camera, cam, size, false)), ...behind('menu', camera, cam, size), ...lit('page_11', two, W, H, true, leftOf(camera, other, size, true))] };
+};
+
+// ------------------------------------------------------------------ Tunnel: frames of light that come towards one
+
+/** where all lines meet, the frame of the chosen function: how far away it is, how far apart they are (the MMI's part, OwnTunnel, has the same numbers) */
+const TUNNEL = { x: 560, y: 182, F: 780, depth: 9, gap: 5, up: 1.74, side: 1.2 };
+/** a frame `d` away in white, its line `wide` pixels, with its mirror image in the wet floor: [picture's numbers, x, y], x and y from where all lines meet */
+function frameOf(d, wide, vx = TUNNEL.side) {
+  const { F, up } = TUNNEL, q = F / d, hw = 3.6 * q, top = -(3.3 - up) * q, floor = up * q, mx = vx * q, r = 0.7 * q, room = 46, X = Math.floor(mx - hw - room), Y = Math.floor(top - room), w = Math.ceil(2 * hw) + 2 * room, h = Math.ceil(2 * (floor - top)) + 2 * room, line = new Float32Array(w * h), below = new Float32Array(w * h);
+  /** how far a point is from the frame: a box with round corners at the top */
+  const far = (x, y) => { const ax = Math.abs(x - mx), ay = y - top; if (ax > hw - r && ay < r) return Math.abs(Math.hypot(ax - hw + r, r - ay) - r); return ay < 0 ? Math.hypot(Math.max(0, ax - hw + r), ay) : Math.min(Math.abs(ax - hw), Math.abs(ay)); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = X + i + 0.5, y = Y + j + 0.5; if (y <= floor) line[j * w + i] = clamp(wide / 2 + 0.5 - far(x, y)); else below[j * w + i] = clamp(wide / 2 + 0.5 - far(x, 2 * floor - y)) * 0.55 * Math.exp(-(y - floor) / (0.9 * (floor - top))); }
+  const near = glowBlur(line, w, h, 5), soft = glowBlur(line, w, h, 17), wet = glowBlur(below, w, h, 2.6), wetter = glowBlur(below, w, h, 15), a = new Float32Array(4 * w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = j * w + i, dark = Y + j + 0.5 > floor ? 0.45 : 1, v = 1 - (1 - line[o]) * (1 - clamp(0.85 * near[o] * dark)) * (1 - clamp(0.95 * soft[o] * dark)) * (1 - clamp(wet[o])) * (1 - clamp(1.2 * wetter[o])); a.fill(v < 0.006 ? 0 : v, 4 * o, 4 * o + 4); }
+  const c = cutOut('', a, w, h, X, Y); return [c.img, c.x, c.y];
+}
+LATER.k = (camera, size, only) => {
+  const { x, y, F, up, side } = TUNNEL, s = size.half / 1.54, n = W * H, pictures = {}, places = {}, lamps = [];
+  /** the car in the tunnel: end: which end of it is seen; at: where all lines meet */
+  const car = (end, at, vx, mark) => {
+    const eye = [end * (Math.abs(end > 0 ? size.rear : size.front) + 6.2 * s), up * s, vx * s], back = lookAt(90 * end, 0, 1, [0, 0, 0]);
+    const cam = { eye, C: back.C, F, cx: at, cy: y }, w = (v) => 0.45 * clamp(1 - (v - 392) / 80) ** 1.2, { out, data, lamps: on, drawn, below, softly } = onWet(camera, cam, size, mark, 330, w, 0.8 - 0.25 * paintOf(camera.paint).light);
+    // the frames' light on its paint: lines over it and beside it
+    const cube = room((a, b, c) => { if (b < 0.03) return 0; const t = Math.min(3.2 / b, 3.6 / Math.max(1e-6, Math.abs(c))), d = ((((a * t + 2.5 * TUNNEL.gap + 100 * TUNNEL.gap) % TUNNEL.gap) + TUNNEL.gap) % TUNNEL.gap) - TUNNEL.gap / 2; return Math.exp(-((d / 0.3) ** 2)) * Math.min(1, 9 / t); });
+    const materials = Object.fromEntries(Object.entries(camera.materials).map(([id, m]) => [id, { ...m, ambient: [0, 0, 0], diffuse: [0, 0, 0], spec: [0, 0, 0], cube: Array(3).fill(+id === MAT.PAINT ? 1 : m.window ? 0.5 : Math.min(0.8, 0.12 + Math.max(...m.cube))) }])), none = { pos: [0, 5, 0], color: [0, 0, 0], att: 0 };
+    const shine = camera.free({ ...cam, materials, cube, lights: [none, none], knee: 0 }, W, H).data, one = new Float32Array(n), a = new Float32Array(4 * n); for (let i = 0; i < n; i++) one[i] = shine[4 * i]; const g = glowBlur(one, W, H, 1.3);
+    for (let i = 0; i < n; i++) if (data[4 * i + 3]) a.fill(clamp(0.8 * g[i]) * data[4 * i + 3] * (1 - 0.9 * on[i]), 4 * i, 4 * i + 4);
+    return { out, beam: a, drawn, cam };
+  };
+  const put1 = (name, [img, X, Y]) => { pictures[name] = img; places[name] = [X, Y]; }, cut = (a) => { const c = cutOut('', a, W, H, 0, 0); return [c.img, c.x, c.y]; };
+  const one = car(1, x, side, MAT.REAR); pictures.menu = { width: 8, height: 8, channels: 3, data: new Uint8Array(192) };
+  put1('car', cut(one.out)); put1('beam', cut(one.beam)); put1('frame', frameOf(TUNNEL.depth, 3.4)); put1('small', frameOf(TUNNEL.depth / 0.32, 1.5));
+  if (only) return { pictures, places };
+  lamps.push(...lit('menu', one.drawn, W, H, true, leftOf(camera, one.cam, size, true)));
+  // the settings: the car comes out of the tunnel
+  const page = blank(), px = 830, two = car(-1, px, 1.1, MAT.HEADLIGHT_GLASS);
+  spot(page, px, y, 200, 120, [0.5, 0.6, 0.72], [[0, 0.3], [0.5, 0.12], [1, 0]]);
+  for (let k = 9; k >= 0; k--) { const d = 10 + 4.4 * k, [img, X, Y] = frameOf(d, Math.max(1.2, 26 / d), -1.1), v = k ? 0.6 * (14 / d) ** 0.9 : 0.8; for (let j = 0; j < img.height; j++) for (let i = 0; i < img.width; i++) { const u = X + px + i, q = Y + y + j; if (u < 0 || u >= W || q < 0 || q >= H) continue; const a = (img.data[4 * (j * img.width + i) + 3] / 255) * v, o = 3 * (q * W + u); for (let c = 0; c < 3; c++) page[o + c] += (1 - page[o + c]) * a * [0.74, 0.86, 1][c]; } }
+  for (let i = 0; i < n; i++) { const a = two.out[4 * i + 3], b = two.beam[4 * i]; for (let c = 0; c < 3; c++) { const v = page[3 * i + c] * (1 - a) + Math.min(1, two.out[4 * i + c]); page[3 * i + c] = v + (1 - v) * b * 0.8 * [0.74, 0.86, 1][c]; } }
+  paint(page, (u, v) => [0, 0, 0, Math.max(clamp((560 - u) / 90), clamp((v - 440) / 34))]); pictures.page_11 = image(page);
+  lamps.push(...lit('page_11', { ...two.drawn, shade: (u) => clamp((u - 500) / 60) }, W, H, false, leftOf(camera, two.cam, size, false)));
+  return { pictures, places, lamps };
+};
+
+// ------------------------------------------------------------------ Above: the car from above, its lights on the road
+
+/** numbers that look like chance, the same every time */
+function chance(seed) { let a = seed; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** the car from above with its nose to the right (way 1) or to the left (-1), its middle at x, y: {floor, car, beam, lamps: the lights on the road and on the car} */
+function fromAbove(camera, size, way, x, y, long, only) {
+  const n = W * H, s = size.half / 1.54, mid = (size.front + size.rear) / 2, cam = whole(camera, lookAt(way > 0 ? 180 : 0, 89.9, 14 * s, [mid, 0, 0]), x, y, long, 400); cam.cy += y - project([mid, 0.6 * s, 0], cam.eye, cam.C, cam.F, cam.cx, cam.cy)[1];
+  const see = (mark) => camera.free({ ...cam, materials: camera.grille }, W, H, mark), { data, lamps: eyes } = see(MAT.HEADLIGHT_GLASS), P = (a, b, c) => project([a, b, c], cam.eye, cam.C, cam.F, cam.cx, cam.cy);
+  const p = paintOf(camera.paint), much = 0.42 + 0.4 * (1 - p.dark) + 0.35 * p.light;      // black paint stays dark, all others keep their colour
+  const car = new Float32Array(4 * n), mask = new Float32Array(n), floor = blank(); for (let i = 0; i < n; i++) mask[i] = data[4 * i + 3];
+  const edge = glowBlur(mask, W, H, 1.1), in3 = glowBlur(mask, W, H, 3.2), shadow = glowBlur(mask, W, H, 9);
+  for (let i = 0; i < n; i++) if (mask[i]) { const rim = 0.32 * clamp(edge[i] - in3[i]) * mask[i]; const l = Math.max(data[4 * i], data[4 * i + 1], data[4 * i + 2]); for (let c = 0; c < 3; c++) car[4 * i + c] = Math.min(mask[i], (much * data[4 * i + c]) / (0.45 + l) + rim); car[4 * i + 3] = mask[i]; }
+  for (let i = 0; i < n; i++) { const u = (i % W) + 0.5, v = Math.floor(i / W) + 0.5, g = 0.052 * Math.exp(-(((u - x) / 480) ** 2 + ((v - y) / 215) ** 2)) * (1 - 0.9 * clamp(1.15 * shadow[Math.max(0, i - 5 * W)])) * clamp((474 - v) / 44); floor[3 * i] = 0.85 * g; floor[3 * i + 1] = 0.95 * g; floor[3 * i + 2] = 1.12 * g; }
+  // the sky's two bands of light on its paint
+  const materials = Object.fromEntries(Object.entries(camera.materials).map(([id, m]) => [id, { ...m, ambient: [0, 0, 0], diffuse: [0, 0, 0], spec: [0, 0, 0], cube: Array(3).fill(+id === MAT.PAINT ? 1 : m.window ? 0.5 : Math.min(0.8, 0.12 + Math.max(...m.cube))) }])), none = { pos: [0, 5, 0], color: [0, 0, 0], att: 0 };
+  const shine = camera.free({ ...cam, materials, knee: 0, lights: [none, none], cube: room((a, b, c) => (b > 0 ? 0.8 * Math.exp(-(((c / b - 0.5) / 0.16) ** 2)) + 0.45 * Math.exp(-(((c / b + 0.62) / 0.1) ** 2)) : 0)) }, W, H).data, beam = new Float32Array(4 * n);
+  for (let i = 0; i < n; i++) if (mask[i]) beam.fill(clamp(0.8 * shine[4 * i]) * mask[i], 4 * i, 4 * i + 4);
+  const place = (name, a) => { const c = cutOut('', a, W, H, 0, 0); return { name, x: c.x, y: c.y, img: c.img }; }, white = (f, tint = [1, 1, 1]) => { const a = new Float32Array(4 * n); for (let v = 0, i = 0; v < H; v++) for (let u = 0; u < W; u++, i++) { const l = clamp(f(u + 0.5, v + 0.5, i)); if (l > 0.006) { for (let c = 0; c < 3; c++) a[4 * i + c] = l * tint[c]; a[4 * i + 3] = l; } } return a; };
+  const front = [-1, 1].map((k) => P(size.front + 0.3 * s, 0.6 * s, k * 0.7 * size.half * 0.63)), rear = [-1, 1].map((k) => P(size.rear - 0.12 * s, 0.8 * s, k * 0.62 * size.half * 0.8)), fade = (v) => clamp((474 - v) / 44);
+  const cone = (spread, far, much, wide) => white((u, v, i) => { let l = 0; for (const [ex, ey] of front) { const dx = way * (u - ex) + 6, dy = v - ey, r = Math.hypot(dx, dy) + 1e-3; if (dx <= 0) continue; const ang = (Math.atan2(dy, dx) * 180) / Math.PI, soft = clamp(r / 26); l += much * Math.exp(-(Math.abs(ang / spread) ** 2.6)) * soft / (1 + (r / far) ** 2.2) + wide * Math.exp(-((ang / 40) ** 2)) * soft / (1 + (r / 130) ** 2); } return l * fade(v) * (1 - 0.9 * mask[i]); }, [1, 0.985, 0.95]);
+  const lampOn = (map, sigma, more) => { const a = Float32Array.from(map), b = glowBlur(a, W, H, 4), c = glowBlur(a, W, H, sigma); return (u, v, i) => 1 - (1 - a[i]) * (1 - clamp(1.2 * b[i])) * (1 - clamp(more * c[i])); };
+  const tails = see(MAT.REAR).lamps, end = P(size.rear, 0.5 * s, 0)[0], red = Float32Array.from(tails, (v, i) => (way * ((i % W) - end) < 0.12 * long ? v : 0));
+  const behind2 = (far, much) => white((u, v, i) => { let l = 0; for (const [ex, ey] of rear) { const dx = way * (ex - u) + 4, dy = v - ey; if (dx <= 0) continue; l += Math.exp(-(Math.abs((Math.atan2(dy, dx) * 180) / Math.PI / 62) ** 3)) * clamp(dx / 14) / (1 + (Math.hypot(dx, dy) / far) ** 2); } return much * l * fade(v) * (1 - 0.9 * mask[i]); }, [1, 0.07, 0.05]);
+  if (only) return { floor, car, beam, lamps: [place('low', cone(14, 300, 0.36, 0.06)), place('tail', behind2(34, 0.5))], top: [place('tail', white(lampOn(eyes, 14, 2.2)))] };
+  const spots = (k) => { const z = k * size.half, at = [[...P(size.front + 0.45 * s, 0.5 * s, z * 0.66), 27], [...P(size.rear - 0.3 * s, 0.7 * s, z * 0.68), 27]]; return white((u, v, i) => { let l = 0; for (const [a, b, , r] of at.map((q) => [q[0], q[1] + Math.sign(q[1] - y) * 6, 0, q.at(-1)])) l += 0.95 / (1 + (Math.hypot(u - a, v - b) / r) ** 2.4); return l > 0.02 ? l * fade(v) * (1 - 0.8 * mask[i]) : 0; }, [1, 0.55, 0.03]); };
+  const mirror = (k) => { const [a, b] = P(-1.02 * s, 1.1 * s, k * size.half * 0.97); return white((u, v, i) => (Math.hypot(u - a, v - b) > 40 ? 0 : 0.9 / (1 + (Math.hypot(u - a, v - b) / 7) ** 2.6)) * (mask[i] ? 1 : 0.6), [1, 0.55, 0.03]); };
+  return { floor, car, beam,
+    lamps: [place('tail', (() => { const a = cone(24, 90, 0.16, 0.1), b = behind2(34, 0.5); for (let i = 0; i < 4 * n; i++) a[i] = Math.max(a[i], b[i]); return a; })()), place('low', cone(14, 300, 0.36, 0.06)), place('high', cone(9.5, 460, 0.5, 0.07)), place('brake', behind2(64, 0.95)), place('left', spots(1)), place('right', spots(-1))],
+    top: [place('tail', white(lampOn(eyes, 14, 2.2))), place('tail2', white(lampOn(red, 9, 0.9), [1, 0.08, 0.06])), place('brake', white(lampOn(red, 12, 2.6), [1, 0.16, 0.1])), place('left', mirror(1)), place('right', mirror(-1))] };
+}
+LATER.l = (camera, size, only) => {
+  const pictures = {}, places = {}, lamps = [], add = (name, a) => { const c = cutOut('', a, W, H, 0, 0); pictures[name] = c.img; places[name] = [c.x, c.y]; };
+  const one = fromAbove(camera, size, 1, 300, 230, 520, only); pictures.menu = image(one.floor); add('car', one.car); add('beam', one.beam);
+  // the road's grain: dark specks over the light on it, so nothing of it is seen in the dark
+  const next = chance(7), GX = 512, GY = 240, grain = { width: GX, height: GY, channels: 4, data: new Uint8Array(4 * GX * GY) }; for (let i = 0; i < GX * GY; i++) { const v = next(); grain.data[4 * i + 3] = [0, 0, 28, 28, 64, 64, 104, 150][Math.floor(v * 8)]; } pictures.grain = grain;
+  for (const l of one.lamps) lamps.push({ ...l, name: 'menu_' + l.name }); for (const l of one.top) lamps.push({ ...l, name: 'car_' + l.name });
+  if (only) return { pictures, places, lamps };
+  const two = fromAbove(camera, size, -1, 800, 230, 430), page = two.floor; for (let i = 0; i < W * H; i++) { const a = two.car[4 * i + 3], b = two.beam[4 * i]; for (let c = 0; c < 3; c++) { const v = page[3 * i + c] * (1 - a) + two.car[4 * i + c]; page[3 * i + c] = v + (1 - v) * b * [0.5, 0.58, 0.68][c]; } }
+  pictures.page_11 = image(page); const join = (a, b, name) => { const A = [a, b].filter(Boolean); if (A.length < 2) return { ...A[0], name }; const o = new Float32Array(4 * W * H); for (const { x, y, img } of A) for (let v = 0; v < img.height; v++) for (let u = 0; u < img.width; u++) { const p = 4 * (v * img.width + u), q = 4 * ((v + y) * W + u + x), k = img.data[p + 3] / 255, l = 1 - k; for (let c = 0; c < 3; c++) o[q + c] = o[q + c] * l + (img.data[p + c] / 255) * k; o[q + 3] = o[q + 3] * l + k; } const c = cutOut('', o, W, H, 0, 0); return { name, x: c.x, y: c.y, img: c.img }; };
+  for (const w of ['tail', 'low', 'high', 'brake', 'left', 'right']) { const f = (l, k) => l.find((q) => q.name === k); lamps.push(join(f(two.lamps, w), f(two.top, w), 'page_11_' + w)); }
+  lamps.push({ ...two.top.find((q) => q.name === 'tail2'), name: 'page_11_tail2' });
+  return { pictures, places, lamps };
 };
 
 // ------------------------------------------------------------------ Horizon's rear lamps, lit: layers over the picture
@@ -684,7 +853,7 @@ function overPages(camera, size) {
 // ------------------------------------------------------------------ all of them, and the file for the card
 
 /** the pictures of these designs (letters): {pictures: {name: image}, places: {a lamp's name: [x, y in its picture, and 1 or -1 if it fills to the right or to the left]}}. camera: from pictureCamera; floor: Audi's background, a decoded picture; only: just the main menus */
-export function menuPictures(camera, floor, designs = 'abcdefghi', only = false) {
+export function menuPictures(camera, floor, designs = 'abcdefghijkl', only = false) {
   const size = sizeOf(camera.meshes), pictures = {}, places = {};
   camera = litFor(camera);
   const take = (l, all, lamps = [], at = {}) => {
@@ -714,7 +883,7 @@ export async function menusFile(camera, floor, design, fixed, screen) {
   for (const l of LETTERS) parts.push(await menuPart(camera, picture, l));
   return menusPack(parts, design, fixed);
 }
-export const LETTERS = 'bacdefghi';
+export const LETTERS = 'bacdefghijkl';
 /** in place of a letter: no design, only the car's lamps for Audi's own main menu (the A3, whose screen is 800 wide: the designs are made for 1024) */
 export const LAMPS = 'lamps';
 /** the lamps over the 3D car in Audi's drive select and car menu, a part of its own for every car */
