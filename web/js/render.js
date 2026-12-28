@@ -534,7 +534,7 @@ export class Preview {
     if (mark && this.look.guide) {
       clear();
       this.drawCar(cam, vp, this.parts, 'guide');
-      const m = read(); guide = { line: new Float32Array(w * h), edge: new Float32Array(w * h), ribbed: this.look.guide.ribbed, ...(this.look.guide.rear && { strip: new Float32Array(w * h) }) };
+      const m = read(); guide = { line: new Float32Array(w * h), edge: new Float32Array(w * h), ribbed: this.look.guide.ribbed, hook: this.look.guide.hook, ...(this.look.guide.rear && { strip: new Float32Array(w * h) }) };
       for (let i = 0; i < lamps.length; i++) { guide.line[i] = m[4 * i] / 255; guide.edge[i] = m[4 * i + 1] / 255; if (guide.strip) guide.strip[i] = m[4 * i + 2] / 255; }
     }
     for (const x of [many, one, small]) x.drop();

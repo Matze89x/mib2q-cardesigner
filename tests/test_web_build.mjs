@@ -3,7 +3,7 @@
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
 import { existsSync, readFileSync } from 'node:fs';
-import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
+import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, buildParts, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { cleanBody } from '../web/js/clean.js';
 import { carPicture, flat } from '../web/js/carpics.js';
@@ -17,7 +17,7 @@ import { zipSync } from '../web/vendor/fflate.js';
 import { installed, read } from '../web/js/tools.js';
 import { choose, isBeta, newer } from '../web/js/versions.js';
 import { guideOf } from '../web/js/guides.js';
-import { menuPictures } from '../web/js/menus.js';
+import { LAMPS, menuPictures } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { RIMS } from '../web/js/rims.js';
 import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
@@ -891,7 +891,7 @@ if (part('basics')) {
 }
 
 // the front indicators: the marks lie on the bright line in Audi's picture of the headlight, for every car with own menus (the Q7's on the ribbed band below that line)
-if (part('basics')) for (const m of Object.values(MODELS).filter((x) => !x.noMenus)) {
+if (part('basics')) for (const m of Object.values(MODELS)) {
   const file = root + `files/CARMENU_${m.id}.orig.kzb`, g = guideOf(m.id);
   check(`${m.label}: the front indicator is marked`, !!g);
   if (!g || !existsSync(file)) continue;
@@ -902,13 +902,14 @@ if (part('basics')) for (const m of Object.values(MODELS).filter((x) => !x.noMen
 // the rear ones: a strip of its own in the Q models' lamps, along the upper edge in the A4 and A5; and the lamps for Audi's own main menu: where Audi's picture of the car lies
 if (part('basics')) {
   for (const m of Object.values(MODELS)) {
-    check(`${m.label}: place of the car in Audi's main menu`, m.noMenus ? !m.menuAt : m.menuAt?.length === 2);
-    if (!m.noMenus) check(`${m.label}: the rear indicator`, !!guideOf(m.id).rear === ['AU276', 'AU426', 'AU736'].includes(m.id));
+    check(`${m.label}: place of the car in Audi's main menu`, m.menuAt?.length === 2);
+    if (!m.lampsOnly) check(`${m.label}: the rear indicator`, !!guideOf(m.id).rear === ['AU276', 'AU426', 'AU736'].includes(m.id));
   }
-  for (const id of ['AU492', 'AU736']) {
+  for (const id of ['AU492', 'AU736', 'AU373']) {
     const m = MODELS[id], file = root + `files/CARMENU_${id}.orig.kzb`, ground = root + 'files/menu_background.png';
     if (![file, ground].every(existsSync)) continue;
-    const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), 'b');
+    const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, decodePng(new Uint8Array(readFileSync(ground))), m.lampsOnly ? LAMPS : 'b');
+    if (m.lampsOnly) check(`${m.label}: nothing but the lamps`, Object.keys(pictures).length === 6 && optionsFor(m, { ...o, menus: 'front' }).menus === LAMPS && optionsFor(m, { ...o, menus: 'off' }).menus === 'off' && buildParts(m, { ...o, menus: 'front' }, () => true).designs.join() === 'lamps,3', Object.keys(pictures).join());
     // amber: how many pixels, and in which part of the lamp's height they are
     const amber = (name) => { const p = pictures[name], c = p?.channels; let n = 0; for (let i = 0; p && i < p.width * p.height; i++) if (p.data[c * i + 3] > 128 && p.data[c * i] > 180 && p.data[c * i + 2] < 90) n++; return n; };
     check(`${m.label}: lamps for Audi's main menu`, ['tail', 'brake', 'left', 'right', 'left_off', 'right_off'].every((k) => pictures['Audi_menu_' + k]) && amber('Audi_menu_left') > 2 && amber('Audi_menu_right') > 30, Object.keys(pictures).filter((k) => /^Audi/.test(k)).join() + ' ' + amber('Audi_menu_left') + ' ' + amber('Audi_menu_right'));

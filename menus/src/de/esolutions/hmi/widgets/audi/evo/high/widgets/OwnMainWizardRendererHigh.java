@@ -28,7 +28,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
         if (!menu.shouldRender()) { overFade(); return; }
         if (over == null) {
             if (!OwnLamps.has("menu") || !isLTR()) { given = true; return; }
-            top = getEALManager().createLayer("own_lamps", LAYER, 1024, 480); if (top == null) throw new IllegalStateException("no layer"); over = getEALManager().createNode3D(top.getNode(), "own_lamps", 1024f, 480f, 0); if (over == null) throw new IllegalStateException("no node");
+            int wide = OwnLamps.screen(); top = getEALManager().createLayer("own_lamps", LAYER, wide, 480); if (top == null) throw new IllegalStateException("no layer"); over = getEALManager().createNode3D(top.getNode(), "own_lamps", wide, 480f, 0); if (over == null) throw new IllegalStateException("no node");
             overLamps = new OwnLamps(getEALManager(), this) { boolean seen() { return over != null && !OwnTheme.on() && menu.shouldRender() && menu.getInOutPosition() > 0f; } AbstractWidgetController page() { return menu; } };
             overLamps.add(over, "menu", 1, 0f, 0f); OwnTheme.say("lamps in the MMI's menu");
         }

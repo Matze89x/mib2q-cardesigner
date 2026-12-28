@@ -79,9 +79,11 @@ MENUO=549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee
 MENUSHA=
 # The own menus (Front, Silhouette, Horizon and the others): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
 # by the customizer). One program file more in a folder from which Audi's start script loads every .jar, and a folder of pictures: no
-# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed.
+# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed. The A3 gets no
+# designs, only the car's lamps in Audi's main menu; FWA3: its program.
 LSD=${A4_LSD:-/mnt/app/eso/hmi/lsd}; OWNKEEP=${A4_OWNKEEP:-/mnt/persist/var}
 FWS="${A4_JXE:-/ifs/lsd.jxe}:8cd5994945fca9d983b268baa05c6ecad597fd2f99feaa2e83e831533e16fb48 $LSD/lsd.sh:48e3e5f15deec90bf2dffeb671acc1562b4a337d4a3c00403ba3849857d439b2"
+FWA3="${A4_JXE:-/ifs/lsd.jxe}:6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423 $LSD/lsd.sh:d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3"
 OWNSHA=
 LOOK=              # folder of a look that came from the phone (MODE wifi)
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
@@ -705,8 +707,9 @@ own_on() {
     pack=${LOOK:-$PKG}/own_menus.pack
     [ "$(sha "$pack")" = "$OWNSHA" ] || { ERR="own_menus.pack on the card is damaged or missing"; return 1; }
     say "own menus: looking at the MMI's program, this takes a moment"
-    for f in $FWS; do
-        [ "$(sha "${f%%:*}")" = "${f#*:}" ] || { ERR="${f%%:*} is not the one of MHI2Q_ER_AUG22_P5092 MU1329, they are only for that firmware"; return 1; }
+    fw="$FWS" fwn="MHI2Q_ER_AUG22_P5092 MU1329"; case $CAR in AU37?) fw=$FWA3 fwn="MHI2_ER_AU37x_P5089 MU1326" ;; esac
+    for f in $fw; do
+        [ "$(sha "${f%%:*}")" = "${f#*:}" ] || { ERR="${f%%:*} is not the one of $fwn, they are only for that firmware"; return 1; }
     done
     own_off || return 1
     mkdir -p "$OWNPICS" 2>/dev/null
@@ -747,7 +750,10 @@ if [ "$MODE" = install ]; then
 else
     say "DONE: original $LABEL in place on all screens."
 fi
-[ -z "$OWN" ] || say "Own menus: choose one in MENU, MMI settings, Design."
+case $OWN$CAR in
+    1AU37?) say "The car's lamps are in the main menu now." ;;
+    1*) say "Own menus: choose one in MENU, MMI settings, Design." ;;
+esac
 [ -z "$LEFT" ] || say "Left as they are (another mod's):$LEFT"
 restart_mmi " to see it"
 exit 0

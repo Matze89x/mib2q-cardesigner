@@ -27,6 +27,8 @@ abstract class OwnLamps implements OwnLights.View {
     }
     /** are there any for that picture in this design? */
     static boolean has(String picture) { return place(picture + "_tail") != null; }
+    /** how wide the MMI's screen is: 1024, the A3's 800 (a line of its own in lamps.txt) */
+    static int screen() { return Integer.parseInt(places().getProperty("screen", "1024").trim()); }
     private static String place(String name) { return places().getProperty(OwnTheme.NAMES[OwnTheme.now()] + "_" + name); }
     private void one(IWrappedNode3D in, String name, int index, float dx, float dy, int what, boolean right, int step) {
         String s = place(name); if (s == null) return; StringTokenizer t = new StringTokenizer(s); Lamp l = new Lamp(); l.in = in; l.what = what; l.right = right; l.step = step; l.x = Integer.parseInt(t.nextToken()) + dx; l.y = Integer.parseInt(t.nextToken()) + dy; l.fill = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : 0;

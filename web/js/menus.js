@@ -408,7 +408,7 @@ function cutOut(name, a, w, h, left, top, [x0, y0, x1, y1] = bounds(a, w, h)) {
  * between the flashes (_off), the arrow below stays white. At the rear it is a thin line along the lamp's upper edge (A4, A5) or
  * where guides.js has marked it (strip: Q2, Q5, Q7)
  */
-function lit(name, { data, lamps, line: guide, edge, strip, ribbed }, w, h, rear, left) {
+function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook }, w, h, rear, left) {
   const out = [], sides = [[], []], level = (i) => data[4 * i] - 0.5 * (data[4 * i + 1] + data[4 * i + 2]);
   // (behind also the small ones: the third brake light is a thin line)
   for (const p of components(lamps, w, h)) if (rear || p.n > 60) sides[left((p.x0 + p.x1) / 2) ? 0 : 1].push(p);
@@ -458,7 +458,7 @@ function lit(name, { data, lamps, line: guide, edge, strip, ribbed }, w, h, rear
       const down = line(p), tall = p.y1 - p.y0 + 1, from = Math.max(1, 0.1 * tall), to = from + Math.max(1.6, 0.13 * tall);
       return (i) => clamp(Math.min(down(i) - from + 1, to - down(i)));
     };
-    if (!rear) { const [on, end] = [guide, edge].map((m) => shown(own, m)); layer(own, side + '_off', () => (i) => 0.88 * clamp(on[i] + end[i]), [0.1, 0.1, 0.11]); layer(own, side, () => (i) => on[i], [1, 0.6, 0.06], [1, 0.4, 0.02], { fill }); return; }
+    if (!rear) { const [on, end] = [guide, edge].map((m) => shown(own, m)); layer(own, side + '_off', () => (i) => 0.88 * clamp(on[i] + (hook ? 0 : end[i])), [0.1, 0.1, 0.11]); layer(own, side, () => (i) => on[i], [1, 0.6, 0.06], [1, 0.4, 0.02], { fill }); return; }
     layer(own, side, strip ? () => (i) => clamp(1.3 * strip[i]) : upper, [1, 0.6, 0.06], [1, 0.4, 0.02], { fill });
   });
   if (rear) layer(sides.flat(), 'brake', (p, full) => (i) => clamp((level(i) / full - 0.45) / 0.25), [1, 0.16, 0.1], [1, 0.08, 0.05]);
@@ -498,7 +498,7 @@ function overAudi(camera, size) {
   const lens = only(red.map((v, i) => v * clamp((data[4 * i] - Math.max(data[4 * i + 1], data[4 * i + 2]) - 0.04) / 0.12)), all.length ? [all.reduce((p, q) => (p.n >= q.n ? p : q))] : []);
   const heads = components(drawn.lamps, w, h).filter((p) => p.at.some((i) => line[i] > 0.5)), glass = only(drawn.lamps, heads), bright = new Float32Array(n);
   for (const p of heads) { const full = p.at.map(grey).sort((q, r) => q - r)[Math.floor(0.95 * p.n)]; for (const i of p.at) bright[i] = glass[i] * clamp((grey(i) / full - 0.45) / 0.4); }
-  const edge = size.half * 0.8, day = alone ? new Float32Array(n) : line;               // what is white with the car's lights on
+  const edge = size.half * 0.8, day = alone ? new Float32Array(n) : drawn.hook ? line.map((v, i) => clamp(v + drawn.edge[i])) : line;               // what is white with the car's lights on
   const side = leftOf(camera, cam, size, false), turn = lit('menu', drawn, w, h, false, side).map(small);
   return [
     layer('menu_tail', [[lens.map((v) => 0.55 * v), [0.95, 0.1, 0.07], [1, 0.08, 0.05], 3, 0.8], [day.map((v, i) => Math.max(0.9 * v, 0.6 * bright[i])), [1, 1, 1], [0.78, 0.88, 1], 2, 1.1], [day.map((v, i) => Math.max(v, bright[i])), [1, 1, 1], [0.78, 0.88, 1], 7, 2.6, true]]),
@@ -517,7 +517,8 @@ export function menuPictures(camera, floor, designs = 'abcdefgh', only = false) 
     for (const [n, p] of Object.entries(all)) if (p) pictures[`${l}_${n}`] = p;
     for (const { name, x, y, fill, img } of lamps) { pictures[`${l}_${name}`] = img; places[`${l}_${name}`] = fill ? [x, y, fill] : [x, y]; }
   };
-  if (designs.includes('b') && !only) take('Audi', {}, overAudi(camera, size));          // with the first design
+  if ((designs === LAMPS || designs.includes('b')) && !only) take('Audi', {}, overAudi(camera, size));          // with the first design
+  if (designs === LAMPS) return { pictures, places };
   if (designs.includes('b')) { const { menu, lamps } = front(camera, size, only); take('b', { menu, page_11: only ? null : wheel(camera, size) }, lamps); }
   if (designs.includes('a')) { const { menu, lamps } = silhouette(camera, size, floor, only), small = only ? { lamps: [] } : silhouetteSmall(camera, size); take('a', { menu, page_11: small.page }, [...lamps, ...small.lamps]); }
   if (designs.includes('c')) { const { menu, page, lamps } = horizon(camera, size, floor, only); take('c', { menu, page_11: page }, lamps); }
@@ -530,23 +531,27 @@ const text = (s) => new TextEncoder().encode(s);
  * One file with everything the MMI needs: a line "NAME SIZE" for each file, an empty line, then their bytes one after another (sd_package/mod/a4carmenu/sha256.py
  * takes it apart). design: a key of DESIGNS, the one it starts with; fixed: {name: bytes}, the jar and the pictures that are the same for every car
  */
-export async function menusFile(camera, floor, design, fixed) {
+export async function menusFile(camera, floor, design, fixed, screen) {
+  if (design === LAMPS) return menusPack([await menuPart(camera, null, LAMPS)], design, fixed, screen);
   const parts = [], picture = decodePng(floor);
   for (const l of LETTERS) parts.push(await menuPart(camera, picture, l));
   return menusPack(parts, design, fixed);
 }
 export const LETTERS = 'bacdefgh';
+/** in place of a letter: no design, only the car's lamps for Audi's own main menu (the A3, whose screen is 800 wide: the designs are made for 1024) */
+export const LAMPS = 'lamps';
 /** one design: {files: {name: PNG}, places} */
 export async function menuPart(camera, floor, letter) {
   const { pictures, places } = menuPictures(camera, floor, letter), files = {};
   for (const [name, img] of Object.entries(pictures)) files[name + '.png'] = await encodePng(img, ownHeader(img), Infinity, NATIVE);
   return { files, places };
 }
-/** the parts, in the order of LETTERS, as the file for the card */
-export function menusPack(parts, design, fixed) {
+/** the parts, in the order of LETTERS, as the file for the card. design LAMPS: the one part with the lamps; screen: how wide the MMI's is */
+export function menusPack(parts, design, fixed, screen = 1024) {
+  if (design === LAMPS) fixed = { 'own_menus.jar': fixed['own_menus.jar'] };
   const files = Object.assign({ ...fixed }, ...parts.map((p) => p.files)), places = Object.assign({}, ...parts.map((p) => p.places));
-  files['lamps.txt'] = text(Object.entries(places).map(([n, at]) => `${n}=${at.join(' ')}\n`).join(''));
-  files['own.txt'] = text(`theme=${DESIGNS[design].no}\n`);
+  files['lamps.txt'] = text(Object.entries(places).map(([n, at]) => `${n}=${at.join(' ')}\n`).join('') + (screen === 1024 ? '' : `screen=${screen}\n`));
+  files['own.txt'] = text(`theme=${design === LAMPS ? 0 : DESIGNS[design].no}\n`);
   return packFiles(files);
 }
 

@@ -43,12 +43,13 @@ public final class OwnPages implements HMIBundle {
         try {
             Hashtable all = (Hashtable) OwnHook.field(HMIRegistry.class, "allHmiBundles").get(registry);
             for (Enumeration e = all.elements(); e.hasMoreElements();) { HMIBundle[] l = (HMIBundle[]) e.nextElement(); for (int i = 0; i < l.length; i++) { HMIBundle b = l[i]; if (b != null && !(b instanceof OwnPages)) l[i] = new OwnPages(b); } }
-            Object t = AbstractWidget.framework.getHMITerminalRegistry().getTerminal(0); if (t != null) { Field f = OwnHook.field(t.getClass(), "rendererFactory"); if (f.get(t) != null && f.get(t).getClass() == RendererFactoryHigh.class) { f.set(t, new Maker()); OwnTheme.say("pages: maker"); } }
+            if (OwnTheme.lampsOnly()) return; Object t = AbstractWidget.framework.getHMITerminalRegistry().getTerminal(0); if (t != null) { Field f = OwnHook.field(t.getClass(), "rendererFactory"); if (f.get(t) != null && f.get(t).getClass() == RendererFactoryHigh.class) { f.set(t, new Maker()); OwnTheme.say("pages: maker"); } }
         } catch (Throwable t) { OwnTheme.fail("pages", t); }
     }
     /** the box at the lower edge: the MMI fetches it past us, once */
     private static boolean lower, status; private static int strips;
     private static void lower() {
+        if (OwnTheme.lampsOnly()) return;
         try {
             Object t = AbstractWidget.framework.getHMITerminalRegistry().getTerminal(0); if (t == null) return;
             if (!status) { Object bar = ((HMITerminalImpl) t).getWidgetRegistry().getStatusbarGapEventHandler(); if (bar instanceof AbstractWidget) { status = true; int n = dressed; dress((AbstractWidget) bar); OwnTheme.say("dressed status: " + (dressed - n)); } }
@@ -73,6 +74,7 @@ public final class OwnPages implements HMIBundle {
     /** exactly the MMI's class, not one that already is something more */
     private static IRenderer ours(AbstractWidget w, IRenderer r) {
         Class k = r.getClass();
+        if (OwnTheme.lampsOnly()) return k == MainWizardRendererHigh.class ? new OwnMainWizardRendererHigh((MainWizardController) w) : null;
         if (k == MenuRendererHigh.class) return new OwnMenuRendererHigh((MenuController) w);
         if (k == FocusCursorRendererHigh.class) return new OwnFocusCursorRendererHigh((CursorController) w);
         if (k == SelectionCursorRendererHigh.class) return new OwnSelectionCursorRendererHigh((CursorController) w);
@@ -110,7 +112,7 @@ public final class OwnPages implements HMIBundle {
     }
     public Screen getScreen(int n, int t) {
         Screen s = (Screen) ready(mmi.getScreen(n, t), String.valueOf(n));
-        if (n == SETTINGS && s != null) try { OwnThemeItem.add(menu((AbstractWidget) s)); OwnTheme.say("entry in the settings"); } catch (Throwable x) { OwnTheme.say("no entry in the settings: " + x); x.printStackTrace(); }
+        if (n == SETTINGS && s != null && !OwnTheme.lampsOnly()) try { OwnThemeItem.add(menu((AbstractWidget) s)); OwnTheme.say("entry in the settings"); } catch (Throwable x) { OwnTheme.say("no entry in the settings: " + x); x.printStackTrace(); }
         return s;
     }
     private static MenuController menu(AbstractWidget w) {

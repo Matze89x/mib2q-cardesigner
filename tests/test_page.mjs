@@ -194,7 +194,9 @@ async function exact() {
         if (small) {                                           // the other screens' pictures: the page draws them on the graphics card, the build without one
           const cameras = [q.photographer(base.car, viewsFor(m, o.bumpers), o.blackOptic), B.pictureCamera(base, m, o)];
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));
-          if (!m.noMenus) {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
+          if (m.lampsOnly) {                                   // the A3: only the car's lamps, for the main menu
+            const { LAMPS, menuPictures } = await import('./js/menus.js'), chip = B.chipCamera(base, m, o); out['menus lamps'] = chip ? T.menus(...[chip, cameras[1]].map((c) => menuPictures(c, null, LAMPS))) : { mean: 99, over: 1 };
+          } else {                                    // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
             const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
             if (chip && (await import('./js/guides.js')).guideOf(car).rear) {        // the Q models' rear indicator, marked in the texture: the same strip both ways
               const strip = (c) => { const { pictures: all, places } = menuPictures(c, floor, 'e'), p = all.e_page_11_left; let n = 0; for (let i = 0; i < p.width * p.height; i++) n += p.data[4 * i + 3] > 128; return [n, p.width, p.height, ...places.e_page_11_left]; };

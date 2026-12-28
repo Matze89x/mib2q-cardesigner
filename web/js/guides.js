@@ -1,4 +1,4 @@
-// Where the indicators really are, looked up for every model in Audi's own training booklets (A4: SSP 646, Q2: 654, Q5: 657, Q7: 634) and for the A5 in films.
+// Where the indicators really are, looked up for every model in Audi's own training booklets (A4: SSP 646, Q2: 654, Q5: 657, Q7: 634) and for the A5 and the A3 in films.
 // Where the front indicator is in each headlight: marked once in the picture Audi's body texture has of it (both headlights use the same
 // one), so that it is right from every side. Looking for the brightest line in the finished drawing only worked for the A4 and the Q5.
 import { fillTriangles } from './raster.js';
@@ -10,10 +10,13 @@ const A4 = { size: 2048,
 const A5 = { size: 2048,
   line: at(600, 1060, 2, [[[46, 219], [125, 185], [480, 157], [900, 121], [1008, 120], [1006, 148], [966, 154], [480, 187], [125, 215]]]),
   edge: at(600, 1060, 2, [[[970, 150], [1008, 146], [998, 301], [965, 301]]]) };
+const A3 = { size: 2048, line: [[[713, 1126], [726, 1146], [740, 1270], [761, 1400], [787, 1567], [779, 1600], [759, 1490], [739, 1375], [719, 1235], [712, 1150]]], ribbed: true, hook: true,
+  edge: [[[787, 1567], [779, 1600], [863, 1488], [863, 1440], [852, 1306], [828, 1306], [839, 1486]]] };
 /** line: turns amber from the inside out, and is dark between the flashes; edge: the light's outer end, only dark then; alone: the indicator is a
  *  light of its own (the Q2's bar, the Q7's ribbed band below the daytime running light), so it is not lit with the car's lights;
- *  ribbed: it is unevenly bright in Audi's picture, all that is marked belongs to it */
-const GUIDES = { AU491: A4, AU492: A4, AU496: A4, AU493: A5, AU494: A5, AU495: A5,
+ *  ribbed: it is unevenly bright in Audi's picture, all that is marked belongs to it;
+ *  hook: the edge is the daytime running light's other arm (A3): lit with the car's lights, and it stays on while the indicator flashes */
+const GUIDES = { AU491: A4, AU492: A4, AU496: A4, AU493: A5, AU494: A5, AU495: A5, AU370: A3, AU371: A3, AU373: A3, AU375: A3,
   AU276: { size: 1024, line: at(455, 370, 4, [[[84, 368], [800, 274], [808, 310], [90, 402]]]), edge: [], alone: true },
   AU426: { size: 2048, line: at(840, 1165, 2, [[[74, 338], [104, 268], [924, 248], [956, 302]]]), edge: [] },
   AU736: { size: 2048, line: at(1155, 680, 2, [[[301, 297], [325, 325], [379, 787], [351, 787]], [[356, 830], [378, 846], [421, 1198], [396, 1198]]]), edge: [], alone: true, ribbed: true } };
@@ -37,7 +40,7 @@ export function guideOf(id) {
       for (const [polys, v] of parts) { const m = fillTriangles(new Uint8Array(size * size), size, size, polys.flatMap((p) => triangles(p).flat(2))); for (let i = 0; i < m.length; i++) if (m[i]) data[i] = v; }
       return { size, data };
     }, r = REAR[id];
-    made.set(g, { ...map(g.size, [[g.edge, 2], [g.line, 1]]), rear: r ? map(r.size, [[r.line, 3]]) : null, alone: !!g.alone, ribbed: !!g.ribbed });
+    made.set(g, { ...map(g.size, [[g.edge, 2], [g.line, 1]]), rear: r ? map(r.size, [[r.line, 3]]) : null, alone: !!g.alone, ribbed: !!g.ribbed, hook: !!g.hook });
   }
   return made.get(g);
 }

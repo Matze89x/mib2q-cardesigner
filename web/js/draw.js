@@ -136,5 +136,5 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
       if (guide && mark2[o]) (mark2[o] === 1 ? line : mark2[o] === 2 ? edge : strip)[i] += f;
     }
   }
-  return guide ? { data, lamps, line, edge, ribbed: guide.ribbed, ...(strip && { strip }) } : { data, lamps };
+  return guide ? { data, lamps, line, edge, ribbed: guide.ribbed, hook: guide.hook, ...(strip && { strip }) } : { data, lamps };
 }

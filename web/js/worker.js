@@ -2,7 +2,7 @@
 // the preview (which the graphics card paints), and building the files. (On the MMI's page Safari runs JavaScript without
 // its compiler, many times slower than elsewhere.)
 import { baseCar, bodyTexture, bootFile, buildFile, menuFile, ownMenuPart, ownMenuPictures, paintRegions } from './build.js';
-import { LETTERS, menusPack, unpackFiles } from './menus.js';
+import { LAMPS, LETTERS, menusPack, unpackFiles } from './menus.js';
 import { MODELS } from './models.js';
 import { sha256 } from './pack.js';
 
@@ -18,14 +18,14 @@ function prepare({ car, opts }) {
 /** one of buildParts: a file of the car, 'boot', 'background' (of Audi's menus) or a letter: one design of the own menus */
 async function task({ car, opts, name }) {
   const model = MODELS[car], log = (text) => self.postMessage({ log: text });
-  if (LETTERS.includes(name)) return ownMenuPart(originals, model, wheels, opts, name);
+  if (LETTERS.includes(name) || name === LAMPS) return ownMenuPart(originals, model, wheels, opts, name);
   if (name === 'boot') { log('boot animation'); return bootFile(originals, model, wheels, opts); }
   if (name === 'background') return menuFile(originals, opts);
   return buildFile(originals, model, wheels, opts, name, log);
 }
 
 /** the finished parts of the own menus as one file */
-const pack = ({ parts, design }) => menusPack(parts, design, unpackFiles(fixed));
+const pack = ({ parts, design, screen }) => menusPack(parts, design, unpackFiles(fixed), screen);
 
 self.onmessage = async ({ data: m }) => {
   try {

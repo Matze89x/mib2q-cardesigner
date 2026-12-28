@@ -10,6 +10,9 @@ public final class OwnTheme {
     public static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8;
     /** a design is only there if its pictures are */
     private static boolean there(int t) { return t == 0 || new File(DIR + NAMES[t] + "_menu.png").exists(); }
+    private static int only = -1;
+    /** no design is there (the A3, whose screen is smaller): everything stays the MMI's, only the car's lamps come into its main menu */
+    public static synchronized boolean lampsOnly() { if (only < 0) { only = 1; for (int i = 1; i < NAMES.length; i++) if (there(i)) only = 0; } return only == 1; }
     /** where the choice is kept over a restart */
     private static final String KEPT = System.getProperty("own.menu.state", "/mnt/persist/var/own_theme.txt");
     private static int theme = -1; private static Properties set;
