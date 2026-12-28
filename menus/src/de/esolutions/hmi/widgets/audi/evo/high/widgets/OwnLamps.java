@@ -19,7 +19,7 @@ abstract class OwnLamps implements OwnLights.View {
     }
     /** the lamps of the picture of that name, over `in`, where that picture lies at dx, dy */
     void add(IWrappedNode3D in, String picture, int index, float dx, float dy) {
-        one(in, picture + "_tail", index, dx, dy, TAIL, false, 0); one(in, picture + "_low", index, dx, dy, LOW, false, 0); one(in, picture + "_high", index, dx, dy, HIGH, false, 0); one(in, picture + "_brake", index, dx, dy, BRAKE, false, 0); one(in, picture + "_brake2", index, dx, dy, BRAKE, false, 0);
+        one(in, picture + "_tail", index, dx, dy, TAIL, false, 0); one(in, picture + "_tail2", index, dx, dy, TAIL, false, 0); one(in, picture + "_low", index, dx, dy, LOW, false, 0); one(in, picture + "_high", index, dx, dy, HIGH, false, 0); one(in, picture + "_brake", index, dx, dy, BRAKE, false, 0); one(in, picture + "_brake2", index, dx, dy, BRAKE, false, 0);
         for (int k = 0; k < 2; k++) {
             String side = picture + (k == 0 ? "_left" : "_right"); one(in, side + "_off", index, dx, dy, OFF, k == 1, 0); one(in, side + "_off2", index, dx, dy, OFF, k == 1, 0); one(in, side, index + 1, dx, dy, FLASH, k == 1, 0);
             if (place(side + OwnLights.STEPS) == null) one(in, side + "2", index + 1, dx, dy, FLASH, k == 1, 0); else for (int i = 1; i <= OwnLights.STEPS; i++) one(in, side + i, index + 1, dx, dy, STEP, k == 1, i);

@@ -917,6 +917,8 @@ if (part('basics')) {
     }
     // amber: how many pixels, and in which part of the lamp's height they are
     const amber = (name) => { const p = pictures[name], c = p?.channels; let n = 0; for (let i = 0; p && i < p.width * p.height; i++) if (p.data[c * i + 3] > 128 && p.data[c * i] > 180 && p.data[c * i + 2] < 90) n++; return n; };
+    // from the tail lamp to the headlights, and the beams with their light on the ground
+    const wide = ['tail', 'low', 'high'].map((k) => pictures['Audi_menu_' + k]?.width); check(`${m.label}: Audi's main menu: tail lamps and beams`, wide[0] > 250 && wide[1] > 200 && wide[2] > wide[1] + 100, wide.join());
     check(`${m.label}: lamps for Audi's main menu`, ['tail', 'low', 'high', 'brake', 'left', 'right', 'left_off', 'right_off'].every((k) => pictures['Audi_menu_' + k]) && amber('Audi_menu_left') > 2 && amber('Audi_menu_right') > 30, Object.keys(pictures).filter((k) => /^Audi/.test(k)).join() + ' ' + amber('Audi_menu_left') + ' ' + amber('Audi_menu_right'));
   }
 }

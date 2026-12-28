@@ -264,7 +264,9 @@ async function car() {
   }
 
   // another car while the first one is still loading: its bar stays, and its files arrive
-  await p.waitForFunction(() => !document.getElementById('loadBar').hidden); await p.select('#model', 'AU276');
+  // (it can be there before this looks: then the page is loaded again)
+  for (let k = 0; k < 5 && !await p.waitForFunction(() => !document.getElementById('loadBar').hidden, { timeout: 10000 }).then(() => true, () => false); k++) await p.reload();
+  await p.select('#model', 'AU276');
   await p.waitForFunction(() => document.getElementById('carState').textContent.includes('AU276'));
   check('the bar shows the car that was chosen last', !await p.$eval('#loadBar', (e) => e.hidden));
   await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();

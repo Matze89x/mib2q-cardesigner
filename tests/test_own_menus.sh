@@ -35,6 +35,7 @@ check "install rc" "$(run install)" 0; check "installed" "$(there)" yes; check "
 check "all typefaces are in one file" "$(ls "$PICS" | grep ttf)" fonts.ttf; check "starts with Front" "$(cat "$PICS/own.txt")" theme=1
 check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 14
 check "designs with an indicator" "$(sed -n 's/^\([a-i]\)_.*_left[1-6]*=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" abcefghi
+check "designs with low and high beams" "$(for l in low high; do sed -n "s/^\([a-i]\)_.*_$l=.*/\1/p" "$PICS/lamps.txt" | sort -u | tr -d '\n'; done)" abefghiabefghi
 check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 8
 check "nothing but places in the list" "$(grep -v '^Audi_menu_' "$PICS/lamps.txt" | grep -vc '^[a-i]_[a-z0-9_]*=[0-9]* [0-9]*\( -*1\)*$')" 0
 missing=; for n in $(sed 's/=.*//' "$PICS/lamps.txt"); do [ -f "$PICS/$n.png" ] || missing="$missing $n"; done; check "every lamp's picture" "$missing" ""
