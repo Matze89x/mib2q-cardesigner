@@ -52,6 +52,7 @@ web/js/raster.js a4carmenu/web/js/raster.js
 web/js/render.js a4carmenu/web/js/render.js
 web/js/rims.js a4carmenu/web/js/rims.js
 web/js/sha256.js a4carmenu/web/js/sha256.js
+web/js/reflectors.js a4carmenu/web/js/reflectors.js
 web/js/sport.js a4carmenu/web/js/sport.js
 web/js/store.js a4carmenu/web/js/store.js
 web/js/tools.js a4carmenu/web/js/tools.js

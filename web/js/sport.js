@@ -50,7 +50,7 @@ export function wider(at, x, y) { return at.reduce((s, [cx, cy, r, wide, out]) =
 export function remesh(out, model, name, points, lists) {
   const L = new CarFile(out, model).meshLayout(name), dv = new DataView(out.buffer, out.byteOffset, out.byteLength), last = L.subs.at(-1);
   if (L.attrs.map((a) => `${a.sem}:${a.cnt}`).join() !== '0:3,1:3,3:2' || L.subs.some((s) => s.width !== 2)) throw new Error('sport: unexpected mesh');
-  const start = L.base - 4, end = last.off + 2 * last.cnt + ((2 * last.cnt) % 4), heads = L.subs.map((s) => out.slice(s.off - 12, s.off - 8)), order = L.subs.map((s) => s.mat);
+  const start = L.base - 4, end = last.off + 2 * last.cnt + ((2 * last.cnt) % 4), heads = L.subs.map((s) => out.slice(s.off - 12, s.off - 8)), order = L.subs.map((s, i) => (L.subs.findIndex((o) => o.mat === s.mat) === i ? s.mat : `${s.mat} ${i}`));          // a material's second list stays empty: all is in its first
   // every point once
   const seen = new Map(), at = [], use = {};
   for (const mat of order) use[mat] = Array.from(lists[mat] || [], (i) => {

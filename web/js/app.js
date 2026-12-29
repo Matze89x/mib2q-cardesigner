@@ -250,7 +250,7 @@ const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||
 let floor;                         // drive select's
 
 let shape = {}, shown = '', making = '';        // the meshes with the chosen wheels and bumpers; which of them the graphics card has, and which the worker is at
-const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
+const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${o.reflectors} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
 /** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet. One order at a time: a slider gives dozens of them,
  *  and in the car each takes seconds */
 function askShape() {
@@ -261,7 +261,7 @@ function askShape() {
   const parts = sportParts(model, opts);
   if (parts) { parts.then(askShape, (e) => { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + e.message; }); return; }
   making = want;
-  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
+  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, reflectors: opts.reflectors, lowerCm: opts.lowerCm } } });
 }
 /** the worker's answer. What has been chosen since is next */
 function shapeReady({ ready: id, error, tires, exterior, body, region }) {
@@ -564,6 +564,7 @@ function syncControls() {
   $('gloss').value = opts.gloss; $('glossOut').textContent = Math.round(opts.gloss * 100) + ' %';
   $('shine').value = opts.shine ?? startShine(opts.paint); $('shineOut').textContent = Math.round($('shine').value * 100) + ' %';
   $('blackOptic').checked = opts.blackOptic;
+  $('reflectors').checked = opts.reflectors;
   markSeg('mirrors', opts.mirrors);
   $('mirrorOwn').hidden = opts.mirrors !== 'own'; $('mirrorColour').value = opts.mirrorColour; $('mirrorHex').textContent = opts.mirrors === 'own' ? opts.mirrorColour.toUpperCase() : '';
   $('mirrorOwn').querySelector('.swatch').style.background = opts.mirrorColour;
@@ -629,6 +630,7 @@ function controls() {
   for (const id of ['gloss', 'shine', 'rimSize', 'lowerCm', 'windowTint']) {
     $(id).oninput = (e) => { opts[id] = +e.target.value; update(); };
   }
+  $('reflectors').onchange = (e) => { opts.reflectors = e.target.checked; update(); };
   $('blackOptic').onchange = (e) => { opts.blackOptic = e.target.checked; update(); };
   for (const [v, label] of [['a5', 'A5'], ...Object.entries(RIMS).map(([k, r]) => [k, r.label])]) { const b = document.createElement('button'); b.dataset.v = v; b.textContent = label; $('otherRims').append(b); }
   $('wheels').onclick = $('otherRims').onclick = (e) => {
@@ -718,7 +720,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
-    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]),
+    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]), ...(o.reflectors ? [] : ['no rear reflectors']),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? ['own menus'] : [])].join(', ');
 }
 

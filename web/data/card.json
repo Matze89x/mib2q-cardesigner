@@ -1,5 +1,5 @@
 {
- "version": "v1.9-beta34",
+ "version": "v1.9-beta35",
  "files": [
   [
    "data/wheels.json",
@@ -192,6 +192,10 @@
   [
    "js/sha256.js",
    "a4carmenu/web/js/sha256.js"
+  ],
+  [
+   "js/reflectors.js",
+   "a4carmenu/web/js/reflectors.js"
   ],
   [
    "js/sport.js",

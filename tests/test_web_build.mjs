@@ -1019,6 +1019,23 @@ if (part('basics')) for (const m of Object.values(MODELS)) {
   check(`${m.label}: built with red caps`, made.length === bytes.length && img.channels === 3 && all > 0.3 * n && hit > 0.9 * all, [img.channels, hit, all, n]);
 }
 
+// the rear reflectors: two in every car with every bumper; without them the bumper is smooth, all else stays and the file is as long as before
+if (part('basics')) for (const m of Object.values(MODELS)) {
+  const file = root + `files/CARMENU_${m.id}.orig.kzb`;
+  if (!existsSync(file)) continue;
+  const bytes = new Uint8Array(readFileSync(file)), { reflectorsIn } = await import('../web/js/reflectors.js'), size = (mesh, mat) => mesh.subs.reduce((s, x) => s + (x.mat === mat ? area(mesh, x.indices) : 0), 0);
+  const area = ({ positions: P }, I) => { let s = 0; for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [0, 1, 2].map((j) => P.subarray(3 * I[t + j], 3 * I[t + j] + 3)), u = [0, 1, 2].map((k) => b[k] - a[k]), v = [0, 1, 2].map((k) => c[k] - a[k]); s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return s; };
+  for (const bumpers of ['a4', ...(m.kinds || (m.bumpers ? ['sline', 'rs4'] : []))]) {
+    const o = optionsFor(m, { ...DEFAULTS, wheels: 'a4', bumpers }), on = baseCar(bytes, m, o, null, wheels), off = baseCar(bytes, m, { ...o, reflectors: false }, null, wheels), a = on.car.mesh('Exterior'), b = off.car.mesh('Exterior');
+    check(`${m.label}, ${bumpers}: two reflectors, none when painted`, reflectorsIn(a).length === 2 && reflectorsIn(b).length === 0, [reflectorsIn(a).length, reflectorsIn(b).length]);
+    const mats = [...new Set(a.subs.map((s) => s.mat))], by = (k) => size(b, k) - size(a, k), rest = mats.filter((k) => ![336, 337, 338, 339].includes(k)).every((k) => Math.abs(by(k)) < (k === 362 ? 0.03 : 1e-3))          /* 362: the edge above the Q5's */;
+    check(`${m.label}, ${bumpers}: paint or cladding instead, all else stays`, by(339) < -0.005 && by(339) > -0.2 && by(336) > -0.05 && by(336) < 0.5 && by(337) > -1e-3 && by(337) < 0.2 && by(338) < 1e-3 && by(338) > -0.05 && rest && off.bytes.length === on.bytes.length, [339, 336, 337, 338].map(by).concat(rest));
+    const elsewhere = (mesh) => { const { positions: P } = mesh, l = []; for (const { mat, indices: I } of mesh.subs) for (let t = 0; t < I.length; t += 3) { const v = [0, 1, 2].map((j) => Array.from(P.subarray(3 * I[t + j], 3 * I[t + j] + 3))); const none = v.some((p, k) => p.every((q, c) => q === v[(k + 1) % 3][c]));          // those without a surface fill the file up
+      if (!none && !v.every((p) => p[0] > 2 && p[1] < 1.3)) l.push(mat + ':' + v.map((p) => p.map((q) => q.toFixed(4)).join()).join(' ')); } return l.sort(); };
+    const [x, y] = [elsewhere(a), elsewhere(b)]; check(`${m.label}, ${bumpers}: the car is the same but for its rear bumper`, x.length > 5000 && x.length === y.length && x.every((v, k) => v === y[k]), [x.length, y.length]);
+  }
+}
+
 if (!pass) { console.log('nothing was tested'); fail++; }
 console.log(`web build${ONLY ? ' ' + ONLY : ''}: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
