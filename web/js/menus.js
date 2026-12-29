@@ -652,7 +652,8 @@ function rearLamps(camera, cam) {
   };
   const cut = (name, l, box) => cutOut(name, l.a, l.w, l.h, l.x, l.y, box), join = (list) => list.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }));
   const lamps = join(boxes), dark = (i) => clamp(soft[i]) * (1 - 0.75 * strip[i]);
-  const out = [cut('tail', layer((i) => 0.95 * dark(i), [0.75, 0.03, 0.03], [1, 0.15, 0.12], 1, [[3, 0.5], [26, 1.2]], [1, 0.1, 0.07], 0.62, lamps, 60)),
+  const out = [cut('out', layer((i) => 0.62 * Math.max(red[i], above[i]), [0, 0, 0], [0, 0, 0], 1, [], [0, 0, 0], 0, join([lamps, ...middle.map((p) => grown(p, 24, w, h))]), 2)),
+    cut('tail', layer((i) => 0.95 * dark(i), [0.75, 0.03, 0.03], [1, 0.15, 0.12], 1, [[3, 0.5], [26, 1.2]], [1, 0.1, 0.07], 0.62, lamps, 60)),
     cut('brake', layer((i) => clamp(dark(i) + above[i]), [0.95, 0.05, 0.03], [1, 0.62, 0.5], 0.95, [[3, 0.8], [12, 0.8], [34, 1.1]], [1, 0.1, 0.07], 1.25, join([lamps, ...middle.map((p) => grown(p, 24, w, h))]), 80))];
   for (const [side, name] of ['left', 'right'].entries()) {
     const steps = [];
@@ -782,6 +783,8 @@ function lit(name, { data, lamps, line: guide, edge, reverse, strip, ribbed, hoo
     layer(own, side, strip ? () => (i) => clamp(1.3 * strip[i]) : upper, [1, 0.6, 0.06], [1, 0.4, 0.02], { fill });
   });
   // the daytime running lights with the tail lamps, and the beams: the bright parts of the headlight's glass, with more or less light around it
+  // the lens is bright red in Audi's picture: with the lamps out (light switch at 0) it is dark, or it would look lit
+  if (rear) layer(sides.flat(), 'out', () => () => 0.62, [0, 0, 0], null, { shade });
   if (rear) layer(sides.flat(), 'tail', (p, full) => (i) => 0.75 * clamp((level(i) / full - 0.45) / 0.25), [0.9, 0.07, 0.05], [1, 0.08, 0.05], { shade }, [2, 9, 0.4, 0.7, 0.4]);
   else if (sides.flat().length) {
     const all = sides.flat(), grey = (i) => (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3, [line3, ends, r] = [sides.map((own) => shown(own, guide)), sides.map((own) => shown(own, edge)), Math.sqrt(Math.max(...all.map((p) => p.n)))], white = [1, 1, 1], cold = [0.78, 0.88, 1];

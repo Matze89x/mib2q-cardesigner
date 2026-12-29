@@ -16,7 +16,7 @@ public final class OwnLights {
     private static final String HEARD = System.getProperty("own.menu.lights", "/mnt/persist/var/own_lights.txt");
     private static final int MOST = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
     private static boolean started, waiting; private static final java.util.List views = new java.util.ArrayList();
-    private static int blink; private static long since; private static boolean brake, low, high, dimmed, night, day, dayKnown;
+    private static int blink; private static long since; private static boolean brake, low, high, dimmed, night, day, dayThere, dayKnown;
     private OwnLights() { }
 
     public static synchronized void start() {
@@ -39,11 +39,12 @@ public final class OwnLights {
         public void modifiedService(ServiceReference r, Object o) { }
         public void removedService(ServiceReference r, Object o) { note("gone " + name); synchronized (OwnLights.class) { if (vehicle == o) vehicle = null; fast = false; } lost(); try { c.ungetService(r); } catch (Throwable t) { } }
     }
-    private static synchronized void lost() { blink = 0; brake = low = high = dimmed = night = day = dayKnown = back = false; wake(); }
+    private static synchronized void lost() { blink = 0; brake = low = high = dimmed = night = day = dayThere = dayKnown = back = false; wake(); }
 
     private static final class Vehicle implements DSICarVehicleStatesListener {
         private String before = "";
         public void updateDynamicVehicleInfoMidFrequentViewOptions(DynamicVehicleInfoMidFrequentViewOptions v, int ok) { try {
+            if (v.daytimeRunningLightIsActive != null && v.daytimeRunningLightIsActive.state == 2) synchronized (OwnLights.class) { dayThere = true; }          // 2: the car has it
             note("can " + ok + " blink " + s(v.blinkingState) + " brake " + s(v.driverIsBraking) + " low " + s(v.lowBeamHeadlightIsActive) + " high " + s(v.highBeamHeadlightIsActive) + " fog " + s(v.fogLightFrontIsActive) + " rearfog " + s(v.fogLightRearIsActive) + " day " + s(v.daytimeRunningLightIsActive));
             } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
@@ -51,7 +52,7 @@ public final class OwnLights {
             count++; valid = ok; if (ok != VALID || v == null) { note("not valid " + ok); return; }
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
             if (now.equals(before)) return; before = now; note(now); boolean[] is = { v.daytimeRunningLightIsActive, v.lowBeamHeadlightIsActive, v.highBeamHeadlightIsActive, v.driverIsBraking }; StringBuffer t = new StringBuffer(); for (int i = 0; i < 4; i++) { ever[i] |= is[i]; if (i == 3) { last = t.toString(); t.setLength(0); } t.append("TAFB".charAt(i)).append(b(is[i])).append(ever[i] ? "* " : " "); } rest = t.append("L").append(v.blinkingState).toString();
-            synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day; }
+            synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day || dayThere && (low || high); }
             wake(); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateOilLevelViewOption(CarViewOption var1, int var2) { }
@@ -134,7 +135,7 @@ public final class OwnLights {
     private static void look() {
         View[] all; synchronized (OwnLights.class) { all = (View[]) views.toArray(new View[views.size()]); } boolean on, l, h, b, r, seen = false; int k, step; long next;
         // a car that reports every flash and one that only says "indicating" look the same: a flash begins when the value comes and never lasts longer than ON
-        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; r = back; h = high; l = !h && (low || dimmed || night && !(ever[0] || ever[1] || ever[2])); on = h || l || day || !dayKnown; /* "off" counts only from a car that has said "on" before: some may never tell */ }
+        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; r = back; h = high; l = !h && (low || dimmed || night && !(ever[0] || ever[1] || ever[2])); on = h || l || day || night || !dayKnown; /* "off" counts only from a car that has said "on" before, or that says it has this lamp and has told of its headlights (a real S3: all off with the light switch at 0): a real A4 never tells. night: the parking lights */ }
         for (int i = 0; i < all.length; i++) try { seen |= all[i].lights(on, l, h, b, r, (k & 1) == 0 ? 0 : step == 0 ? -1 : step, (k & 2) == 0 ? 0 : step == 0 ? -1 : step); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(all[i]); }
         if (seen && k != 0) post(Math.max(10L, next));
     }

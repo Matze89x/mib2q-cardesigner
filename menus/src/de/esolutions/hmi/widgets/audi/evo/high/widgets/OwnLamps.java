@@ -6,8 +6,8 @@ import java.util.*;
 /** The lit lamps over the pictures that show the car, switched as the car's own (OwnLights). lamps.txt says which there are and where they lie in their
  *  picture: DESIGN_PICTURE_LAMP=x y, a line for each (web/js/menus.js draws and places them), with a third number if the lamp fills: 1 to the right, -1 to the left. */
 abstract class OwnLamps implements OwnLights.View {
-    /** dark: takes the light out of the headlight in the picture while no beam is on; tail: the daytime running lights and the tail lamps; low and high: the beams; brake; reverse: the reversing lights; left and right: lit while it flashes; left_off: what is dark all the time it indicates, left_dim: the same while a beam is on; left1 to left6: Horizon's steps */
-    private static final int TAIL = 0, BRAKE = 1, FLASH = 2, OFF = 3, STEP = 4, LOW = 5, HIGH = 6, DARK = 7, DIM = 8, BACK = 9; private static Properties places;
+    /** dark: takes the light out of the headlight in the picture while no beam is on; out: the same for the rear lamps while neither they nor the brakes are lit; tail: the daytime running lights and the tail lamps; low and high: the beams; brake; reverse: the reversing lights; left and right: lit while it flashes; left_off: what is dark all the time it indicates, left_dim: the same while a beam is on; left1 to left6: Horizon's steps */
+    private static final int TAIL = 0, BRAKE = 1, FLASH = 2, OFF = 3, STEP = 4, LOW = 5, HIGH = 6, DARK = 7, DIM = 8, BACK = 9, OUT = 10; private static Properties places;
     private static final class Lamp { IWrappedNode3DImage n; IWrappedNode3D window; int what, step, fill; boolean right; float x, y, w, h; IWrappedNode3D in; int s; float lo = -9999f, hi = 9999f; }
     private final EALManager m; private final Object owner; private final List lamps = new ArrayList(); private String now = "";
     OwnLamps(EALManager m, Object owner) { this.m = m; this.owner = owner; }
@@ -19,7 +19,7 @@ abstract class OwnLamps implements OwnLights.View {
     }
     /** the lamps of the picture of that name, over `in`, where that picture lies at dx, dy */
     void add(IWrappedNode3D in, String picture, int index, float dx, float dy) {
-        one(in, picture + "_dark", index, dx, dy, DARK, false, 0); one(in, picture + "_tail", index, dx, dy, TAIL, false, 0); one(in, picture + "_tail2", index, dx, dy, TAIL, false, 0); one(in, picture + "_low", index, dx, dy, LOW, false, 0); one(in, picture + "_high", index, dx, dy, HIGH, false, 0); one(in, picture + "_brake", index, dx, dy, BRAKE, false, 0); one(in, picture + "_brake2", index, dx, dy, BRAKE, false, 0); one(in, picture + "_reverse", index + 1, dx, dy, BACK, false, 0);
+        one(in, picture + "_dark", index, dx, dy, DARK, false, 0); one(in, picture + "_out", index, dx, dy, OUT, false, 0); one(in, picture + "_tail", index, dx, dy, TAIL, false, 0); one(in, picture + "_tail2", index, dx, dy, TAIL, false, 0); one(in, picture + "_low", index, dx, dy, LOW, false, 0); one(in, picture + "_high", index, dx, dy, HIGH, false, 0); one(in, picture + "_brake", index, dx, dy, BRAKE, false, 0); one(in, picture + "_brake2", index, dx, dy, BRAKE, false, 0); one(in, picture + "_reverse", index + 1, dx, dy, BACK, false, 0);
         for (int k = 0; k < 2; k++) {
             String side = picture + (k == 0 ? "_left" : "_right"); one(in, side + "_off", index, dx, dy, OFF, k == 1, 0); one(in, side + "_off2", index, dx, dy, OFF, k == 1, 0); one(in, side + "_dim", index, dx, dy, DIM, k == 1, 0); one(in, side, index + 1, dx, dy, FLASH, k == 1, 0);
             if (place(side + OwnLights.STEPS) == null) one(in, side + "2", index + 1, dx, dy, FLASH, k == 1, 0); else for (int i = 1; i <= OwnLights.STEPS; i++) one(in, side + i, index + 1, dx, dy, STEP, k == 1, i);
@@ -41,7 +41,7 @@ abstract class OwnLamps implements OwnLights.View {
         if (l.window == null) l.n.setPosition(l.x, l.y, 0f); lamps.add(l); set(l, true, false, false, false, false, 0, 0);
     }
     private static void set(Lamp l, boolean tail, boolean low, boolean high, boolean brake, boolean back, int left, int right) {
-        int s = l.right ? right : left; boolean on = l.what == DARK ? !low && !high : l.what == TAIL ? tail : l.what == LOW ? low : l.what == HIGH ? high : l.what == BRAKE ? brake : l.what == BACK ? back : l.what == OFF ? s != 0 && !low && !high : l.what == DIM ? s != 0 && (low || high) : l.what == STEP ? s == l.step : s > 0;
+        int s = l.right ? right : left; boolean on = l.what == DARK ? !low && !high : l.what == OUT ? !tail && !brake : l.what == TAIL ? tail : l.what == LOW ? low : l.what == HIGH ? high : l.what == BRAKE ? brake : l.what == BACK ? back : l.what == OFF ? s != 0 && !low && !high : l.what == DIM ? s != 0 && (low || high) : l.what == STEP ? s == l.step : s > 0;
         l.s = on ? s : 0; if (l.window != null) on = window(l); l.n.setVisible(on);
     }
     /** the part of the lamp that is lit so far, as far as its picture is seen */
