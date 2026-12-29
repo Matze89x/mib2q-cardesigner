@@ -163,7 +163,7 @@ const REAR = { y: 416, width: 352, height: 300 };
 const ASIDE = () => lay(256, 200);
 function horizon(camera, size, floor, only) {
   const s = size.half / 1.54, cam = whole(camera, lookAt(90, 9, 11 * s, [0, 0.62 * s, 0]), W / 2, REAR.y, REAR.width, REAR.height);
-  const { data } = camera.free(cam, W, H), standing = (by) => {
+  const { data, reverse } = camera.free(cam, W, H), standing = (by) => {
     const out = blank(), moved = by ? new Float32Array(4 * W * H) : data;
     if (by) for (let y = 0; y < H; y++) moved.set(data.subarray(4 * y * W, 4 * (y * W + W - by)), 4 * (y * W + by));
     ground(out, floor);
@@ -172,7 +172,7 @@ function horizon(camera, size, floor, only) {
     put(out, moved);
     return image(out);
   };
-  return { menu: standing(0), page: only ? null : standing(ASIDE()), lamps: [...rearLamps(camera, cam), ...(only ? [] : ahead('lamp', cam, size, data))] };
+  return { menu: standing(0), page: only ? null : standing(ASIDE()), lamps: [...rearLamps(camera, cam), ...(only ? [] : [...reversing('lamp', { data, reverse }, W, H), ...ahead('lamp', cam, size, data)])] };
 }
 // ------------------------------------------------------------------ Wheel, Night, Letters, Strips
 
@@ -579,12 +579,12 @@ function fromAbove(camera, size, way, x, y, long, only) {
   const cone = (spread, far, much, wide) => white((u, v, i) => { let l = 0; for (const [ex, ey] of front) { const dx = way * (u - ex) + 6, dy = v - ey, r = Math.hypot(dx, dy) + 1e-3; if (dx <= 0) continue; const ang = (Math.atan2(dy, dx) * 180) / Math.PI, soft = clamp(r / 26); l += much * Math.exp(-(Math.abs(ang / spread) ** 2.6)) * soft / (1 + (r / far) ** 2.2) + wide * Math.exp(-((ang / 40) ** 2)) * soft / (1 + (r / 130) ** 2); } return l * fade(v) * (1 - 0.9 * mask[i]); }, [1, 0.985, 0.95]);
   const lampOn = (map, sigma, more) => { const a = Float32Array.from(map), b = glowBlur(a, W, H, 4), c = glowBlur(a, W, H, sigma); return (u, v, i) => 1 - (1 - a[i]) * (1 - clamp(1.2 * b[i])) * (1 - clamp(more * c[i])); };
   const tails = see(MAT.REAR).lamps, end = P(size.rear, 0.5 * s, 0)[0], red = Float32Array.from(tails, (v, i) => (way * ((i % W) - end) < 0.12 * long ? v : 0));
-  const behind2 = (far, much) => white((u, v, i) => { let l = 0; for (const [ex, ey] of rear) { const dx = way * (ex - u) + 4, dy = v - ey; if (dx <= 0) continue; l += Math.exp(-(Math.abs((Math.atan2(dy, dx) * 180) / Math.PI / 62) ** 3)) * clamp(dx / 14) / (1 + (Math.hypot(dx, dy) / far) ** 2); } return much * l * fade(v) * (1 - 0.9 * mask[i]); }, [1, 0.07, 0.05]);
+  const behind2 = (far, much, tint = [1, 0.07, 0.05]) => white((u, v, i) => { let l = 0; for (const [ex, ey] of rear) { const dx = way * (ex - u) + 4, dy = v - ey; if (dx <= 0) continue; l += Math.exp(-(Math.abs((Math.atan2(dy, dx) * 180) / Math.PI / 62) ** 3)) * clamp(dx / 14) / (1 + (Math.hypot(dx, dy) / far) ** 2); } return much * l * fade(v) * (1 - 0.9 * mask[i]); }, tint);
   if (only) return { floor, car, beam, lamps: [place('low', cone(14, 300, 0.36, 0.06)), place('tail', behind2(34, 0.5))], top: [place('tail', white(lampOn(eyes, 14, 2.2)))] };
   const spots = (k) => { const z = k * size.half, at = [[...P(size.front + 0.45 * s, 0.5 * s, z * 0.66), 27], [...P(size.rear - 0.3 * s, 0.7 * s, z * 0.68), 27]]; return white((u, v, i) => { let l = 0; for (const [a, b, , r] of at.map((q) => [q[0], q[1] + Math.sign(q[1] - y) * 6, 0, q.at(-1)])) l += 0.95 / (1 + (Math.hypot(u - a, v - b) / r) ** 2.4); return l > 0.02 ? l * fade(v) * (1 - 0.8 * mask[i]) : 0; }, [1, 0.55, 0.03]); };
   const mirror = (k) => { const [a, b] = P(-1.02 * s, 1.1 * s, k * size.half * 0.97); return white((u, v, i) => (Math.hypot(u - a, v - b) > 40 ? 0 : 0.9 / (1 + (Math.hypot(u - a, v - b) / 7) ** 2.6)) * (mask[i] ? 1 : 0.6), [1, 0.55, 0.03]); };
   return { floor, car, beam,
-    lamps: [place('tail', (() => { const a = cone(24, 90, 0.16, 0.1), b = behind2(34, 0.5); for (let i = 0; i < 4 * n; i++) a[i] = Math.max(a[i], b[i]); return a; })()), place('low', cone(14, 300, 0.36, 0.06)), place('high', cone(9.5, 460, 0.5, 0.07)), place('brake', behind2(64, 0.95)), place('left', spots(1)), place('right', spots(-1))],
+    lamps: [place('tail', (() => { const a = cone(24, 90, 0.16, 0.1), b = behind2(34, 0.5); for (let i = 0; i < 4 * n; i++) a[i] = Math.max(a[i], b[i]); return a; })()), place('low', cone(14, 300, 0.36, 0.06)), place('high', cone(9.5, 460, 0.5, 0.07)), place('brake', behind2(64, 0.95)), place('reverse', behind2(90, 0.62, [0.94, 0.97, 1])), place('left', spots(1)), place('right', spots(-1))],
     top: [place('tail', white(lampOn(eyes, 14, 2.2))), place('tail2', white(lampOn(red, 9, 0.9), [1, 0.08, 0.06])), place('brake', white(lampOn(red, 12, 2.6), [1, 0.16, 0.1])), place('left', mirror(1)), place('right', mirror(-1))] };
 }
 LATER.l = (camera, size, only) => {
@@ -596,7 +596,7 @@ LATER.l = (camera, size, only) => {
   if (only) return { pictures, places, lamps };
   const two = fromAbove(camera, size, -1, lay(800, 616), 230, lay(430, 340)), page = two.floor; for (let i = 0; i < W * H; i++) { const a = two.car[4 * i + 3], b = two.beam[4 * i]; for (let c = 0; c < 3; c++) { const v = page[3 * i + c] * (1 - a) + two.car[4 * i + c]; page[3 * i + c] = v + (1 - v) * b * [0.5, 0.58, 0.68][c]; } }
   pictures.page_11 = image(page); const join = (a, b, name) => { const A = [a, b].filter(Boolean); if (A.length < 2) return { ...A[0], name }; const o = new Float32Array(4 * W * H); for (const { x, y, img } of A) for (let v = 0; v < img.height; v++) for (let u = 0; u < img.width; u++) { const p = 4 * (v * img.width + u), q = 4 * ((v + y) * W + u + x), k = img.data[p + 3] / 255, l = 1 - k; for (let c = 0; c < 3; c++) o[q + c] = o[q + c] * l + (img.data[p + c] / 255) * k; o[q + 3] = o[q + 3] * l + k; } const c = cutOut('', o, W, H, 0, 0); return { name, x: c.x, y: c.y, img: c.img }; };
-  for (const w of ['tail', 'low', 'high', 'brake', 'left', 'right']) { const f = (l, k) => l.find((q) => q.name === k); lamps.push(join(f(two.lamps, w), f(two.top, w), 'page_11_' + w)); }
+  for (const w of ['tail', 'low', 'high', 'brake', 'reverse', 'left', 'right']) { const f = (l, k) => l.find((q) => q.name === k); lamps.push(join(f(two.lamps, w), f(two.top, w), 'page_11_' + w)); }
   lamps.push({ ...two.top.find((q) => q.name === 'tail2'), name: 'page_11_tail2' });
   return { pictures, places, lamps };
 };
@@ -721,7 +721,7 @@ function cutOut(name, a, w, h, left, top, [x0, y0, x1, y1] = bounds(a, w, h)) {
  * on that side is out (_off: the whole glass, unlit; with only the line dark it looked cut out), with a beam on its line is only a weaker white (_dim). alone: the indicator is a light of its own, and not lit with the others; hook: guides.js. At the rear it is a thin line along the lamp's upper edge (A4, A5) or
  * where guides.js has marked it (strip: Q2, Q5, Q7)
  */
-function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook, alone, shade, far = 1.6 }, w, h, rear, left) {
+function lit(name, { data, lamps, line: guide, edge, reverse, strip, ribbed, hook, alone, shade, far = 1.6 }, w, h, rear, left) {
   const out = [], sides = [[], []], level = (i) => data[4 * i] - 0.5 * (data[4 * i + 1] + data[4 * i + 2]);
   // (behind also the small ones: the third brake light is a thin line)
   for (const p of components(lamps, w, h)) if (rear || p.n > 60) sides[left((p.x0 + p.x1) / 2) ? 0 : 1].push(p);
@@ -801,7 +801,23 @@ function lit(name, { data, lamps, line: guide, edge, strip, ribbed, hook, alone,
     layer(all, 'high', glass(0.2, 0.45, 0.3), white, cold, { shade }, [far * Math.max(2 + 2 * small, 0.055 * r), s2, 0.55 * far * (1 + small), 1.3 * far * (s2 / s1) ** 1.5, 0.8 + 0.1 * small]);
   }
   if (rear) layer(sides.flat(), 'brake', (p, full) => (i) => clamp((level(i) / full - 0.3) / 0.25), [1, 0.3, 0.2], [1, 0.08, 0.05], { shade }, [4, 17, 1.2, 2.6, 0.92]);
+  if (rear) out.push(...reversing(name, { data, reverse, shade }, w, h));
   return out;
+}
+/** the reversing lights, white, with a little light around them; nothing if they are not seen. drawn: as for lit() */
+function reversing(name, { data, reverse, shade }, w, h) {
+  const box = [w, h, -1, -1]; let n = 0; if (reverse) for (let i = 0; i < w * h; i++) if (reverse[i] > 0.02) { const x = i % w, y = Math.floor(i / w); n += reverse[i]; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); }
+  if (n < 6) return [];
+  // its size without how far apart the two are: their surface
+  const r = Math.sqrt(n / 2), s0 = Math.max(1.2, 0.1 * r), s1 = Math.max(4, 0.55 * r), room = Math.ceil(3 * s1), X = box[0] - room, Y = box[1] - room, bw = box[2] + 1 + room - X, bh = box[3] + 1 + room - Y, on = new Float32Array(bw * bh), a = new Float32Array(4 * bw * bh);
+  for (let y = box[1]; y <= box[3]; y++) for (let x = box[0]; x <= box[2]; x++) on[(y - Y) * bw + x - X] = clamp(reverse[y * w + x]);
+  const near = glowBlur(on, bw, bh, s0), far = glowBlur(on, bw, bh, s1);
+  for (let i = 0; i < bw * bh; i++) {
+    const x = (i % bw) + X, y = Math.floor(i / bw) + Y; if (x < 0 || x >= w || y < 0 || y >= h || (on[i] === 0 && near[i] + far[i] <= 0.002)) continue;
+    const o = 4 * (y * w + x), grey = Math.max(data[o], data[o + 1], data[o + 2]), v = on[i] * (0.86 + 0.14 * clamp(2 * grey)), g = clamp(0.6 * near[i] + 1.1 * far[i], 0, 0.75) * (1 - on[i]), k = shade ? shade(x) : 1;
+    a[4 * i] = k * (v + 0.86 * g); a[4 * i + 1] = k * (v + 0.93 * g); a[4 * i + 2] = k * (v + g); a[4 * i + 3] = k * (on[i] + 0.7 * g);
+  }
+  const c = cutOut('', a, bw, bh, X, Y); return c.img.width > 1 ? [{ ...c, name: name + '_reverse' }] : [];
 }
 /**
  * The rear lamp of a car that is seen from the front, at an angle: hardly more than its edge. Tail lamp (tail2) and brake light, with the brake light's glow
@@ -913,6 +929,7 @@ function overAudi(camera, size) {
     layer('menu_tail', [[lens.map((v) => 0.55 * v), [0.95, 0.1, 0.07], [1, 0.08, 0.05], 3, 0.8], [day.map((v, i) => Math.max(0.9 * v, alone ? 0.6 * bright[i] : drawn.hook ? 0 : 0.9 * bright[i])), [1, 1, 1], [0.78, 0.88, 1], 2, 1.1], [day.map((v, i) => Math.max(v, drawn.hook ? 0 : bright[i])), [1, 1, 1], [0.78, 0.88, 1], 7, 2.6, true]]),
     beam('menu_low', 1.5, 0.55, 1), beam('menu_high', 3.4, 1, 1.7),
     layer('menu_brake', [[lens, [1, 0.2, 0.13], [1, 0.08, 0.05], 5, 2.2]], (x, z) => [1, 0.07, 0.04, 0.62 * bell(Math.max(0, Math.abs(z) - edge * 0.7) / 0.45) * (x > size.rear - 0.3 ? bell((x - size.rear - 0.15) / 0.7) : 0)]),
+    layer('menu_reverse', [], (x, z) => [0.9, 0.95, 1, 0.42 * bell(Math.max(0, Math.abs(z) - edge * 0.7) / 0.5) * (x > size.rear - 0.3 ? bell((x - size.rear - 0.15) / 1) : 0)]),
     ...turn,
   ];
 }

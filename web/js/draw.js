@@ -41,7 +41,7 @@ function sampleCube(faces, size, x, y, z, out) {
  * meshes: {Exterior, Glas, Interior, Tires}; look: {materials, atlas, rgb, cube, cubeWindow (six faces each), dy}
  * look.knee: from this brightness on the paint gets brighter ever more slowly and keeps its colour, instead of ending in white
  * mark: the material (or several) that `lamps` stands for, if not the headlights' glass
- * look.guide: a map over the grey texture (guides.js); then also line and edge: how much of a pixel shows its 1 and its 2, and with guide.rear, the map over the coloured one, strip: its 3
+ * look.guide: a map over the grey texture (guides.js); then also line and edge: how much of a pixel shows its 1 and its 2, reverse: the 4 of guide.rear, the map over the coloured one, and with guide.strip strip: its 3
  * scene: {place(p) -> scene, turn(n) -> scene, project(scene) -> [x, y, depth], eye, lights: [{pos, color, att}], body, glass}
  */
 export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGHT_GLASS }) {
@@ -128,14 +128,14 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
     }
   };
   pass(false); pass(true);
-  const data = new Float32Array(4 * w * h), lamps = new Float32Array(w * h), f = 1 / (ss * ss), line = guide && new Float32Array(w * h), edge = guide && new Float32Array(w * h), strip = guide?.rear && new Float32Array(w * h);
+  const data = new Float32Array(4 * w * h), lamps = new Float32Array(w * h), f = 1 / (ss * ss), line = guide && new Float32Array(w * h), edge = guide && new Float32Array(w * h), strip = guide?.strip && new Float32Array(w * h), reverse = guide && new Float32Array(w * h);
   for (let y = drawn[1]; y < drawn[3]; y++) {
     for (let x = drawn[0]; x < drawn[2]; x++) {
       const o = y * W + x, i = Math.floor(y / ss) * w + Math.floor(x / ss);
       for (let c = 0; c < 4; c++) data[4 * i + c] += px[4 * o + c] * f;
       if (lamp[o]) lamps[i] += f;
-      if (guide && mark2[o]) (mark2[o] === 1 ? line : mark2[o] === 2 ? edge : strip)[i] += f;
+      if (guide && mark2[o]) (mark2[o] === 1 ? line : mark2[o] === 2 ? edge : mark2[o] === 3 ? strip : reverse)[i] += f;
     }
   }
-  return guide ? { data, lamps, line, edge, ribbed: guide.ribbed, hook: guide.hook, alone: guide.alone, ...(strip && { strip }) } : { data, lamps };
+  return guide ? { data, lamps, line, edge, reverse, ribbed: guide.ribbed, hook: guide.hook, alone: guide.alone, ...(strip && { strip }) } : { data, lamps };
 }

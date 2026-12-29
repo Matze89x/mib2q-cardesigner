@@ -28,21 +28,29 @@ const REAR = {
   AU426: { size: 512, line: [[[101, 437], [127, 410], [143, 402], [173, 398], [305, 390], [482, 385], [470, 400], [305, 405], [150, 415], [122, 436]]] },
   AU736: { size: 512, line: [[[101, 283], [135, 283], [137, 281], [263, 280], [248, 294], [137, 294], [135, 292], [103, 292]], [[278, 280], [454, 280], [441, 294], [278, 294]]] } };
 
+/** the reversing lights, marked in the coloured texture. From the same booklets (Q5 and Q7: in the bumper; Q2: the inner end of the clear strip, the rest is the
+ *  rear fog light), for the A5 and the A3 from photos of the real cars */
+const BACK4 = { size: 512, polys: [[[273, 269], [378, 270], [366, 286], [275, 287]]] }, BACK5 = { size: 512, polys: [[[322, 253], [345, 241], [440, 239], [444, 246], [432, 252]]] };
+const BACK3 = { size: 512, polys: [[[299, 385], [341, 384], [346, 389], [345, 400], [303, 404]], [[353, 384], [392, 384], [390, 394], [354, 400]]] };
+const BACK = { AU492: BACK4, AU496: BACK4, AU491: { size: 512, polys: [[[305, 289], [401, 277], [390, 290], [375, 297], [306, 303]]] }, AU493: BACK5, AU494: BACK5, AU495: BACK5, AU371: BACK3, AU375: BACK3,
+  AU373: { size: 512, polys: [[[287, 394], [408, 391], [300, 422]]] }, AU370: { size: 512, polys: [[[349, 353], [405, 352], [443, 356], [443, 360], [405, 363], [349, 363]]] },
+  AU276: { size: 1024, polys: [[[421, 623], [490, 623], [498, 639], [421, 639]]] }, AU426: { size: 512, polys: [[[154, 479], [194, 476], [194, 487], [154, 489]]] }, AU736: { size: 512, polys: [[[244, 363], [302, 361], [302, 377], [244, 378]]] } };
+
 const made = new Map();
-/** {size, data, rear}: like the body texture, 1 where the line is and 2 where the edge is; rear: the same for the coloured texture, 3 where the rear indicator is,
- *  or null: along the upper edge; null: a car without */
+/** {size, data, rear}: like the body texture, 1 where the line is and 2 where the edge is; rear: the same for the coloured texture, 3 where the rear indicator is
+ *  (strip: whether it is marked; if not it is along the upper edge) and 4 where the reversing light is; null: a car without */
 export function guideOf(id) {
   const g = GUIDES[id];
   if (!g) return null;
-  if (!made.has(g)) {
+  if (!made.has(id)) {
     const map = (size, parts) => {
       const data = new Uint8Array(size * size);
       for (const [polys, v] of parts) { const m = fillTriangles(new Uint8Array(size * size), size, size, polys.flatMap((p) => triangles(p).flat(2))); for (let i = 0; i < m.length; i++) if (m[i]) data[i] = v; }
       return { size, data };
-    }, r = REAR[id];
-    made.set(g, { ...map(g.size, [[g.edge, 2], [g.line, 1]]), rear: r ? map(r.size, [[r.line, 3]]) : null, alone: !!g.alone, ribbed: !!g.ribbed, hook: !!g.hook });
+    }, r = REAR[id], b = BACK[id];
+    made.set(id, { ...map(g.size, [[g.edge, 2], [g.line, 1]]), rear: map(b.size, [[r?.line || [], 3], [b.polys, 4]]), strip: !!r, alone: !!g.alone, ribbed: !!g.ribbed, hook: !!g.hook });
   }
-  return made.get(g);
+  return made.get(id);
 }
 
 /** a simple polygon as triangles (ear clipping) */

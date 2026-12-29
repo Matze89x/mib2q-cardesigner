@@ -33,10 +33,11 @@ use "$T/one"
 check "backup rc" "$(run backup)" 0; check "backup installs nothing" "$(gone)" yes
 check "install rc" "$(run install)" 0; check "installed" "$(there)" yes; check "says how to change it" "$(said 'MMI settings, Design')" yes
 check "all typefaces are in one file" "$(ls "$PICS" | grep ttf)" fonts.ttf; check "starts with Front" "$(cat "$PICS/own.txt")" theme=1
-check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 16
+check "Horizon's lamps" "$(grep -c '^c_lamp_[a-z0-9]*=[0-9]* [0-9]*$' "$PICS/lamps.txt")" 17
+check "designs with reversing lights" "$(sed -n 's/^\([a-l]\)_.*_reverse=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" cefghijkl
 check "designs with an indicator" "$(sed -n 's/^\([a-i]\)_.*_left[1-6]*=.*/\1/p' "$PICS/lamps.txt" | sort -u | tr -d '\n')" abcefghi
 check "designs with low and high beams" "$(for l in low high; do sed -n "s/^\([a-l]\)_.*_$l=.*/\1/p" "$PICS/lamps.txt" | sort -u | tr -d '\n'; done)" abcefghijklabcefghijkl
-check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 11
+check "the lamps in Audi's main menu" "$(grep -c '^Audi_menu_[a-z_]*=[0-9]* [0-9]*\( -*1\)*$' "$PICS/lamps.txt")" 12
 check "nothing but places in the list" "$(grep -v '^Audi_menu_\|^Audi_p[0-9]*r*_\|^page_' "$PICS/lamps.txt" | grep -vcE '^([a-l]_[a-z0-9_]*=[0-9]+ [0-9]+( -?1)?|k_(frame|small|mark[12])=-?[0-9]+ -?[0-9]+)$')" 0   # Tunnel's frames: from where all lines meet
 check "the lamps on the 3D car: drive select, the start page, a page without a picture" "$(grep -c '^page_\(drive\|0_Default_Position\|Klima\|Aussenbeleuchtung\)=Audi_p[0-9]*$' "$PICS/lamps.txt")" 4
 check "none where a picture covers the car" "$(grep -c '^page_\(Reifendruckkontrolle\|Oelstand\|HUD\)=' "$PICS/lamps.txt")" 0

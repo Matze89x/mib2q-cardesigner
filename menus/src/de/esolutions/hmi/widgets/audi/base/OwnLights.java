@@ -11,7 +11,7 @@ import org.osgi.util.tracker.*;
  *  Goes wrong on its own: the lamps then stay a fixed picture, the design stays on. With a file record.txt beside the pictures, what was heard is kept in HEARD (lamps only), to see what a car sends. */
 public final class OwnLights {
     /** who shows the lamps; called in the drawing thread */
-    public interface View { /** left, right: 0 = off; while it flashes from 1 to STEPS = the whole row, it fills from the inside out, and -1 = dark in between */ /* on: the daytime running lights and the tail lamps with them; low, high: the beams, one of them at most */ boolean lights(boolean on, boolean low, boolean high, boolean brake, int left, int right); }
+    public interface View { /** left, right: 0 = off; while it flashes from 1 to STEPS = the whole row, it fills from the inside out, and -1 = dark in between */ /* on: the daytime running lights and the tail lamps with them; low, high: the beams, one of them at most */ boolean lights(boolean on, boolean low, boolean high, boolean brake, /* the reverse gear is in */ boolean back, int left, int right); }
     public static final int STEPS = 6; private static final int FILL = 180;
     private static final String HEARD = System.getProperty("own.menu.lights", "/mnt/persist/var/own_lights.txt");
     private static final int MOST = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
@@ -50,7 +50,7 @@ public final class OwnLights {
         public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
             count++; valid = ok; if (ok != VALID || v == null) { note("not valid " + ok); return; }
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
-            if (now.equals(before)) return; before = now; note(now); boolean[] is = { v.daytimeRunningLightIsActive, v.lowBeamHeadlightIsActive, v.highBeamHeadlightIsActive, v.driverIsBraking }; StringBuffer t = new StringBuffer(); for (int i = 0; i < 4; i++) { ever[i] |= is[i]; t.append("TAFB".charAt(i)).append(b(is[i])).append(ever[i] ? "* " : " "); } last = t.append("L").append(v.blinkingState).toString();
+            if (now.equals(before)) return; before = now; note(now); boolean[] is = { v.daytimeRunningLightIsActive, v.lowBeamHeadlightIsActive, v.highBeamHeadlightIsActive, v.driverIsBraking }; StringBuffer t = new StringBuffer(); for (int i = 0; i < 4; i++) { ever[i] |= is[i]; if (i == 3) { last = t.toString(); t.setLength(0); } t.append("TAFB".charAt(i)).append(b(is[i])).append(ever[i] ? "* " : " "); } rest = t.append("L").append(v.blinkingState).toString();
             synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day; }
             wake(); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
@@ -72,7 +72,7 @@ public final class OwnLights {
     }
     private static final class General implements DSIGeneralVehicleStatesListener {
         public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); dim = b(on) + "/" + ok; if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; } wake(); } }
-        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); if (ok == VALID) synchronized (OwnLights.class) { back = on; } }
+        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); gear = ok == VALID ? "" + b(on) + ((everBack |= on) ? "*" : "") : "?" + ok; if (ok == VALID) { synchronized (OwnLights.class) { back = on; } wake(); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateAirbagData(AirbagData var1, int var2) { }
         public void updateTankInfo(TankInfo var1, int var2) { }
@@ -132,10 +132,10 @@ public final class OwnLights {
         waiting = true; try { if (in > 0L) d.postEvent(e, in); else d.postEvent(e); } catch (RuntimeException t) { waiting = false; throw t; }
     }
     private static void look() {
-        View[] all; synchronized (OwnLights.class) { all = (View[]) views.toArray(new View[views.size()]); } boolean on, l, h, b, seen = false; int k, step; long next;
+        View[] all; synchronized (OwnLights.class) { all = (View[]) views.toArray(new View[views.size()]); } boolean on, l, h, b, r, seen = false; int k, step; long next;
         // a car that reports every flash and one that only says "indicating" look the same: a flash begins when the value comes and never lasts longer than ON
-        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; h = high; l = !h && (low || dimmed || night && !(ever[0] || ever[1] || ever[2])); on = h || l || day || !dayKnown; /* "off" counts only from a car that has said "on" before: some may never tell */ }
-        for (int i = 0; i < all.length; i++) try { seen |= all[i].lights(on, l, h, b, (k & 1) == 0 ? 0 : step == 0 ? -1 : step, (k & 2) == 0 ? 0 : step == 0 ? -1 : step); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(all[i]); }
+        synchronized (OwnLights.class) { k = blink; long at = k == 0 ? 0L : Math.max(0L, System.currentTimeMillis() - since) % ROUND; step = k == 0 || at >= ON ? 0 : at >= FILL ? STEPS : 1 + (int) (at * (STEPS - 1) / FILL); next = step == 0 ? ROUND - at : step == STEPS ? ON - at : (long) step * FILL / (STEPS - 1) + 1 - at; b = brake; r = back; h = high; l = !h && (low || dimmed || night && !(ever[0] || ever[1] || ever[2])); on = h || l || day || !dayKnown; /* "off" counts only from a car that has said "on" before: some may never tell */ }
+        for (int i = 0; i < all.length; i++) try { seen |= all[i].lights(on, l, h, b, r, (k & 1) == 0 ? 0 : step == 0 ? -1 : step, (k & 2) == 0 ? 0 : step == 0 ? -1 : step); } catch (Throwable x) { OwnTheme.say("lamps: " + x); hide(all[i]); }
         if (seen && k != 0) post(Math.max(10L, next));
     }
 
@@ -143,9 +143,9 @@ public final class OwnLights {
     private static final StringBuffer heard = new StringBuffer(); private static final long T0 = System.currentTimeMillis(); private static long size = -1; private static int count, told;
     private static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
     private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
-    private static final boolean[] ever = new boolean[4]; private static String last = "-", dim = "-", dark = "-"; private static boolean everNight; private static int valid;
-    /** test versions: what the car says just now, for the line below "Design: ..". Day, low, high, brake (*: has been on since the MMI started), indicators; N: night design; D: dimmed headlight; V: speed, ? if the car does not tell it; messages/state if they are not valid. Null in the finished ones */
-    public static String told() { return RECORD ? last + " N" + dark + " D" + dim + " V" + (fast ? "" + Math.round(kmh) : heardSpeed ? "-" : "?") + (valid == VALID ? "" : " n" + count + "/" + valid) : null; }
+    private static final boolean[] ever = new boolean[4]; private static String last = "- ", rest = "-", dim = "-", dark = "-", gear = "-"; private static boolean everNight, everBack; private static int valid;
+    /** test versions: what the car says just now, for the line below "Design: ..". Day, low, high, brake (*: has been on since the MMI started), indicators; N: night design; D: dimmed headlight; R: reverse gear; V: speed, ? if the car does not tell it; messages/state if they are not valid. Null in the finished ones */
+    public static String told() { return RECORD ? last + "D" + dim + " R" + gear + " N" + dark + " " + rest + " V" + (fast ? "" + Math.round(kmh) : heardSpeed ? "-" : "?") + (valid == VALID ? "" : " n" + count + "/" + valid) : null; }
     /** at most every ten seconds, only if there is something new, and never more than MOST bytes in all */
     private static void write() {
         String s; synchronized (heard) { if (!RECORD || heard.length() == 0 || size > MOST) return; if (count != told) { heard.append(System.currentTimeMillis() - T0).append(" messages ").append(count).append('\n'); told = count; } s = heard.toString(); heard.setLength(0); }

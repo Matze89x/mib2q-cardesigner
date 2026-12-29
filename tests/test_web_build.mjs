@@ -961,7 +961,10 @@ if (part('basics')) for (const m of Object.values(MODELS)) {
 if (part('basics')) {
   for (const m of Object.values(MODELS)) {
     check(`${m.label}: place of the car in Audi's main menu`, m.menuAt?.length === 2);
-    if (m.scene !== 'A3') check(`${m.label}: the rear indicator`, !!guideOf(m.id).rear === ['AU276', 'AU426', 'AU736'].includes(m.id));
+    {                             // the reversing light: marked in the coloured texture, on the rear lamps' part of it and not on the indicator
+      const { size, data } = guideOf(m.id).rear; let n = 0; for (const v of data) n += v === 4; check(`${m.label}: the reversing light is marked`, n > 0.0012 * size * size && n < 0.008 * size * size, `${n} of ${size}`);
+    }
+    if (m.scene !== 'A3') check(`${m.label}: the rear indicator`, guideOf(m.id).strip === ['AU276', 'AU426', 'AU736'].includes(m.id));
   }
   for (const id of ['AU492', 'AU736', 'AU373']) {
     const m = MODELS[id], file = root + `files/CARMENU_${id}.orig.kzb`, ground = root + 'files/menu_background.png';
@@ -989,6 +992,10 @@ if (part('basics')) {
       const page = all.find((p) => p.names.includes('Zentralverriegelung')), { pictures: q, places: z } = menuPictures({ ...cam, pages: [page] }, null, PAGES), [o] = page.over, key = (x, y) => { const a = Math.floor(x + 0.5 - o.x), b = Math.floor(y + 0.5 - o.y); return a < 0 || b < 0 || a >= o.img.width || b >= o.img.height ? 0 : o.img.data[o.img.channels * (b * o.img.width + a) + o.img.channels - 1]; };
       let on = 0, beside = 0; for (const [n, p] of Object.entries(q)) for (let i = 0; i < p.width * p.height; i++) if (p.data[4 * i + 3]) { const k = key(z[n][0] + (i % p.width), z[n][1] + Math.floor(i / p.width)); if (k === 255) on++; else beside++; }
       check(`${m.label}: the lamps stay behind the key`, on === 0 && beside > 500 && !all.find((p) => p.names.includes('Aussenbeleuchtung'))?.over.length, `${on} ${beside}`);
+    }
+    {                            // the reversing lights: white, one on each side, on what is seen from behind, and not on a car seen from the front
+      const { pictures: q } = menuPictures(cam, m.screen ? null : decodePng(new Uint8Array(readFileSync(ground))), 'cf'), p = q.c_lamp_reverse, half = [0, 0]; let red = 0; for (let i = 0; p && i < p.width * p.height; i++) if (p.data[4 * i + 3] > 200) { half[i % p.width < p.width / 2 ? 0 : 1]++; if (p.data[4 * i] > p.data[4 * i + 2] + 25) red++; }
+      check(`${m.label}: reversing lights`, half.every((n) => n > 25) && Math.abs(half[0] - half[1]) < 0.25 * half[0] && !red && !!q.f_page_11_reverse && !q.f_menu_reverse && !q.f_car_reverse && !!p3.Audi_p2r_reverse && !!pictures.Audi_menu_reverse, `${half} ${red} ${Object.keys({ ...q, ...p3, ...pictures }).filter((k) => /reverse/.test(k)).join()}`);
     }
     // amber: how many pixels, and in which part of the lamp's height they are
     const amber = (name) => { const p = pictures[name], c = p?.channels; let n = 0; for (let i = 0; p && i < p.width * p.height; i++) if (p.data[c * i + 3] > 128 && p.data[c * i] > 180 && p.data[c * i + 2] < 90) n++; return n; };

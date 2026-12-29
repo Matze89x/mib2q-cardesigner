@@ -151,7 +151,7 @@ out vec4 o;
 void main() {
   if (uMode == 5) { o = vec4(1.0); return; }
   if (uMode == 7) { vec2 d = fwidth(vUv); if (d.x + d.y < 1e-6) discard; o = vec4(1.0); return; }
-  if (uMode == 6) { float g = floor(texture(uBW, vUv).r * 255.0 + 0.5); o = vec4(g == 1.0, g == 2.0, g == 3.0, 1.0); return; }
+  if (uMode == 6) { float g = floor(texture(uBW, vUv).r * 255.0 + 0.5); o = vec4(g == 1.0, g == 2.0, g == 3.0, g == 4.0); return; }
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
   vec3 R = reflect(normalize(vPos - uRA), normalize(vNrm));
@@ -482,7 +482,7 @@ export class Preview {
     } };
   }
 
-  /** the map of the indicators, see guides.js: what free() gives then has line and edge, and strip if the rear indicator is marked too */
+  /** the map of the indicators, see guides.js: what free() gives then has line, edge and reverse, and strip if the rear indicator is marked too */
   setGuide(guide) {
     const gl = this.gl;
     for (const [k, map] of [['guide', guide], ['guideRear', guide.rear]]) if (map) {
@@ -545,8 +545,8 @@ export class Preview {
     if (mark && this.look.guide) {
       clear();
       this.drawCar(cam, vp, this.parts, 'guide');
-      const m = read(); guide = { line: new Float32Array(w * h), edge: new Float32Array(w * h), ribbed: this.look.guide.ribbed, hook: this.look.guide.hook, alone: this.look.guide.alone, ...(this.look.guide.rear && { strip: new Float32Array(w * h) }) };
-      for (let i = 0; i < lamps.length; i++) { guide.line[i] = m[4 * i] / 255; guide.edge[i] = m[4 * i + 1] / 255; if (guide.strip) guide.strip[i] = m[4 * i + 2] / 255; }
+      const m = read(); guide = { line: new Float32Array(w * h), edge: new Float32Array(w * h), reverse: new Float32Array(w * h), ribbed: this.look.guide.ribbed, hook: this.look.guide.hook, alone: this.look.guide.alone, ...(this.look.guide.strip && { strip: new Float32Array(w * h) }) };
+      for (let i = 0; i < lamps.length; i++) { guide.line[i] = m[4 * i] / 255; guide.edge[i] = m[4 * i + 1] / 255; guide.reverse[i] = m[4 * i + 3] / 255; if (guide.strip) guide.strip[i] = m[4 * i + 2] / 255; }
     }
     for (const x of [many, one, small]) x.drop();
     if (gl.isContextLost() || gl.getError()) throw new Error('the graphics chip did not draw');

@@ -216,7 +216,7 @@ async function exact() {
           }
           {                                           // the own menus: two designs with each car, all with the A4 Avant, on the graphics chip and without it
             const { menuPictures, LETTERS } = await import('./js/menus.js'), { decodePng } = await import('./js/png.js'), floor = m.screen ? null : decodePng(new Uint8Array(await (await fetch('../files/menu_background.png')).arrayBuffer())), chip = B.chipCamera(base, m, o);
-            if (chip && (await import('./js/guides.js')).guideOf(car).rear) {        // the Q models' rear indicator, marked in the texture: the same strip both ways
+            if (chip && (await import('./js/guides.js')).guideOf(car).strip) {        // the Q models' rear indicator, marked in the texture: the same strip both ways
               const strip = (c) => { const { pictures: all, places } = menuPictures(c, floor, 'e'), p = all.e_page_11_left; let n = 0; for (let i = 0; i < p.width * p.height; i++) n += p.data[4 * i + 3] > 128; return [n, p.width, p.height, ...places.e_page_11_left]; };
               out.strip = [chip, cameras[1]].map(strip);
             }
