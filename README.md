@@ -47,15 +47,23 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 | **Mirror caps** | body colour, aluminium as on the S and RS models, black or any colour (from v1.9 on) |
 | **Rims** | nine designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones or the whole S and RS model: S3, RS3, S4, RS4, S5, RS5, SQ2, SQ5, SQ7 (from v1.9 on); S line for the A4 |
+| **Rear reflectors** | the red ones in the rear bumper as on the real car, or none and a smooth bumper (from v1.9 on) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
-| **Menus** (test version) | twelve own designs with your car in them, in place of Audi's: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage |
+| **Menus** (from v1.9 on) | twelve own designs with your car in them, in place of Audi's: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips, Stage |
 
-**Menus.** One switch installs all twelve. They cover the main menu, settings, drive select, car settings, radio and media. Which one is on
-you choose in the MMI under *MMI settings, Design*, and it stays when you install another look. In most designs the car's lamps go along: the indicators flash with the real ones, and seen from behind the brake
-lights and the reversing lights come on too. With Audi's own design it is the same for the car in the main menu, and with every design for the 3D car in drive select and in the car menu. They need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), in an A3 or S3 `MHI2_ER_AU37x_P5089` (MU1326), whose smaller screen they are laid out for. An earlier test version has run
-**in one real car**, an A4 Avant; everything else has only run in Audi's own MMI software on a computer. Make the [rescue card](rescue_card/README.md) of v1.9 (or v1.9-beta1) or newer first: older ones do not remove them.
+**Menus.** One switch installs all twelve. They cover the main menu, settings, drive select, car settings, radio and media. You choose
+the one you like from a list in the MMI under *MMI settings, Design*, and it stays when you install another look. In *Wheel* the rim turns
+as you drive.
+
+**Lamps.** The car on the screen lights up like yours: daytime running lights, low and high beams, indicators, brake lights and reversing
+lights, in the own menus, in Audi's main menu and on the 3D car in drive select and in the car menu. Not every car reports all of them. An A4
+does not say which headlights are on: there the low beams follow the MMI's night display.
+
+The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or `MHI2_ER_AU37x_P5089` (MU1326) in an A3 or S3, whose smaller screen they are laid
+out for. They have run in two real cars, an A4 Avant and an S3 Sportback; in the other cars only in Audi's own MMI software on a computer. Make
+the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do not remove them.
 
 ![Twelve main menus with a black A4 Avant in them: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
 
@@ -70,6 +78,8 @@ lights and the reversing lights come on too. With Audi's own design it is the sa
 **Bumpers.** S line is the front, grille and rear of model year 2019. RS4 brings the honeycomb grille, the large intakes, the
 oval tailpipes and the wider body. From v1.9 on the other cars have their S and RS models too, with front, grille, rear,
 tailpipes and lettering: S3 (all four bodies), RS3 (Sportback, sedan, 3-door), S4, S5, RS5 (Coupé, Sportback), SQ2, SQ5 and SQ7.
+
+![Nine S and RS models: S3, RS3, S4, RS4, S5, RS5, SQ2, SQ5 and SQ7](docs/img/sport.jpg)
 
 ![Front and rear of an A4 Avant with the standard, S line and RS4 bumpers](docs/img/bumpers.jpg)
 
@@ -92,7 +102,7 @@ You prepare the SD card once and leave it in the car. After that you need no com
 
 Change it as often as you like, or tap *Put Audi's originals back*. The page can do a bit more:
 
-- **A ready-made look** (v1.9 test versions): build the package on a computer, and the Tools page installs it. The phone then draws nothing,
+- **A ready-made look** (from v1.9 on): build the package on a computer, and the Tools page installs it. The phone then draws nothing,
   which saves minutes, above all with the own menus.
 - **Updates:** when there is a new version, your phone downloads it and puts it on the card in the car. No internet in your
   garage? Download the zip at home and choose it on the Tools page.
@@ -110,7 +120,7 @@ Change it as often as you like, or tap *Put Audi's originals back*. The page can
 | A4 sedan (B9) | 17 to 23 inch | 20 cm (RS4: 17) | built and checked on a computer |
 | A4 allroad (B9) | 17 to 23 inch | 19 cm | built and checked on a computer |
 | A5 Sportback, Coupé, Cabriolet (F5) | 17 to 23 inch | 17 cm | built and checked on a computer |
-| **A3 / S3 Sportback** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an S3, with v1.8.3 and, with the S3 model, v1.9-beta27) |
+| **A3 / S3 Sportback** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an S3, with v1.8.3 and v1.9's test versions) |
 | A3 / S3 three-door, sedan, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
 | Q2 | 17 to 22 inch | 24 cm | built and checked on a computer |
 | Q5 (FY) | 18 to 24 inch | 25 cm | built and checked on a computer |
@@ -125,7 +135,8 @@ Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
 screenshots from the Tools page and an update over the phone. The other rims and the other cars have not been in a car yet,
-except for an S3 Sportback with v1.8.3: installed over the phone, and its owner says it works.
+except for an S3 Sportback with v1.8.3 and v1.9's test versions: installed over the phone, with the S3 model, the own menus and
+their list, the lamps and the turning rim.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run
@@ -186,8 +197,7 @@ You need a computer only once, to prepare the two SD cards.
 6. Choose your car at the top. If it is not an A4 Avant, an A4 sedan or an A3, this copies its original files to the card.
 7. **The first time, stop here and make the [rescue card](rescue_card/README.md)** with the files that are now in `a4carmenu_backup/`. Then
    start the script again.
-8. Choose your look and tap **Install on the MMI**. Building takes the phone one to three minutes, with the own menus much
-   longer. Leave the page open until it says
+8. Choose your look and tap **Install on the MMI**. Building takes the phone one to three minutes. Leave the page open until it says
    *Your look is on its way*.
 9. Watch the MMI: `written and checked` for every file, 20 seconds of saving, `DONE`, restart.
 
