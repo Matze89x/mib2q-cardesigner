@@ -153,6 +153,8 @@ export async function readLook(zip) {
 const WITH_LOOK = 'v1.9-beta23';                                             // since then a card takes its update together with a look
 let own;
 export const ownCard = () => (own ??= fetch('data/card.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
+/** the version of this page: on the card the card's, else what it was published with */
+export const pageVersion = async () => (IN_CAR && !APP ? cardVersion() : (await ownCard())?.version || '');
 /** {card, mine, latest, along}: the versions of the card and of this app; latest: the app's, if the card is older; along: the card can take it together with a look */
 export async function cardNews() {
   const [card, mine] = await Promise.all([cardVersion(), ownCard()]), v = mine?.version || '';

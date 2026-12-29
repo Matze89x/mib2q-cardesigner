@@ -2,7 +2,7 @@
 import { buildParts, capTable, DEFAULTS, driveShine, floorHere, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
-import { APP, cardNews, cardVersion, findUpdate, IN_CAR, install, original, restore, ownCard, update as updateCard, updateFromApp, watchPin } from './car.js';
+import { APP, cardNews, cardVersion, findUpdate, IN_CAR, install, original, restore, ownCard, pageVersion, update as updateCard, updateFromApp, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
 import { DESIGNS, PAGES, LETTERS, lettering, placedFor, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
@@ -802,7 +802,7 @@ async function build() {
     const got = await makeParts({ files: screens, designs, first: worker, more: () => helper(m, o), count, kept, order: (name) => ({ task: { car: m.id, opts: o, name } }),
       news({ log: text, began, ended }) { if (text) say('  ' + text); if (began) pace.began(began); if (ended) pace.finished(ended); } });
     const built = Object.fromEntries(Object.entries(m.fileOf).filter(([f]) => got[f]).map(([f, n]) => [n, got[f]])), boot = got.boot || null, menu = got.background || null;
-    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w }) : null, sum = async (b) => (b ? checksum(b) : '');
+    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w, test: isBeta(await pageVersion()) }) : null, sum = async (b) => (b ? checksum(b) : '');
     const shas = {};
     for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
     const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);

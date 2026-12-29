@@ -62,7 +62,7 @@ async function serve() {
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2' };
   const server = createServer((q, r) => {
     const path = join(ROOT, normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html'));
-    try { const b = readFileSync(path); r.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' }).end(q.method === 'HEAD' ? '' : b); } catch { r.writeHead(404).end(); }
+    try { let b = readFileSync(path); if (path.endsWith('card.json')) b = Buffer.from(JSON.stringify({ ...JSON.parse(b), version: 'v9.9' })); /* a finished version */ r.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'application/octet-stream' }).end(q.method === 'HEAD' ? '' : b); } catch { r.writeHead(404).end(); }
   }).listen(0, '127.0.0.1');
   await new Promise((ok) => server.on('listening', ok));
   return { url: `http://localhost:${server.address().port}/web/?repo`, close: () => server.close() };
@@ -130,6 +130,8 @@ async function page() {
   await p.tap('#swatches [data-v="#8a0f12"]'); await drawn(); check('the own menu has the paint', await p.$eval('#menusCanvas', (c) => c.toDataURL()) !== menus.stage);
   await p.click('#build'); await built(); info = await p.text('zipInfo');
   check('own menus in the package', /, own menus/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));
+  const inside = await p.evaluate(async () => { const { unzipSync } = await import('./vendor/fflate.js'), all = unzipSync(new Uint8Array(await (await fetch(document.getElementById('download').href)).arrayBuffer())); return new TextDecoder('latin1').decode(all[Object.keys(all).find((n) => n.endsWith('own_menus.pack'))]).split('\n\n')[0]; });
+  check('a finished version does not show what the lamps say', /^own\.txt \d+$/m.test(inside) && !inside.includes('record.txt'), inside.slice(0, 300));
   await p.select('#model', 'AU373'); await p.ready(); await drawn(); check('the A3: a menu in its width', await p.$eval('#menusCanvas', (c) => c.width) === 800);
   if (process.env.SHOTS) for (let k = 0; k < 12; k++) { writeFileSync(`${process.env.SHOTS}/a3_${k}.png`, Buffer.from((await p.$eval('#menusCanvas', (c) => c.toDataURL())).split(',')[1], 'base64')); await p.tap('#menusNext'); await drawn(); }
   await p.select('#model', 'AU492'); await p.ready(); await drawn();
@@ -323,6 +325,7 @@ async function car() {
   check('the order', order[0] === 'CAR AU276' && order.at(-1) === 'DO install end' && sums.length === 4, order.join(' | '));
   check('the files are those of the order', sums.every(([n, h]) => sha(readFileSync(join(dirs.look, n + '.mod.kzb'))) === h) && order.includes('BSHA boot ' + sha(readFileSync(join(dirs.look, 'boot.canim')))));
   check('the own menus', order.includes('OWNSHA own ' + sha(readFileSync(join(dirs.look, 'own_menus.pack')))), order.join(' | '));
+  check('a test version on the card: the MMI shows what the lamps say', /^record\.txt 2$/m.test(readFileSync(join(dirs.look, 'own_menus.pack')).toString('latin1').split('\n\n')[0]));
   check('a light kept from v1.5-beta5 is dropped', !order.some((l) => l.startsWith('MENUSHA')) && !readdirSync(dirs.look).includes('menu_background.mod.png'), order.join(' | '));
 
   // a ready-made look on the Tools page: the allroad's, whose parking aid is the Avant's file; then the A3's without its parking aid
