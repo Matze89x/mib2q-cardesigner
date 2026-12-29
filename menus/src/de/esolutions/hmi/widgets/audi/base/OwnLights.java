@@ -14,7 +14,7 @@ public final class OwnLights {
     public interface View { /** left, right: 0 = off; while it flashes from 1 to STEPS = the whole row, it fills from the inside out, and -1 = dark in between */ /* on: the daytime running lights and the tail lamps with them; low, high: the beams, one of them at most */ boolean lights(boolean on, boolean low, boolean high, boolean brake, /* the reverse gear is in */ boolean back, int left, int right); }
     public static final int STEPS = 6; private static final int FILL = 180;
     private static final String HEARD = System.getProperty("own.menu.lights", "/mnt/persist/var/own_lights.txt");
-    private static final int MOST = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
+    private static final int MOST = 90000, ENGINE = 60000, ON = 390, ROUND = 780, VALID = 1, AVAILABLE = 2;
     private static boolean started, waiting; private static final java.util.List views = new java.util.ArrayList();
     private static int blink; private static long since; private static boolean brake, low, high, dimmed, night, day, dayThere, dayKnown;
     private OwnLights() { }
@@ -24,6 +24,7 @@ public final class OwnLights {
         try {
             BundleContext c = AbstractWidget.framework.getBundleCxt();
             new Finder(c, "org.dsi.ifc.carvehiclestates.DSICarVehicleStates", new int[] { 12, 13, 15 }, new Vehicle()); new Finder(c, "org.dsi.ifc.generalvehiclestates.DSIGeneralVehicleStates", new int[] { 5, 16, 20, 22 }, new General());
+            if (RECORD) try { new Finder(c, OwnGauges.KOMBI_NAME, OwnGauges.KOMBI, OwnGauges.kombi()); } catch (Throwable t) { note("no temperatures: " + t); }
             note("start"); Thread t = new Thread("OwnLights") { public void run() { try { for (;;) { sleep(10000); write(); } } catch (InterruptedException e) { } } }; t.setDaemon(true); t.start();
         } catch (Throwable t) { OwnTheme.say("lamps: not listening, " + t); }
     }
@@ -33,11 +34,11 @@ public final class OwnLights {
         Finder(BundleContext c, String name, int[] what, DSIListener to) { this.c = c; this.name = name; this.what = what; this.to = to; new ServiceTracker(c, name, this).open(); }
         public Object addingService(ServiceReference r) {
             try { Object n = r.getProperty("DEVICE_INSTANCE"); if (n instanceof Integer && ((Integer) n).intValue() != 0) return null;
-                Object o = c.getService(r); if (!(o instanceof DSIBase)) return null; ((DSIBase) o).setNotification(what, to); if (to instanceof Vehicle) synchronized (OwnLights.class) { vehicle = (DSIBase) o; if (driver != null) vehicle.setNotification(SPEED, ear); } note("listening to " + name.substring(name.lastIndexOf('.') + 1)); return o; }
+                Object o = c.getService(r); if (!(o instanceof DSIBase)) return null; ((DSIBase) o).setNotification(what, to); if (to instanceof Vehicle) synchronized (OwnLights.class) { vehicle = (DSIBase) o; if (driver != null) vehicle.setNotification(SPEED, ear); if (RECORD) vehicle.setNotification(new int[] { SPEED, 17 }, gauges); } note("listening to " + name.substring(name.lastIndexOf('.') + 1)); return o; }
             catch (Throwable t) { OwnTheme.say("lamps: " + t); return null; }
         }
         public void modifiedService(ServiceReference r, Object o) { }
-        public void removedService(ServiceReference r, Object o) { note("gone " + name); synchronized (OwnLights.class) { if (vehicle == o) vehicle = null; fast = false; } lost(); try { c.ungetService(r); } catch (Throwable t) { } }
+        public void removedService(ServiceReference r, Object o) { note("gone " + name); synchronized (OwnLights.class) { if (vehicle == o) vehicle = null; fast = false; } if (to instanceof Vehicle || to instanceof General) lost(); try { c.ungetService(r); } catch (Throwable t) { } }
     }
     private static synchronized void lost() { blink = 0; brake = low = high = dimmed = night = day = dayThere = dayKnown = back = false; wake(); }
 
@@ -47,9 +48,10 @@ public final class OwnLights {
             if (v.daytimeRunningLightIsActive != null && v.daytimeRunningLightIsActive.state == 2) synchronized (OwnLights.class) { dayThere = true; }          // 2: the car has it
             note("can " + ok + " blink " + s(v.blinkingState) + " brake " + s(v.driverIsBraking) + " low " + s(v.lowBeamHeadlightIsActive) + " high " + s(v.highBeamHeadlightIsActive) + " fog " + s(v.fogLightFrontIsActive) + " rearfog " + s(v.fogLightRearIsActive) + " day " + s(v.daytimeRunningLightIsActive));
             } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
-        public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
+        public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); if (RECORD) OwnGauges.can(v); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
             count++; valid = ok; if (ok != VALID || v == null) { note("not valid " + ok); return; }
+            if (RECORD) OwnGauges.mid(v);
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
             if (now.equals(before)) return; before = now; note(now); boolean[] is = { v.daytimeRunningLightIsActive, v.lowBeamHeadlightIsActive, v.highBeamHeadlightIsActive, v.driverIsBraking }; StringBuffer t = new StringBuffer(); for (int i = 0; i < 4; i++) { ever[i] |= is[i]; if (i == 3) { last = t.toString(); t.setLength(0); } t.append("TAFB".charAt(i)).append(b(is[i])).append(ever[i] ? "* " : " "); } rest = t.append("L").append(v.blinkingState).toString();
             synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day || dayThere && (low || high); }
@@ -65,10 +67,11 @@ public final class OwnLights {
         public void updateVehicleInfoViewOptions(VehicleInfoViewOptions var1, int var2) { }
         /** the speed; comes only while somebody wants to know (drive) */
         public void updateDynamicVehicleInfoHighFrequent(DynamicVehicleInfoHighFrequent v, int ok) { try {
+            if (this == gauges) { OwnGauges.high(v, ok); return; }
             CarBCSpeed s = v == null ? null : v.vehicleSpeed; boolean is = ok == VALID && s != null && s.speedValue >= 0f && s.speedValue < 500f; if (!heardSpeed) { heardSpeed = true; note("speed comes, " + ok + (s == null ? " none" : " unit " + s.speedUnit + " state " + s.speedValueState)); }
             synchronized (OwnLights.class) { fast = is; if (is) kmh = s.speedUnit == 0 ? s.speedValue : 1.609f * s.speedValue; } go(); } catch (Throwable t) { OwnTheme.say("speed: " + t); } }
         public void updateSemiStaticVehicleDataViewOptions(SemiStaticDataViewOptions var1, int var2) { }
-        public void updateSemiStaticVehicleData(SemiStaticVehicleData var1, int var2) { }
+        public void updateSemiStaticVehicleData(SemiStaticVehicleData v, int ok) { if (this == gauges) OwnGauges.most(v, ok); }
         public void updateDynamicVehicleInfoSCR(DynamicVehicleInfoSCR var1, int var2) { }
     }
     private static final class General implements DSIGeneralVehicleStatesListener {
@@ -110,7 +113,7 @@ public final class OwnLights {
     // ---- the speed, for whoever turns a wheel with it; the MMI sends it often, so only while that is on the screen
     /** drive: called in the drawing thread when the car starts to move */
     public interface Driver { void drive(); }
-    private static final int SPEED = 14; private static final Vehicle ear = new Vehicle(); private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, back, heardSpeed, going;
+    private static final int SPEED = 14; private static final Vehicle ear = new Vehicle(), /* test versions: the engine's values, for OwnGauges */ gauges = new Vehicle(); private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, back, heardSpeed, going;
     public static void listen(Driver d) { synchronized (OwnLights.class) { if (driver == d) return; boolean was = driver != null; driver = d; if (!was && vehicle != null) try { vehicle.setNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     public static void deaf(Driver d) { synchronized (OwnLights.class) { if (driver != d) return; driver = null; fast = false; if (vehicle != null) try { vehicle.clearNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     /** km/h. A car that only tells whether it stands counts as slow while it does not */
@@ -144,6 +147,8 @@ public final class OwnLights {
     private static final StringBuffer heard = new StringBuffer(); private static final long T0 = System.currentTimeMillis(); private static long size = -1; private static int count, told;
     private static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
     private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
+    /** the engine's values leave room for the lamps */
+    static void engine(String s) { if (size < ENGINE) note(s); }
     private static final boolean[] ever = new boolean[4]; private static String last = "- ", rest = "-", dim = "-", dark = "-", gear = "-"; private static boolean everNight, everBack; private static int valid;
     /** test versions: what the car says just now, for the line below "Design: ..". Day, low, high, brake (*: has been on since the MMI started), indicators; N: night design; D: dimmed headlight; R: reverse gear; V: speed, ? if the car does not tell it; messages/state if they are not valid. Null in the finished ones */
     public static String told() { return RECORD ? last + "D" + dim + " R" + gear + " N" + dark + " " + rest + " V" + (fast ? "" + Math.round(kmh) : heardSpeed ? "-" : "?") + (valid == VALID ? "" : " n" + count + "/" + valid) : null; }
