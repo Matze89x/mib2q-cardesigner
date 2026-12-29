@@ -54,7 +54,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
             IWrappedNode3DImage all = list.image("menu.png", HMIImage.PIXEL_FORMAT_RGB888, 0); list.bar("bar.png"); IWrappedNode3DImage car = null; String t = OwnTheme.NAMES[OwnTheme.now()];
             if (t.equals("a")) { list.flat = true; list.left = OwnScreen.MID; list.mid = 402; list.smallSize = 23; list.bigSize = 40; list.gap = 44; }
             if (t.equals("c")) { list.flat = true; list.left = OwnScreen.MID; list.mid = 48; list.smallSize = 23; list.bigSize = 30; list.gap = 38; }
-            if (t.equals("d")) list.arc(OwnScreen.of(700f, 575f), OwnScreen.of(338f, 291f), "arc.png");
+            if (t.equals("d")) list.arc(OwnScreen.of(700f, 575f), OwnScreen.of(338f, 291f), "arc.png"); if (t.equals("d")) { list.page = menu; list.wheel(); }
             if (t.equals("e")) { list.flat = true; list.left = OwnScreen.MID; list.mid = 402; list.smallSize = 23; list.bigSize = 42; list.gap = 44; }
             if (t.equals("f")) { car = list.image("car.png", HMIImage.PIXEL_FORMAT_RGBA8888, 4); list.letters(car); }
             if (t.equals("g")) list.strips();

@@ -494,11 +494,12 @@ export class Preview {
   }
 
   /** a free view, as cpuCamera's */
-  free({ eye, C, F, cx, cy, materials, knee, cube, lights }, w, h, mark = MAT.HEADLIGHT_GLASS) {
-    const { look, tex } = this;
+  free({ eye, C, F, cx, cy, materials, knee, cube, lights, only }, w, h, mark = MAT.HEADLIGHT_GLASS) {
+    const { look, tex, parts } = this;
+    if (only) this.parts = parts.filter((p) => p.name === only);
     if (cube) { this.cube('own', cube, 256); this.tex = { ...tex, own: this.tex.own, cube: this.tex.own, cubeWin: this.tex.own }; tex.own = this.tex.own; }
     this.look = { ...look, knee, materials: materials || look.materials };
-    try { return this.photo({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], C, eye, F, cx, cy, lights: lights || look.lights.carMenu, body: eye, glass: eye }, w, h, mark); } finally { this.look = look; this.tex = tex; }
+    try { return this.photo({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], C, eye, F, cx, cy, lights: lights || look.lights.carMenu, body: eye, glass: eye }, w, h, mark); } finally { this.look = look; this.tex = tex; this.parts = parts; }
   }
 
   photo({ R, t, C, eye, F, cx, cy, lights, body, glass, soft }, w, h, mark) {

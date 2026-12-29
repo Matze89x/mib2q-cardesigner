@@ -1,6 +1,6 @@
 // The SQ7 (4M, 2016). Outlines [z, y] of one side, measured on photos from front and rear. The plastic round the car is painted on it.
 import { at, norm } from './kit.mjs';
-import { barGrille, cutBody, fade, front, liner, plate, rail, rear, skin, triangles, within } from './pieces.mjs';
+import { barGrille, corner, cutBody, fade, front, liner, plate, rail, rear, seam, skin, triangles, within } from './pieces.mjs';
 import { round } from './logo.mjs';
 
 const ZS = [0, 0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.35, 1.4, 1.44];
@@ -17,7 +17,7 @@ const closed = (O, r) => { const m = [(O[0][0] + O.at(-1)[0]) / 2, (O[0][1] + O.
 function sq7Front(C, K, F = FQ7) {
   const { tone, trim } = C, paint = C.paint(), { smooth } = front(C, F); barGrille(C, K, F);
   // the painted pillar, the edge over the opening, and the lip that runs right across
-  skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 1, 4, 10, 14, 16], rows: 5, open: true });
+  const edges = skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 1, 4, 10, 14, 16], rows: 5, open: true });
   const lip = F.mouth.slice(14).map(([z, y, d]) => [z, y, d]).reverse(); rail(C, K, lip, [[0, 0], [0.012, 0.05]], paint, { n: 50, flat: () => [-0.35, 0.94, 0] });
   const M = closed([...F.mouth.slice(0, 21), [0.67, 0.665]], 0.01), X = (z, y) => smooth(z, y) + 0.022; K.well(M, X, { deep: 0.1, narrow: 0.98, wall: tone(0.05), back: tone(0.02) });
   for (const [i, B] of [[[0.785, 0.928, 0.012], [0.95, 0.933], [1.1, 0.937], [1.243, 0.948], [1.33, 0.964, 0.004]], [[0.752, 0.835, 0.012], [0.95, 0.839], [1.106, 0.843], [1.245, 0.848], [1.348, 0.86, 0.004]], [[0.705, 0.746, 0.012], [0.906, 0.748], [1.108, 0.741], [1.246, 0.743], [1.362, 0.752, 0.004]]].entries()) {
@@ -27,8 +27,9 @@ function sq7Front(C, K, F = FQ7) {
   }
   // the slot in the middle
   rail(C, K, [[0, 0.707], [0.3, 0.707], [0.62, 0.715], [0.7, 0.735]], [[0, 0.03], [-0.13, 0.08]], tone(0.03), { n: 14, mat: 338, flat: () => [-1, -0.3, 0] }); for (const z of [0.08, 0.24, 0.4, 0.54]) plate(C, K, [[z - 0.004, 0.71, 0.03], [z + 0.004, 0.71, 0.03], [z + 0.004, 0.62, 0.03], [z - 0.004, 0.62, 0.03]], tone(0.1), { n: [-1, -0.3, 0], mat: 338 });
+  seam(C, K, F.outer.slice(1, 11)); corner(C, K, [...edges[3][0], [smooth(1.405, 0.6), 0.6, 1.405], [smooth(1.405, 0.55), 0.55, 1.405], [smooth(1.405, 0.497), 0.497, 1.405]], { low: 0.5, keep: [0.66, 0.2] });
   // the apron with the recess in it, and the fine edge below that
-  const T = F.outer.slice(14).map(([z, y], i) => (i ? [z, y] : [1.41, 0.665])).reverse(), B = [[0, 0.545], [0.5, 0.55], [0.8, 0.545], [1, 0.527], [1.17, 0.51], [1.37, 0.492], [1.41, 0.497]], Y = (z, y) => smooth(z, y) - 0.03 * fade(0.565, 0.605, y) * (1 - fade(1.25, 1.36, z)) + 0.04 * (1 - fade(0.5, 0.8, z)) * (1 - fade(0.545, 0.6, y));
+  const T = F.outer.slice(14).map(([z, y], i) => (i ? [z, y] : [1.41, 0.6659])).reverse(), B = [[0, 0.545], [0.5, 0.55], [0.8, 0.545], [1, 0.527], [1.17, 0.51], [1.37, 0.492], [1.41, 0.497]], ahead = F.outer.slice(14).map(([z, , d]) => [z, d]).reverse(), Y = (z, y) => smooth(z, y) + at(ahead, z) * fade(0.565, 0.605, y) + 0.04 * (1 - fade(0.5, 0.8, z)) * (1 - fade(0.545, 0.6, y));
   const R = [[0.8, 0.594], [0.956, 0.589], [1.11, 0.583], [1.248, 0.579], [1.303, 0.57], [1.337, 0.533], [1.172, 0.547], [1.025, 0.553], [0.934, 0.562]], got = K.panel(336, T, B, Y, paint, { cols: 46, rows: 8 }); for (const P of triangles(R)) { K.cut([got[0]], P); K.cut([got[1]], P.map(([z, y]) => [-z, y])); }
   K.well(R, (z, y) => Y(z, y), { deep: 0.04, narrow: 0.95, wall: tone(0.05), back: tone(0.03) }); rail(C, K, [R[8], R[7], R[6], R[5]], [[0.002, 0], [-0.0035, -0.004], [-0.006, 0]], trim(0.7), { n: 24, X: Y });
   rail(C, K, B, [[0, 0], [0.012, 0.45]], tone(0.02), { n: 24, X: Y, mat: 338, flat: () => [0, -1, 0] });
@@ -52,10 +53,10 @@ function sq7Rear(C, K, hull) {
 }
 export function sq7() {
   return (C, K, { onLid, inGrille }) => {
-    const hull = rear(C, HULL7); sq7Front(C, K); const T = sq7Rear(C, K, hull); liner(C, K, [-2.552, 0.62], 0.8, [130, 190], [0.6, 1.39]); onLid(C, K, ['SQ7', 1.083, 1.302, 0.055]); inGrille(C, K, ['SQ7', -0.578, 1.309, 0.038], (z, y) => at(FQ7.gx, y) + FQ7.curve * z * z);
+    const hull = rear(C, HULL7); sq7Front(C, K); const T = sq7Rear(C, K, hull); liner(C, K, [-2.552, 0.62], 0.72, [130, 190], [0.6, 1.34]); onLid(C, K, ['SQ7', 1.083, 1.302, 0.055]); inGrille(C, K, ['SQ7', -0.578, 1.309, 0.038], (z, y) => at(FQ7.gx, y) + FQ7.curve * z * z);
     const out = FQ7.outer.slice(0, 15).map((p) => p.slice(0, 2));
     return {
-      cuts: [...cutBody([[0, 0.706], [0.6, 0.706], ...out, [1.405, 0.2], [0, 0.2]], [-4.2, -2.9]), ...cutBody([[0, 0.2], [1.39, 0.2], [1.39, 1.1], [0, 1.1]], [-4.2, -3.22], 337), ...cutBody([...T.map(([z, y]) => [z, y - 0.003]), [1.25, 0.3], [0, 0.3]], [2.85, 4])],
+      cuts: [...cutBody([[0, 0.706], [0.6, 0.706], ...out, [1.405, 0.2], [0, 0.2]], [-4.2, -2.9]), ...[336, 337].flatMap((m) => cutBody([[1.375, 0.998], [1.55, 0.998], [1.55, 0.2], [1.375, 0.2]], [-4.2, -3.2], m)), ...cutBody([[0, 0.2], [1.39, 0.2], [1.39, 1.1], [0, 1.1]], [-4.2, -3.22], 337), ...cutBody([...T.map(([z, y]) => [z, y - 0.003]), [1.25, 0.3], [0, 0.3]], [2.85, 4])],
       gone: (mat, c, v) => { const z = Math.abs(c[2]), y = c[1], x = c[0];
         if (mat === 335 && x > 3.2 && y > 1.27 && y < 1.4 && z > 0.8) return true;
         if (mat === 350 || (mat === 336 && x > 2.7 && y < 0.73 && z < 1.25)) return true;

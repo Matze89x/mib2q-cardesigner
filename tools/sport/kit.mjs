@@ -40,6 +40,13 @@ export function carOf(id, files = 'files', kind) {
     }
     return r;
   };
+  /** the car's side: how far out its skin lies at (x, y), for z > 0; null where there is none */
+  const flank = new Map(); for (const s of E.subs) if ([336, 337, 338, 339].includes(s.mat)) for (let i = 0; i < s.indices.length; i += 3) {
+    const v = [0, 1, 2].map((k) => { const j = 3 * s.indices[i + k]; return [P[j], P[j + 1], P[j + 2]]; }); if (Math.min(...v.map((p) => p[2])) < 0.9 || Math.min(...v.map((p) => p[1])) > 1.3) continue;
+    const r = (a) => [Math.floor(Math.min(...v.map((p) => p[a])) / 0.05), Math.floor(Math.max(...v.map((p) => p[a])) / 0.05)], [x0, x1] = r(0), [y0, y1] = r(1); for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) { const k = `${a},${b}`; flank.has(k) ? flank.get(k).push(v) : flank.set(k, [v]); } }
+  const side = (x, y) => { let r = null; for (const [a, b, c] of flank.get(`${Math.floor(x / 0.05)},${Math.floor(y / 0.05)}`) || []) { const d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (Math.abs(d) < 1e-10) continue; const u = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / d, w = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / d; if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue; const z = a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]); if (r === null || z > r) r = z; } return r; };
+  /** where the bumper ends at the wheel arch, at the height y: [x, z] or null */
+  const arch = (y, front) => { let e = null; for (let i = 0; i < 260; i++) { const x = front ? -3.5 + i * 0.005 : 3.4 - i * 0.005, z = side(x, y); if (z !== null && z > (e ? e[1] - 0.02 : 1.17)) e = [x, z]; else if (e) break; } return e; };
   /** small loose pieces, such as lettering: the middles of their triangles as text */
   const loose = {}, islands = (mat, most = 260) => loose[mat] ||= (() => {
     const I = E.subs.find((s) => s.mat === mat)?.indices || [], up = new Map(), key = (i) => [0, 1, 2].map((k) => P[3 * i + k].toFixed(4)).join(), root = (k) => { while (up.get(k) !== k) { up.set(k, up.get(up.get(k))); k = up.get(k); } return k; }, n = new Map(), out = new Set();
@@ -60,7 +67,7 @@ export function carOf(id, files = 'files', kind) {
   const red = (most = 1e9) => { const { img } = car.image('ATLAS_RGB'), m = car.mesh('Exterior'), I = m.subs.find((s) => s.mat === 339).indices, S = img.width, c = img.channels; let b = null, v = -1e9;
     const at_ = (x, y) => { let r = 1e9; for (let j = -4; j <= 4; j += 2) for (let i = -4; i <= 4; i += 2) { const o = c * (((y + j + S) % S) * S + ((x + i + S) % S)); r = Math.min(r, img.data[o] - 2 * Math.max(img.data[o + 1], img.data[o + 2])); } return r; };
     for (let i = 0; i < I.length; i += 3) for (const w of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]) { const u = [0, 1].map((k) => w.reduce((s, x, j) => s + x * m.uvs[2 * I[i + j] + k], 0)), f = u.map((x) => x - Math.floor(x)), r = at_(Math.floor(f[0] * S), Math.floor((1 - f[1]) * S)); if (r > most) continue; if (r > v) { v = r; b = f; } } return b; };
-  return { id, model, car, E, P, spot, hit, islands, paintAt, paint, aluAt: (x, y, z) => paintAt(x, y, z, 335), red, tone: (t) => tone(spot, t, false, wide), trim: (t) => tone(spot, t, true, wide) };
+  return { id, model, car, E, P, spot, hit, islands, side, arch, paintAt, paint, aluAt: (x, y, z) => paintAt(x, y, z, 335), red, tone: (t) => tone(spot, t, false, wide), trim: (t) => tone(spot, t, true, wide) };
 }
 
 /** collects parts: {mat, p, n, uv, tri} */
@@ -75,13 +82,13 @@ export class Parts {
     A.forEach((a, i) => { q.p.push(a, B[i]); q.n.push(norm(f(na, i)), norm(f(nb, i))); const t = f(uv, i); q.uv.push(t, t); if (i) q.tri.push([2 * i - 2, 2 * i, 2 * i + 1], [2 * i - 2, 2 * i + 1, 2 * i - 1]); });
     return q;
   }
-  /** rows of points, for z > 0; the other side is mirrored. face: which way the sheet looks (+1 to the rear, -1 to the front), flat: a normal (side) => n */
-  sheet(mat, G, t, { face = 1, flat, sides = [1, -1] } = {}) {
+  /** rows of points, for z > 0; the other side is mirrored. face: which way the sheet looks (+1 to the rear, -1 to the front), flat: a normal (side) => n, out: it looks to the car's side */
+  sheet(mat, G, t, { face = 1, flat, out, sides = [1, -1] } = {}) {
     return sides.map((s) => {
       const q = this.part(mat), W = G[0].length, H = G.map((r) => r.map(([x, y, z]) => [x, y, z * s]));
       H.forEach((r, j) => r.forEach((v, i) => {
         const a = r[Math.max(0, i - 1)], b = r[Math.min(W - 1, i + 1)], c = H[Math.max(0, j - 1)][i], d = H[Math.min(H.length - 1, j + 1)][i]; let N = flat ? flat(s, j, i) : norm(cross(sub(b, a), sub(d, c)));
-        if (!flat) { if (!(Math.hypot(...N) > 0.5)) N = [face, 0, 0]; if (N[0] * face < 0) N = N.map((x) => -x); }
+        if (!flat) { if (!(Math.hypot(...N) > 0.5)) N = [face, 0, 0]; if (out ? N[2] * s < 0 : N[0] * face < 0) N = N.map((x) => -x); }
         if (Math.abs(v[2]) < 1e-6) N = norm([N[0], N[1], 0]); q.p.push(v); q.n.push(norm(N)); q.uv.push(typeof t === 'function' ? t(j, i) : t);
       }));
       for (let j = 0; j + 1 < H.length; j++) for (let i = 0; i + 1 < W; i++) { const e = j * W + i; q.tri.push([e, e + 1, e + W + 1], [e, e + W + 1, e + W]); }

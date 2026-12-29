@@ -969,9 +969,11 @@ if (part('basics')) {
     const o = optionsFor(m, { ...DEFAULTS, paint: '#8a8f96' }), cam = pictureCamera(baseCar(new Uint8Array(readFileSync(file)), m, o, null, wheels), m, o), { pictures } = menuPictures(cam, m.screen ? null : decodePng(new Uint8Array(readFileSync(ground))), 'b');
     if (m.screen) {              // the A3: every design in its width, nothing past the edge, the whole car on the main menus that show it whole
       check(`${m.label}: all designs, the old choice too`, optionsFor(m, { ...o, menus: 'lamps' }).menus === 'halo' && optionsFor(m, { ...o, menus: 'off' }).menus === 'off' && buildParts(m, { ...o, menus: 'front' }, () => false).designs.length === 13);
-      const { pictures: all, places } = menuPictures(cam, null, 'bacdefghijkl'), full = Object.entries(all).filter(([n, p]) => /_(menu|page_11)$/.test(n) && p.width > 8), out = Object.entries(places).filter(([n, [x, y]]) => all[n] && !/^Audi|^h_view|^g_strip|^f_car_|^k_(frame|small|mark)/.test(n) && (x < 0 || y < 0 || x + all[n].width > 800 || y + all[n].height > 480));
+      const { pictures: all, places } = menuPictures(cam, null, 'bacdefghijkl'), full = Object.entries(all).filter(([n, p]) => /_(menu|page_11)$/.test(n) && p.width > 8), out = Object.entries(places).filter(([n, [x, y]]) => all[n] && !/^Audi|^h_view|^g_strip|^f_car_|^d_wheel|^k_(frame|small|mark)/.test(n) && (x < 0 || y < 0 || x + all[n].width > 800 || y + all[n].height > 480));
       check(`${m.label}: every picture as wide as the screen`, full.length >= 21 && full.every(([, p]) => p.width === 800 && p.height === 480), full.map(([n, p]) => `${n} ${p.width}`).join());
-      check(`${m.label}: nothing past its edge`, !out.length, out.map(([n]) => n).join()); const [car, scan] = [places.i_menu_car, places.j_part18];
+      check(`${m.label}: nothing past its edge`, !out.length, out.map(([n]) => n).join());
+      { const [x, y] = places.d_wheel, w = all.d_wheel; check(`${m.label}: Wheel's rim turns round a point on the screen, as large when it is blurred`, x > 400 && x < 800 && y === 240 && w.width === w.height && all.d_blur.width === w.width, [x, y, w.width]); }
+      const [car, scan] = [places.i_menu_car, places.j_part18];
       check(`${m.label}: the whole car is seen`, car[0] > 20 && car[0] + all.i_menu_car.width < 780 && scan[0] + all.j_part18.width < 780, `${car[0]} ${all.i_menu_car.width}`);
     }
     if (id === 'AU492') {        // Halo: the light wanders over the car, from its front to its rear

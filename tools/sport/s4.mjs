@@ -1,6 +1,6 @@
 // The S4 (B9, 2016), saloon and Avant: the same bumpers. Outlines [z, y] of one side, measured on photos of both from front and rear.
 import { at } from './kit.mjs';
-import { barGrille, cutBody, front, plate, rail, rear, skin, sRear, within } from './pieces.mjs';
+import { barGrille, corner, cutBody, front, onBody, plate, rail, rear, seam, skin, sRear, within } from './pieces.mjs';
 import { round } from './logo.mjs';
 
 export const F4 = {
@@ -13,10 +13,13 @@ export const F4 = {
 };
 export function s4Front(C, K, F = F4) {
   const { tone, trim } = C, paint = C.paint(), { smooth } = front(C, F); barGrille(C, K, F);
-  skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 5, 6, 7, 10, 12], rows: 6 });
+  const edges = skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 5, 6, 7, 10, 12], rows: 6 });
+  seam(C, K, F.outer.slice(0, 7));
   // the lip under it: a face, then back; the edge towards the slot in the middle
   { const O = F.outer, lip = [O[6], ...O.slice(7, 13)].map(([z, y, d], i) => [z, y, i ? d : 0.0]), low = lip.slice(1, 5); rail(C, K, low, [[0, 0], [-0.012, -0.003], [-0.026, 0.006]], paint, { n: 26, soft: true }); rail(C, K, low, [[-0.026, 0.006], [-0.03, 0.3]], tone(0.02), { n: 26, mat: 338, flat: () => [0, -1, 0] });
     const s = O.slice(10, 13); rail(C, K, s, [[0, 0], [-0.006, 0.02], [-0.004, 0.16]], paint, { n: 12, flat: () => [-0.45, -0.75, -0.5] }); }
+  // round the corner to the wheel
+  { const z = 1.285, x = smooth(z, 0.355); corner(C, K, [...edges[2][0], [x, 0.355, z], [x - 0.003, 0.343, z], [x + 0.006, 0.329, z]], { low: 0.325 }); }
   const M = round([[(F.mouth[0][0] + F.mouth.at(-1)[0]) / 2, (F.mouth[0][1] + F.mouth.at(-1)[1]) / 2], ...F.mouth.map((p) => p.slice(0, 2)), [(F.mouth[0][0] + F.mouth.at(-1)[0]) / 2, (F.mouth[0][1] + F.mouth.at(-1)[1]) / 2]], 0.006, 2).slice(0, -1);
   const X = (z, y) => smooth(z, y) + 0.018;
   K.well(M, X, { deep: 0.09, narrow: 0.96, rim: tone(0.1), wall: tone(0.06), back: tone(0.02) });
@@ -40,10 +43,10 @@ export const HULL4 = { zs: [0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.05, 1.1, 
 /** Audi's triangles that go */
 export function s4(lid) {
   return (C, K, { onLid, inGrille }) => {
-    s4Front(C, K); sRear(C, K, { ...R4, hull: rear(C, HULL4) }); onLid(C, K, lid); inGrille(C, K, ['S4', -0.492, 0.938, 0.036], (z, y) => at(F4.gx, y) + F4.curve * z * z);
+    s4Front(C, K); sRear(C, K, { ...R4, hull: onBody(C, rear(C, HULL4), 0.95, 1.07) }); onLid(C, K, lid); inGrille(C, K, ['S4', -0.492, 0.938, 0.036], (z, y) => at(F4.gx, y) + F4.curve * z * z);
     const out = F4.outer.map((p) => p.slice(0, 2)), dark = (m) => m === 337 || m === 338, box = lid.box;
     return {
-      cuts: [...cutBody([...out.slice(0, 7), [1.36, 0.35], [1.36, 0.25], [0, 0.25], [0, 0.488], [0.53, 0.488]], [-4, -2.6]), ...cutBody([[0, 0.7], [0.866, 0.7], [0.866, 0.751], [0, 0.751]], [3, 4]), ...cutBody([...R4.top, [1.14, 0.3], [0, 0.3]].map(([z, y]) => [z, y - 0.003]), [2.6, 4])],
+      cuts: [...cutBody([...out.slice(0, 7), [1.42, 0.43], [1.42, 0.2], [0, 0.2], [0, 0.488], [0.53, 0.488]], [-4, -2.6]), ...cutBody([[0, 0.7], [0.866, 0.7], [0.866, 0.751], [0, 0.751]], [3, 4]), ...cutBody([...R4.top, [1.14, 0.3], [0, 0.3]].map(([z, y]) => [z, y - 0.003]), [2.6, 4])],
       gone: (mat, c, v) => { const z = Math.abs(c[2]), y = c[1], x = c[0];
         if (mat === (lid.mat || 335) && (mat === 335 || C.islands(mat).has(c.map((q) => q.toFixed(4)).join())) && v.every((p) => p[0] > box[0] && p[1] > box[1] && p[1] < box[2] && Math.abs(p[2]) > box[3] && Math.abs(p[2]) < box[4])) return true;
         return dark(mat) && ((x < -2.75 && ((z < 0.66 && y < 1.075) || y < 0.675)) || (x > 2.7 && y < 0.7) || (x > 2.1 && z < 1.08 && y < 0.5)); },

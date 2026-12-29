@@ -9,6 +9,7 @@ web/data/menus.pack a4carmenu/web/data/menus.pack
 web/data/sline.json a4carmenu/web/data/sline.json
 web/data/rs4.json a4carmenu/web/data/rs4.json
 web/data/sport/AU276-s.json a4carmenu/web/data/sport/AU276-s.json
+web/data/sport/AU370-rs.json a4carmenu/web/data/sport/AU370-rs.json
 web/data/sport/AU370-s.json a4carmenu/web/data/sport/AU370-s.json
 web/data/sport/AU371-rs.json a4carmenu/web/data/sport/AU371-rs.json
 web/data/sport/AU371-s.json a4carmenu/web/data/sport/AU371-s.json

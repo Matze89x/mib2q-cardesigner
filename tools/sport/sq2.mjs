@@ -1,6 +1,6 @@
 // The SQ2 (GA, 2018). Outlines [z, y] of one side, measured on photos from front and rear. The plastic round the car is painted on it.
 import { at, norm } from './kit.mjs';
-import { cutBody, front, liner, plate, rail, rear, skin, triangles, within } from './pieces.mjs';
+import { corner, cutBody, front, liner, plate, rail, rear, skin, triangles, within } from './pieces.mjs';
 import { round } from './logo.mjs';
 
 const ZS = [0, 0.2, 0.4, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5];
@@ -83,7 +83,9 @@ function sq2Rear(C, K, hull) {
   for (const [y, a, b] of [[0.758, 1.3, 1.338], [0.724, 1.315, 1.354], [0.69, 1.327, 1.367], [0.656, 1.339, 1.378]]) rail(C, K, [[a, y], [b, y - 0.002]], [[0.004, -0.002], [0, -0.014], [-0.004, -0.002]], [tone(0.45), tone(0.06)], { ...o, n: 3 });
   rail(C, K, [[1.247, 0.616], [1.4, 0.614]], [[0.005, 0.002], [0, -0.016], [-0.005, 0.004]], [tone(0.4), tone(0.2)], { ...o, n: 6 });
   // the painted corner under it
-  const P = [[1.24, 0.61], [1.32, 0.61], [1.415, 0.612]], Q = [[1.255, 0.552], [1.33, 0.552], [1.43, 0.556]]; K.panel(336, P, Q, (z, y) => hull(z, y) - 0.6 * Math.max(0, 0.6 - y), C.paint(), { cols: 8, rows: 4, face: 1 }); rail(C, K, Q, [[0, 0.03], [0.012, 0.4]], tone(0.02), { ...o, n: 6, mat: 338, flat: () => [0, -1, 0] });
+  const P = [[1.24, 0.61], [1.32, 0.61], [1.42, 0.612]], Q = [[1.255, 0.552], [1.33, 0.552], [1.435, 0.556]]; K.panel(336, P, Q, (z, y) => hull(z, y) - 0.6 * Math.max(0, 0.6 - y), C.paint(), { cols: 8, rows: 4, face: 1 }); rail(C, K, Q, [[0, 0.03], [0.012, 0.4]], tone(0.02), { ...o, n: 6, mat: 338, flat: () => [0, -1, 0] });
+  { const e = (z, y, k = 0) => [Math.max(hull(z, y), C.hit(z, y, false, 337)?.x ?? -9) - 0.6 * k, y, z], E = [e(1.355, 0.757), e(1.369, 0.736), e(1.39, 0.675), e(1.408, 0.62), [hull(1.415, 0.612), 0.612, 1.415], [hull(1.4225, 0.584) - 0.0096, 0.584, 1.4225], [hull(1.43, 0.556) - 0.0264, 0.556, 1.43]]; corner(C, K, E, { front: false, low: 0.545, keep: [0.62, 0.35] });
+    K.sheet(336, [E.slice(0, 5), E.slice(0, 5).map(([, y, z]) => [hull(z, y) - 0.02, y, z - 0.004])], C.paint(), { flat: (s) => [0.6, 0.1, 0.6 * s] }); }
   // two round chrome tailpipes a side (silver with the black optic too, as on the other models)
   for (const c of [[0.94, 0.55], [0.74, 0.55]]) {
     const ring = (r, e) => Array.from({ length: 28 }, (_, i) => { const a = (Math.PI * i) / 14; return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), e]; }), q = { X: (z, y) => hull(c[0], 0.62) - 0.03 - 0.12 * (0.62 - y), face: 1, sharp: [0], rows: 1 };
@@ -98,7 +100,7 @@ export function sq2() {
     const hull = rear(C, HULL2); sq2Front(C, K); const T = sq2Rear(C, K, hull); onLid(C, K, ['SQ2', 0.988, 1.323, 0.064]); inGrille(C, K, ['SQ2', -0.591, 1.241, 0.028], (z, y) => at(FQ2.gx, y) + FQ2.curve * z * z);
     const out = FQ2.outer.map((p) => p.slice(0, 2)), low = [[1.43, 0.2], [0, 0.2]];
     return {
-      cuts: [336, 337].flatMap((m) => cutBody([...out.slice(0, 16), ...low], [-4.2, -3.22], m)).concat(cutBody([[1.42, 0.655], [1.52, 0.655], [1.52, 0.2], [1.42, 0.2]], [-3.7, -3.12], 337)).concat(cutBody([...T.map(([z, y]) => [z, y - 0.003]), [1.41, 0.3], [0, 0.3]], [2.6, 4], 336), cutBody([...T.map(([z, y]) => [z, y - 0.003]), [1.41, 0.3], [0, 0.3]], [2.6, 4], 337)),
+      cuts: [336, 337].flatMap((m) => cutBody([...out.slice(0, 16), ...low], [-4.2, -3.22], m)).concat(cutBody([[1.42, 0.655], [1.52, 0.655], [1.52, 0.2], [1.42, 0.2]], [-3.7, -3.12], 337)).concat(cutBody([...T.map(([z, y]) => [z, y - 0.003]), [1.41, 0.3], [0, 0.3]], [2.6, 4], 336), cutBody([...T.map(([z, y]) => [z, y - 0.003]), [1.41, 0.3], [0, 0.3]], [2.6, 4], 337), cutBody([[1.3535, 0.755], [1.6, 0.755], [1.6, 0.3], [1.3535, 0.3]], [2.6, 4], 336), cutBody([[1.3535, 0.755], [1.6, 0.755], [1.6, 0.3], [1.3535, 0.3]], [2.6, 4], 337)),
       gone: (mat, c, v) => { const z = Math.abs(c[2]), y = c[1], x = c[0]; return mat === 337 && x < -3.72 && z < 0.8 && y > 0.77 && y < 1.46 && !(z < 0.265 && y > 1.17 && y < 1.41); },
       as: { 335: C.trim(0.66) },
       repaint: (mat, c, v, n) => (mat === 335 && c[0] < -3.7 && !(Math.abs(c[2]) < 0.26 && c[1] > 1.17 && c[1] < 1.4)) || mat === 337 && !(Math.hypot(c[0] - (c[0] < 0 ? -2.501 : 2.025), c[1] - 0.576) < 0.74 && Math.abs(c[2]) < 1.47) && c[1] < 1.45 && !(c[0] < -3 && Math.abs(c[2]) < 0.9) && (n[2] * Math.sign(c[2]) > 0.3 || n[0] * Math.sign(c[0]) > (Math.abs(c[2]) > 1.44 ? -0.3 : 0.15)) && (Math.abs(c[2]) > 1.32 || Math.abs(c[0]) > 2.7),

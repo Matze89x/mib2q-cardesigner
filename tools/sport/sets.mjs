@@ -1,8 +1,9 @@
 // Which car gets which parts, and what of Audi's goes for them.
 import { at, norm } from './kit.mjs';
 import { logo } from './logo.mjs';
-import { S3F, s3Front } from './s3_front.mjs';
-import { RS3F, RS3R, rs3Front, rs3Rear } from './rs3.mjs';
+import { S3C, S3F, s3Front } from './s3_front.mjs';
+import { cutBody } from './pieces.mjs';
+import { RS3C, RS3F, RS3R, rs3Front, rs3Rear } from './rs3.mjs';
 import { s4 } from './s4.mjs';
 import { s5 } from './s5.mjs';
 import { rs5 } from './rs5.mjs';
@@ -41,7 +42,7 @@ function s3(rear, lid, badge, cuts = []) {
     inGrille(C, K, ['S3', -0.44, 0.901, 0.034], (z, y) => at(S3F.gx, y) + S3F.curve * z * z);
     const old = letters(badge);
     return {
-      cuts: [...cuts, ...[1, -1].map((m) => ({ mat: 336, outline: S3F.mouth.map(([z, y]) => [m * z, y]), within: [-4, 0.3, m > 0 ? 0.6 : -1.4, -2.7, 0.75, m > 0 ? 1.4 : -0.6] }))],
+      cuts: [...cuts, ...S3C.flatMap((o) => cutBody(o, [-4, -2.7])), ...[1, -1].map((m) => ({ mat: 336, outline: S3F.mouth.map(([z, y]) => [m * z, y]), within: [-4, 0.3, m > 0 ? 0.6 : -1.4, -2.7, 0.75, m > 0 ? 1.4 : -0.6] }))],
       gone: (mat, c, v) => { const z = Math.abs(c[2]);
         return old(mat, c, v) || (mat === 338 && ((c[0] > (rear ? 2.2 : 2.35) && z < 1.13 && (c[1] < 0.6 || (z < 0.56 && c[1] < 0.645))) || (c[0] < -2.7 && ((z < 0.635 && c[1] > 0.455 && c[1] < 1.02 && !(z < 0.215 && c[1] > 0.84)) || (z > 0.77 && c[1] > 0.37 && c[1] < 0.66))))); },
     };
@@ -53,8 +54,8 @@ function rs3(rear, lid, badge, cuts = [], sill) {
     frontA3(C); rs3Front(C, K); rs3Rear(C, K, rear); s3Sills(C, K, sill); onLid(C, K, lid); inGrille(C, K, ['RS3', -0.577, 0.896, 0.04], (z, y) => at(S3F.gx, y) + S3F.curve * z * z);
     const old = letters(badge), gone = OLD3(rear, (c) => Math.abs(c[2])), { top, bottom } = RS3F.zone;
     return {
-      cuts: [...cuts, ...[1, -1].map((m) => ({ mat: 336, outline: [...top, ...[...bottom].reverse()].map(([z, y]) => [m * z, y]), within: [-4, 0.3, m > 0 ? 0.4 : -1.4, -2.7, 0.75, m > 0 ? 1.4 : -0.4] })),
-        ...[1, -1].map((m) => ({ mat: 336, outline: [[0, 0.408], [0.55, 0.408], [0.7, 0.354], [1.212, 0.352], [1.212, 0.25], [0, 0.25]].map(([z, y]) => [m * z, y]), within: [-4, 0.2, m > 0 ? -0.1 : -1.4, -2.7, 0.45, m > 0 ? 1.4 : 0.1] }))],
+      cuts: [...cuts, ...cutBody(RS3C, [-4, -2.7]), ...cutBody([...top, ...[...bottom].reverse()], [-4, -2.7]),
+        ...cutBody([[0, 0.408], [0.55, 0.408], [0.7, 0.354], [1.212, 0.352], [1.212, 0.2], [0, 0.2]], [-4, -2.7])],
       gone: (mat, c, v) => old(mat, c, v) || gone(mat, c, v),
       more: { wide: { from: 1.02, over: 0.1, at: [[-2.26, 0.48, 0.62, 0.42, 0.014]] }, track: [0.012, 0] },
     };
@@ -93,7 +94,9 @@ export const SETS = {
   'AU492-s': with_(s4(lid(['S4', 0.819, 1.066, 0.054], [2.9, 1.02, 1.22, 0.3, 1.05]))),
   'AU491-s': with_(s4(lid(['S4', 0.772, 1.106, 0.056], [2.9, 1.07, 1.17, 0.53, 0.82], 336))),
   'AU371-rs': rs3({ ...RS3L, h: hull('AU371') }, ['RS3', 0.688, 1.028, 0.047], [2.6, 0.85, 0.4, 3.3, 1.12, 0.9], behind(RS3L.top, 0.2), [-1.735, 1.13, 0.012]),
-  'AU373-rs': rs3(undefined, ['RS3', 0.733, 1.074, 0.047], [2.6, 1.0, 0.5, 3, 1.16, 0.8]),
+  'AU373-rs': rs3({ h: RS3R.h.map(([z, x]) => [z, x + (z < 1.02 ? 0.013 : 0.008)]), back: true }, ['RS3', 0.733, 1.074, 0.047], [2.6, 1.0, 0.5, 3, 1.16, 0.8], behind(RS3R.top, 0.2)),
+  // Audi built the RS3 with five doors and as a saloon only: the Sportback's parts on the shorter body
+  'AU370-rs': rs3({ h: hull('AU370').map(([z, x]) => [z, x + (z < 1.02 ? 0.013 : 0.006)]), dy: -0.03, top: up(RS3R.top, -0.03), low: up(RS3R.low, -0.03), pipe: { at: [0.757, 0.447], r: [0.108, 0.061] }, bottom: 0.345, back: true }, ['RS3', 0.733, 1.049, 0.047], [2.5, 0.9, 0.4, 3, 1.16, 0.9], behind(up(RS3R.top, -0.03), 0.2), [-1.735, 1.08]),
   'AU373-s': s3(undefined, ['S3', 0.721, 1.065, 0.057], [2.6, 1.0, 0.5, 3, 1.16, 0.8]),
   'AU370-s': s3({ h: hull('AU370'), dy: -0.03, top: up(S3R.top, -0.03), low: up(S3R.low, -0.03), pipes: up(S3R.pipes, -0.03), bottom: 0.346, sill: [-1.735, 1.08] }, ['S3', 0.721, 1.04, 0.057], [2.5, 0.9, 0.4, 3, 1.16, 0.9]),
   'AU371-s': s3({ ...S3S, h: hull('AU371') }, ['S3', 0.687, 1.02, 0.057], [2.6, 0.85, 0.4, 3.3, 1.12, 0.9], behind(S3S.top, 0.2)),

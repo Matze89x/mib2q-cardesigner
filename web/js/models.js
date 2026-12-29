@@ -572,7 +572,7 @@ export const MODELS = {
   },
 
   AU370: {
-    id: 'AU370', kinds: ['s'], sport: { s: 'S3' }, key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, menuAt: [61, 139], tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.4, y: 1448.2 },
+    id: 'AU370', kinds: ['s', 'rs'], sport: { s: 'S3', rs: 'RS3' }, key: 'a3-3door', label: 'A3 3-door', tried: false, scene: 'A3', layers: 'B9', screen: A3_SCREEN, menuAt: [61, 139], tint: 0, low: { max: 16, lean: 9, by: 3 }, rims: { min: 17, max: 21, audi: 18, start: 18 }, darkGrille: true, front: { x: 347.4, y: 1448.2 },
     sums: {
       MEKKA_COMPASS_AU370: 'd19b344d6ec3afd707775afc6dac19f8a33c43356b8c8b7090732e25eecff6ba',
       OPS_AU370: 'ac220c96e39c15f48a53bc55ab3a83717bf926a79558259cfb903aae2871a65c',

@@ -1,14 +1,17 @@
 // The S3's front (2017): double bars in the grille, larger air intakes with a double blade, an upright fin beside the grille, a painted blade below.
 // Outlines [z, y] of one side, measured on photos from both sides.
-import { at, norm } from './kit.mjs';
+import { at, even, norm } from './kit.mjs';
 import { round } from './logo.mjs';
+import { corner } from './pieces.mjs';
 
+/** what of Audi's goes for the front's lower edge: the lip, and the corner to the wheel */
+export const S3C=[[[.76,.383],[.86,.383],[.995,.384],[1.1,.392],[1.2125,.396],[1.2125,.2],[.76,.2]],[[1.2125,.43],[1.34,.43],[1.34,.2],[1.2125,.2]]];
 export const S3F={ gx:[[.45,-3.525],[.6,-3.53],[.75,-3.54],[.85,-3.525],[.92,-3.49],[1.02,-3.425]], curve:.19,
  hw:[[.44,.49],[.52,.515],[.59,.535],[.66,.56],[.735,.588],[.817,.611],[.88,.632],[.955,.588],[1.03,.50]],
  bars:[.955,.882,.812,.737,.662,.592,.522], rings:[.225,.845], verts:[0,.158,.316,.475], grille:[.445,1.03],
  mouth:[[.738,.392],[.822,.596],[.905,.620],[1.065,.632],[1.150,.625],[1.182,.595],[1.194,.430],[1.183,.408],[.995,.390]],
  blade:[[.775,.449],[.90,.458],[1.02,.467],[1.12,.476],[1.186,.483]], lip:[[.628,.364,.350],[.735,.388,.304],[.86,.388,.303],[.995,.389,.305],[1.10,.397,.312],[1.187,.406,.324],[1.214,.400,.332]],
- slot:[[.687,.609,.735,.612],[.655,.52,.695,.52],[.617,.430,.655,.436]], fin:[[.735,.613,.842,.614],[.690,.50,.795,.50],[.625,.366,.730,.389]] };
+ slot:[[.687,.609,.735,.612],[.655,.52,.695,.52],[.617,.430,.655,.436]], fin:[[.735,.613,.862,.618],[.690,.50,.814,.50],[.625,.366,.742,.389]] };
 export function s3Front(C, K, F=S3F){ const {tone,trim}=C, S0=C.front, paint=C.paintAt(-3.35,.67,.9), {surf,smooth,body}=S0, surf0=(z)=>smooth(z,.47);
  const strip=(...a)=>K.strip(...a), part=(m)=>K.part(m);
  const gx=(z,y)=>at(F.gx,y)+F.curve*z*z, N=(z,u)=>[-1,u,.38*z];
@@ -27,6 +30,8 @@ export function s3Front(C, K, F=S3F){ const {tone,trim}=C, S0=C.front, paint=C.p
   strip(338,S.map(q=>p(q[0],q[1],.003)),S.map(q=>p(q[2],q[3],.003)),[-1,-.3,0],[-1,-.3,0],tone(.02));
   const mid=(q,k)=>[q[0]+(q[2]-q[0])*k,q[1]+(q[3]-q[1])*k], col=(k,d)=>P.map((q,i)=>p(...mid(q,k),d*Math.min(1,(i+.4)/2.5)));
   const nn=(k,e)=>(i)=>{const b=norm(body(...mid(P[i],k)));return [b[0],b[1],s*(b[2]+e)];}; strip(336,col(-.03,-.004),col(.12,.014),nn(.0,-.8),nn(.12,-.12),paint); strip(336,col(.12,.014),col(.5,.017),nn(.12,-.12),nn(.5,0),paint); strip(336,col(.5,.017),col(.88,.012),nn(.5,0),nn(.8,.15),paint); strip(336,col(.88,.012),col(1.02,-.012),nn(.8,.15),nn(.8,.9),paint); }
+ // dark behind the slot and the fin
+ K.sheet(338,[.65,.55,.45,.37].map(y=>[.62,.72,.84,.92].map(z=>[smooth(z,y)+.1,y,z])),tone(.02),{flat:()=>[-1,-.3,0]});
  // the intakes
  for(const s of [1,-1]){ const mo=round([[.90,.390],...F.mouth.slice(0,0),...F.mouth,[.90,.390]],.03,4).slice(0,-1); const M=mo.flatMap((a,i)=>{const b=mo[(i+1)%mo.length],n=Math.max(1,Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])/.07));return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);}), L=[...M,M[0]];
   const c=[.98,.51], rim=L.map(([z,y])=>[surf(z,y),y,s*z]), inn=L.map(([z,y],i)=>[smooth(z,y)+.085,c[1]+(y-c[1])*.93,s*(c[0]+(z-c[0])*.94)]), lipd=L.map(([z,y],i)=>[rim[i][0]+.012,c[1]+(y-c[1])*.985,s*(c[0]+(z-c[0])*.99)]);
@@ -43,6 +48,10 @@ export function s3Front(C, K, F=S3F){ const {tone,trim}=C, S0=C.front, paint=C.p
   const B=F.blade,row=(dy,d)=>B.map(([z,y])=>[surf0(z)+.012+d,y+dy,s*z]); const n=(u)=>(i)=>[-1,u,s*(.35+B[i][0]*.5)];
   for(const k of [.0085,-.0085]) strip(336,row(k+.0055,.002),row(k-.0055,0),n(.6),n(-.1),trim(.60)); {const m=B.map((b,i)=>i).filter(i=>B[i][0]<1.06); const r=(dy)=>m.map(i=>row(dy,.010)[i]); strip(338,r(.0035),r(-.0035),[-1,0,0],[-1,0,0],tone(.02)); const o=B.map((b,i)=>i).filter(i=>B[i][0]>.99),q2=(dy)=>o.map(i=>row(dy,.006)[i]); strip(336,q2(.004),q2(-.004),[-1,0,.5*s],[-1,0,.5*s],trim(.42)); } strip(338,row(-.014,0),row(-.014,.05),[0,-1,0],[0,-1,0],tone(.04));
   // the painted blade under it, standing out
-  const P=F.lip, out=[.004,.030,.044,.046,.044,.034,.006], up=P.map(([z,y],i)=>[smooth(z,y)+.004,y,s*z]), ed=P.map(([z,y,b],i)=>[smooth(z,y-.012)-out[i],y-.012-(y-b)*.12,s*z]), lo=P.map(([z,y,b],i)=>[smooth(z,b)-out[i]*.35,b,s*z]), nz=(u)=>(i)=>[-1,u,s*(.2+Math.max(0,P[i][0]-.7)*1.1)];
-  strip(336,up,ed,nz(1.3),nz(1.0),paint); strip(336,ed,lo,nz(.25),nz(-.5),paint); }
+  const O=[.004,.030,.044,.046,.044,.034,.006], P=even(F.lip.map((p,i)=>[...p,O[i]]),22), nz=(u)=>(i)=>[-1,u,s*(.2+Math.max(0,P[i][0]-.7)*1.1)];
+  const up=P.map(([z,y])=>[smooth(z,y)+.004,y,s*z]), low=(k)=>P.map(([z,y,b,o])=>{const y0=y-.012-(y-b)*.12;return [(smooth(z,y-.012)-o)*(1-k)+(smooth(z,b)-o*.35)*k,y0+(b-y0)*k,s*z];});
+  strip(336,up,low(0),nz(1.3),nz(1.0),paint); strip(336,low(0),low(1),nz(.25),nz(-.5),paint);
+  strip(338,low(1),low(1).map(([x,y,z])=>[x+.3,y+.01,z]),[0,-1,0],[0,-1,0],tone(.02));
+  // round the corner to the wheel
+  if(s>0) corner(C,K,[[surf(1.2135,.43),.43,1.2135],[surf(1.2135,.405),.405,1.2135],...[up,low(0),low(1)].map(r=>r.at(-1))],{t:paint,low:.322,keep:[.36,.2],cols:5}); }
  }

@@ -69,7 +69,7 @@ lights come on too. With Audi's own design it is the same for the car in the mai
 
 **Bumpers.** S line is the front, grille and rear of model year 2019. RS4 brings the honeycomb grille, the large intakes, the
 oval tailpipes and the wider body. From v1.9 on the other cars have their S and RS models too, with front, grille, rear,
-tailpipes and lettering: S3 (all four bodies), RS3 (Sportback, sedan), S4, S5, RS5 (Coupé, Sportback), SQ2, SQ5 and SQ7.
+tailpipes and lettering: S3 (all four bodies), RS3 (Sportback, sedan, 3-door), S4, S5, RS5 (Coupé, Sportback), SQ2, SQ5 and SQ7.
 
 ![Front and rear of an A4 Avant with the standard, S line and RS4 bumpers](docs/img/bumpers.jpg)
 

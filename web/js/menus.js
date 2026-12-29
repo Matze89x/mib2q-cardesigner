@@ -201,6 +201,47 @@ function rim(camera, size, yaw, cx, d, r, from) {
   if (r) scale(out, cx, r);
   return image(out);
 }
+/**
+ * Wheel, the parts that turn: {pictures: {wheel: the whole wheel without the light's direction, blur: the same turning fast, over: what stays where it is (the
+ * light from above, the wing before the tyre, the dark at the words' side)}, places}. All lie round `cx`, 240 on the still picture, and at rest look like it
+ */
+function turning(camera, size, cx, d, from) {
+  const D = 2 * Math.ceil(0.515 * d) + 4, m = D / 2, n = D * D, cam = lookAt(0, 0, 9 * (size.tyre / 0.987), [size.wheel[0], 0.5, 0]), F = (d * project(size.wheel, cam.eye, cam.C, 1, 0, 0)[2]) / size.tyre, mark = [MAT.RIM, MAT.RUBBER];
+  const at0 = pinned(cam, F, size.wheel, m, m), alone = camera.free({ ...at0, only: 'Tires' }, D, D, mark).data, { data: car, lamps: seen } = camera.free(at0, D, D, mark);
+  // round the hub: each ring's mean, and how much brighter one side of it is (a rim's spokes even out, the light does not)
+  const R = Math.floor(m), N = 1440, polar = (x, y) => [Math.hypot(x, y), Math.floor(((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * N)];
+  // from outside up to the first bit of the wheel something stands before it; between the spokes one sees what is behind: there each ring gets its mean, as the wheel
+  // alone would show the one on the car's other side
+  const edge = new Float32Array(N).fill(R), gap = new Float32Array(4 * R);
+  for (let k = 0; k < N; k++) { const a = (2 * Math.PI * (k + 0.5)) / N; for (let r = R - 1; r >= 0; r--) { if (seen[Math.floor(m + r * Math.sin(a)) * D + Math.floor(m + r * Math.cos(a))] > 0.5) break; edge[k] = r; } }
+  const covered = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const [r, k] = polar((i % D) + 0.5 - m, Math.floor(i / D) + 0.5 - m), t = Math.min(R - 1, Math.floor(r)); covered[i] = r >= edge[k] - 1.5 ? 1 : 0; if (!covered[i] && seen[i] < 0.02) { for (let q = 0; q < 3; q++) gap[4 * t + q] += car[4 * i + q]; gap[4 * t + 3]++; } }
+  for (let i = 0; i < n; i++) if (!covered[i] && seen[i] < 1) { const t = Math.min(R - 1, Math.floor(Math.hypot((i % D) + 0.5 - m, Math.floor(i / D) + 0.5 - m))), g = gap[4 * t + 3] || 1; for (let q = 0; q < 3; q++) alone[4 * i + q] = alone[4 * i + q] * seen[i] + (gap[4 * t + q] / g) * (1 - seen[i]); alone[4 * i + 3] = 1; }
+  const mean = new Float32Array(4 * R), side = [new Float32Array(R), new Float32Array(R), new Float32Array(R)];
+  for (let r = 0; r < R; r++) for (let k = 0; k < N; k++) {
+    const a = (2 * Math.PI * k) / N, c = Math.cos(a), s = Math.sin(a), x = m + (r + 0.5) * c - 0.5, y = m + (r + 0.5) * s - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0; let l = 0;
+    for (let q = 0; q < 4; q++) { const at = (u, v) => (u < 0 || v < 0 || u >= D || v >= D ? 0 : alone[4 * (v * D + u) + q]), v = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy; mean[4 * r + q] += v / N; if (q < 3) l += v / 3; }
+    side[0][r] += l / N; side[1][r] += (2 * l * c) / N; side[2][r] += (2 * l * s) / N;
+  }
+  const soft = side.map((v) => v.map((_, r) => { let t = 0, w = 0; for (let k = -18; k <= 18; k++) if (r + k >= 0 && r + k < R) { const g = Math.exp(-((k / 8) ** 2)); t += g * v[r + k]; w += g; } return t / w; }));
+  /** the light on the still wheel at x, y from the hub: 1 on the bright side */
+  const light = (x, y) => { const r = Math.hypot(x, y) || 1, k = Math.min(R - 1, Math.floor(r)), [l, a, b] = soft.map((v) => v[k]), h = Math.hypot(a, b); return l + h < 1e-4 ? 1 : Math.max(0.3, (l + (a * x + b * y) / r) / (l + h)); };
+  const wheel = new Float32Array(4 * n), blur = new Float32Array(4 * n), top = new Float32Array(4 * W * H);
+  for (let i = 0; i < n; i++) {
+    const x = (i % D) + 0.5 - m, y = Math.floor(i / D) + 0.5 - m, r = Math.hypot(x, y), a = alone[4 * i + 3], g = light(x, y), k = Math.max(0, Math.min(R - 2, Math.floor(r - 0.5))), f = clamp(r - 0.5 - k), away = clamp(R - r);
+    for (let q = 0; q < 3; q++) { wheel[4 * i + q] = Math.min(a, (1.15 * alone[4 * i + q]) / g); const v = mean[4 * k + q] * (1 - f) + mean[4 * k + 4 + q] * f, [l, p, z] = soft.map((u) => u[k]); blur[4 * i + q] = away * Math.min(1, (1.15 * v * (l + Math.hypot(p, z))) / Math.max(1e-4, l)); }
+    wheel[4 * i + 3] = a; blur[4 * i + 3] = away * (mean[4 * k + 3] * (1 - f) + mean[4 * k + 7] * f);
+  }
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const u = x + 0.5 - cx, v = y + 0.5 - 240; if (Math.hypot(u, v) > R) continue;
+    const t = (x + 0.5) / W, dark = t < from ? 1 : t < from + 0.16 ? 1 - (t - from) / 0.16 : t > 0.86 ? 5 * (t - 0.86) : 0, j = Math.floor(v + m) * D + Math.floor(u + m), before = covered[j] ? Math.max(0, alone[4 * j + 3] - seen[j]) : 0, keep = (1 - dark) * (1 - before) * light(u, v);
+    for (let q = 0; q < 3; q++) top[4 * i + q] = (1 - dark) * before * Math.min(1, 1.15 * car[4 * j + q]);
+    top[4 * i + 3] = 1 - keep;
+  }
+  const picture = (a, w) => { const out = new Uint8Array(a.length); for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 0.002) { for (let q = 0; q < 3; q++) out[i + q] = Math.round(255 * clamp(a[i + q] / a[i + 3])); out[i + 3] = Math.round(255 * clamp(a[i + 3])); } return { width: w, height: a.length / 4 / w, channels: 4, data: out }; };
+  const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W, Math.ceil(cx + R));
+  return { pictures: { wheel: picture(wheel, D), blur: picture(blur, D), over: cutFrom(top, [x0, 0, x1, H]) }, places: { wheel: [cx, 240], over: [x0, 0] } };
+}
 /** Night: the car nearly dark, its lamps lit. mark: whose lamps */
 function night(camera, cam, bright, mark, shade, tint = [1, 1, 1]) {
   const out = blank(), drawn = camera.free({ ...cam, materials: camera.grille }, W, H, mark), { data, lamps } = drawn, lit = [0, 1, 2].map(() => new Float32Array(W * H));
@@ -231,7 +272,11 @@ function strips(camera, size, only) {
 
 /** the pictures of these, by letter, with their lamps; only: those of the main menu, as the page shows it, without lamps */
 const LATER = {
-  d: (camera, size, only) => ({ pictures: { menu: rim(camera, size, 0, lay(700, 575), lay(545, 470), lay(338, 291), lay(0.36, 0.35)), ...(only ? {} : { page_11: rim(camera, size, 8, lay(800, 640), lay(670, 560), 0, 0.41) }) } }),
+  d: (camera, size, only) => {
+    const menu = rim(camera, size, 0, lay(700, 575), lay(545, 470), lay(338, 291), lay(0.36, 0.35)); if (only) return { pictures: { menu } };
+    const { pictures, places } = turning(camera, size, lay(700, 575), lay(545, 470), lay(0.36, 0.35));
+    return { pictures: { menu, ...pictures, page_11: rim(camera, size, 8, lay(800, 640), lay(670, 560), 0, 0.41) }, places };
+  },
   e: (camera, size, only) => {
     const s = size.half / 1.54, mid = size.top * 0.32, low = (x, y) => [0, 0, 0, y < 140 ? 1 - y / 140 : y > 300 ? clamp((y - 300) / 105) : 0];
     const cam = whole(camera, lookAt(-90, 2, 10 * s, [size.front, mid, 0]), W / 2, 400, lay(700, 640), 500), { picture: menu, drawn } = night(camera, cam, 0.6, MAT.HEADLIGHT_GLASS, low);

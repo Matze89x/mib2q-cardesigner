@@ -1,5 +1,5 @@
 {
- "version": "v1.9-beta25",
+ "version": "v1.9-beta26",
  "files": [
   [
    "data/wheels.json",
@@ -20,6 +20,10 @@
   [
    "data/sport/AU276-s.json",
    "a4carmenu/web/data/sport/AU276-s.json"
+  ],
+  [
+   "data/sport/AU370-rs.json",
+   "a4carmenu/web/data/sport/AU370-rs.json"
   ],
   [
    "data/sport/AU370-s.json",

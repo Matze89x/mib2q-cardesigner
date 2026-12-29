@@ -1,6 +1,6 @@
 // The S5 (F5, 2016): Coupé, Sportback and Cabriolet have the same bumpers. Outlines [z, y] of one side, measured on photos of all from both ends.
 import { at } from './kit.mjs';
-import { barGrille, cutBody, front, plate, rail, rear, skin, sRear, within } from './pieces.mjs';
+import { barGrille, corner, cutBody, front, onBody, plate, rail, rear, seam, skin, sRear, within } from './pieces.mjs';
 import { round } from './logo.mjs';
 
 export const F5 = {
@@ -12,7 +12,7 @@ export const F5 = {
 };
 export function s5Front(C, K, F = F5) {
   const { tone, trim } = C, paint = C.paint(), { smooth } = front(C, F), b = trim(0.62); barGrille(C, K, F);
-  skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 8, 10, 11, 13], rows: 7, open: true });
+  const edges = skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 8, 10, 11, 13], rows: 7, open: true }); seam(C, K, F.outer.slice(1, 12));
   // the opening, dark all along the bottom
   const M = round([[1, 0.366], [0.64, 0.366], ...F.mouth.map((p) => p.slice(0, 2)), [1, 0.366]], 0.006, 2).slice(0, -1);
   K.well(M, (z, y) => smooth(z, y) + 0.03, { deep: 0.08, narrow: 0.97, wall: tone(0.05), back: tone(0.02) });
@@ -34,6 +34,8 @@ export function s5Front(C, K, F = F5) {
   for (const z of [0.08, 0.24, 0.4, 0.55]) plate(C, K, [[z - 0.004, 0.43, 0.04], [z + 0.004, 0.43, 0.04], [z + 0.004, 0.36, 0.04], [z - 0.004, 0.36, 0.04]], tone(0.1), { n: [-1, -0.3, 0] });
   const zs = [0, 0.15, 0.3, 0.45, 0.55, 0.62, 0.65, 0.68, 0.75, 0.85, 1, 1.1, 1.18, 1.23, 1.262, 1.3], up = [[0, 0.367], [0.5, 0.363], [0.64, 0.366], [1, 0.372], [1.2, 0.38], [1.262, 0.374], [1.3, 0.362]], edge = [[0, 0.342], [0.5, 0.343], [0.62, 0.339], [0.68, 0.323], [1, 0.33], [1.18, 0.35], [1.262, 0.36], [1.3, 0.35]], out = [[0, 0.036], [0.55, 0.036], [0.68, 0.05], [1.1, 0.046], [1.2, 0.028], [1.262, -0.002], [1.3, -0.002]], low = [[0, 0.312], [0.62, 0.31], [1, 0.304], [1.262, 0.312], [1.3, 0.318]];
   const X = (z, y, d) => { const a = smooth(z, y) - d; if (z < 1.24) return a; const h = C.hit(z, Math.max(y, 0.3), true); return h ? h.x - 0.001 : a; }, row = (t, d) => zs.map((z) => [X(z, at(t, z), d(at(out, z))), at(t, z), z]);
+  // round the corner to the wheel
+  { const z = 1.3, e = (y, o) => [X(z, y, o), y, z]; corner(C, K, [...edges[3][0], e(at(edge, z), -0.002), e(at(edge, z) - 0.012, -0.005), e(at(low, z), -0.0004)], { low: 0.318 }); }
   K.sheet(338, [row(up, () => -0.075), row(up, () => -0.002)], tone(0.04), { flat: () => [-0.3, 0.4, 0] }); K.sheet(336, [row(up, () => -0.004), row(edge, (o) => o - 0.006), row(edge, (o) => o)], paint, { face: -1 });
   K.sheet(336, [row(edge, (o) => o), row(edge.map(([z, y], i) => [z, y - (i === 6 ? 0.004 : 0.012)]), (o) => o - 0.003)], paint, { face: -1 }); K.sheet(336, [row(edge.map(([z, y], i) => [z, y - (i === 6 ? 0.004 : 0.012)]), (o) => o - 0.003), row(low, (o) => o * 0.2)], C.paint(0.2), { face: -1, flat: (m) => [-0.4, -0.9, 0.15 * m] }); K.sheet(338, [row(low, (o) => o * 0.2), row(low, () => -0.3)], tone(0.02), { flat: () => [0, -1, 0] });
 }
@@ -45,9 +47,9 @@ export const HULL5 = { zs: [0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.05, 1.1, 
 /** dx: how much longer the body is at the rear */
 export function s5(dx = 0) {
   return (C, K, { onLid, inGrille }) => {
-    s5Front(C, K); sRear(C, K, { ...R5, hull: rear(C, { ...HULL5, x: HULL5.x.map((v) => v + dx) }) }); onLid(C, K, ['S5', 0.73, 1.087, 0.056]); inGrille(C, K, ['S5', -0.527, 0.803, 0.036], (z, y) => at(F5.gx, y) + F5.curve * z * z);
+    s5Front(C, K); sRear(C, K, { ...R5, hull: onBody(C, rear(C, { ...HULL5, x: HULL5.x.map((v) => v + dx) }), 0.95, 1.07) }); onLid(C, K, ['S5', 0.73, 1.087, 0.056]); inGrille(C, K, ['S5', -0.527, 0.803, 0.036], (z, y) => at(F5.gx, y) + F5.curve * z * z);
     return {
-      cuts: [...cutBody([[0, 0.485], [0.6, 0.485], ...F5.outer.slice(1).map((p) => p.slice(0, 2)), [1.36, 0.35], [1.36, 0.2], [0, 0.2]], [-4, -2.6]), ...cutBody([...R5.top, [1.16, 0.2], [0, 0.2]].map(([z, y]) => [z, y - 0.003]), [2.6, 4])],
+      cuts: [...cutBody([[0, 0.485], [0.6, 0.485], ...F5.outer.slice(1, 12).map((p) => p.slice(0, 2)), [1.42, 0.5], [1.42, 0.2], [0, 0.2]], [-4, -2.6]), ...cutBody([...R5.top, [1.16, 0.2], [0, 0.2]].map(([z, y]) => [z, y - 0.003]), [2.6, 4])],
       gone: (mat, c, v) => { const z = Math.abs(c[2]), y = c[1], x = c[0], dark = mat === 337 || mat === 338;
         if (mat === 335 && ((x > 2.9 && v.every((p) => p[1] > 1.05 && p[1] < 1.17 && Math.abs(p[2]) > 0.5 && Math.abs(p[2]) < 0.8)) || (x < -2.7 && z > 0.68 && y < 0.6))) return true;
         return dark && ((x < -2.7 && ((z < 0.7 && y < 1.02) || y < 0.72)) || (x > 2.6 && y < 0.62) || (x > 2.1 && z < 1.05 && y < 0.5)); },

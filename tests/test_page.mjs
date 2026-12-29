@@ -138,7 +138,7 @@ async function page() {
   // the other cars have their own sizes, tints and choices
   const names = () => p.$$eval('#bumpers button', (l) => l.filter((b) => !b.hidden).map((b) => b.textContent).join());
   check('A4: its four bumpers', await names() === 'Standard,S line,S4,RS4', await names());
-  for (const [id, size, tint, kinds] of [['AU736', '22″', '0.6', 'Standard,SQ7'], ['AU494', '20″', '0.3', 'Standard,S5,RS5'], ['AU276', '19″', '0.6', 'Standard,SQ2'], ['AU496', '20″', '0.6', ''], ['AU371', '18″', '0', 'Standard,S3,RS3'], ['AU370', '18″', '0', 'Standard,S3']]) {
+  for (const [id, size, tint, kinds] of [['AU736', '22″', '0.6', 'Standard,SQ7'], ['AU494', '20″', '0.3', 'Standard,S5,RS5'], ['AU276', '19″', '0.6', 'Standard,SQ2'], ['AU496', '20″', '0.6', ''], ['AU371', '18″', '0', 'Standard,S3,RS3'], ['AU370', '18″', '0', 'Standard,S3,RS3']]) {
     await p.select('#model', id); await p.ready();
     check(`${id}: its own choices`, await p.text('rimOut') === size && await p.$eval('#windowTint', (e) => e.min) === tint && (kinds ? await names() === kinds : await p.$eval('#bumpersField', (e) => e.hidden)), `${await p.text('rimOut')} ${await names()}`);
   }

@@ -1,6 +1,6 @@
 // The SQ5 (FY, 2017). Outlines [z, y] of one side, measured on photos from front and rear. The plastic round the car is painted on it.
 import { at, norm } from './kit.mjs';
-import { barGrille, cutBody, front, liner, plate, rail, rear, skin, triangles as triPieces, within } from './pieces.mjs';
+import { barGrille, corner, cutBody, front, liner, plate, rail, rear, seam, skin, triangles as triPieces, within } from './pieces.mjs';
 import { round } from './logo.mjs';
 
 export const FQ5 = {
@@ -16,7 +16,7 @@ const closed = (O, r) => { const m = [(O[0][0] + O.at(-1)[0]) / 2, (O[0][1] + O.
 
 function sq5Front(C, K, F = FQ5) {
   const { tone, trim } = C, paint = C.paint(), { smooth } = front(C, F), silver = trim(0.66); barGrille(C, K, F);
-  skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 3, 7, 10, 12, 13], rows: 6 });
+  seam(C, K, F.outer.slice(0, 10)); skin(C, K, F.outer, F.mouth, paint, { sharp: [0, 3, 7, 10, 12, 13], rows: 6 });
   const M = closed(F.mouth, 0.008), X = (z, y) => smooth(z, y) + 0.012;
   K.well(M, X, { deep: 0.1, narrow: 0.97, rim: tone(0.1), wall: tone(0.06), back: tone(0.02) });
   plate(C, K, [[1.142, 0.87, 0.04], [1.345, 0.87, 0.04], [1.36, 0.72, 0.034], [1.142, 0.72, 0.04]], tone(0.055), { n: [-1, -0.2, 0], thick: 0.04, mat: 338 });
@@ -30,8 +30,9 @@ function sq5Front(C, K, F = FQ5) {
   // the silver blade right across, and the painted apron below it
   const U = [[0, 0.566, -0.03], [0.36, 0.558, -0.03], [0.6, 0.555, -0.03], [0.8, 0.553, -0.03], [0.93, 0.559, -0.028], [1.238, 0.559, -0.028], [1.395, 0.584, -0.006]], L = [[0, 0.513, -0.036], [0.36, 0.512, -0.036], [0.6, 0.511, -0.036], [0.8, 0.515, -0.036], [0.93, 0.514, -0.034], [1.236, 0.519, -0.034], [1.352, 0.526, -0.012]];
   skin(C, K, U, L, trim(0.62), { open: true, rows: 2 }); rail(C, K, U, [[0.024, 0.04], [0, 0]], trim(0.78), { n: 40 }); rail(C, K, L, [[0, 0], [-0.004, 0.03]], trim(0.25), { n: 40, flat: () => [0, -1, 0] });
-  const A = L.map(([z, y, d]) => [z, y - 0.003, d + 0.02]); A[6] = [1.36, 0.59, 0.006]; skin(C, K, A, [[0, 0.457, 0.03], [0.36, 0.452, 0.03], [0.6, 0.444, 0.03], [0.8, 0.436, 0.03], [0.93, 0.431, 0.03], [1.236, 0.42, 0.07], [1.36, 0.45, 0.14]], paint, { open: true, rows: 3 });
-  rail(C, K, [[0, 0.457], [0.36, 0.452], [0.6, 0.444], [0.93, 0.431], [1.236, 0.42, 0.04], [1.36, 0.45, 0.11]], [[0, 0.03], [0.01, 0.5]], tone(0.02), { n: 20, mat: 338, flat: () => [0, -1, 0] });
+  const A = L.map(([z, y, d]) => [z, y - 0.003, d + 0.02]); A[6] = [1.36, 0.59, 0.006]; const apron = skin(C, K, A, [[0, 0.457, 0.03], [0.36, 0.452, 0.03], [0.6, 0.444, 0.03], [0.8, 0.436, 0.03], [0.93, 0.431, 0.03], [1.236, 0.42, 0.05], [1.36, 0.43, 0.06]], paint, { open: true, rows: 3 });
+  corner(C, K, apron.at(-1).map((r) => r.at(-1)), { low: 0.44, keep: [0.58, 0.25] });
+  rail(C, K, [[0, 0.457], [0.36, 0.452], [0.6, 0.444], [0.93, 0.431], [1.236, 0.42, 0.02], [1.36, 0.43, 0.03]], [[0, 0.03], [0.01, 0.5]], tone(0.02), { n: 20, mat: 338, flat: () => [0, -1, 0] });
 }
 function sq5Rear(C, K, hull) {
   const { tone, trim } = C, paint = C.paint(), face = [trim(0.7), trim(0.62), trim(0.34)], X = (z, y) => hull(z, y) + 0.012;
@@ -56,10 +57,10 @@ function sq5Rear(C, K, hull) {
 
 export function sq5() {
   return (C, K, { onLid, inGrille }) => {
-    const hull = rear(C, RQ5); liner(C, K, [-2.538, 0.62], 0.835, [130, 188], [0.6, 1.425]); sq5Front(C, K); sq5Rear(C, K, hull); onLid(C, K, ['SQ5', 1.017, 1.302, 0.058]); inGrille(C, K, ['SQ5', -0.592, 1.112, 0.04], (z, y) => at(FQ5.gx, y) + FQ5.curve * z * z);
+    const hull = rear(C, RQ5); liner(C, K, [-2.538, 0.62], 0.76, [130, 188], [0.6, 1.425]); sq5Front(C, K); sq5Rear(C, K, hull); onLid(C, K, ['SQ5', 1.017, 1.302, 0.058]); inGrille(C, K, ['SQ5', -0.592, 1.112, 0.04], (z, y) => at(FQ5.gx, y) + FQ5.curve * z * z);
     const out = FQ5.outer.slice(0, 11).map((p) => p.slice(0, 2));
     return {
-      cuts: [...cutBody([[0, 0.686], [0.69, 0.692], ...out, [1.345, 0.59], [1.345, 0.2], [0, 0.2]].filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.016), [-4.2, -2.9]), ...cutBody([[0, 0.2], [1.345, 0.2], [1.345, 0.595], [1.42, 0.62], [1.42, 1.1], [0, 1.1]], [-4.2, -3.3], 337), ...cutBody([[0, 0.868], [0.7, 0.868], [1.27, 0.862], [1.27, 0.3], [0, 0.3]], [2.5, 4])],
+      cuts: [...cutBody([[0, 0.686], [0.69, 0.692], ...out, [1.345, 0.59], [1.345, 0.2], [0, 0.2]].filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 0.016), [-4.2, -2.9]), ...cutBody([[0, 0.2], [1.345, 0.2], [1.345, 0.595], [1.42, 0.62], [1.42, 1.1], [0, 1.1]], [-4.2, -3.3], 337), ...[336, 337].flatMap((m) => cutBody([[1.34, 0.584], [1.55, 0.584], [1.55, 0.2], [1.34, 0.2]], [-4.2, -3.25], m)), ...cutBody([[0, 0.868], [0.7, 0.868], [1.27, 0.862], [1.27, 0.3], [0, 0.3]], [2.5, 4])],
       gone: (mat, c, v) => { const z = Math.abs(c[2]), y = c[1], x = c[0];
         if (mat === 335 && x > 3.2 && y > 1.27 && y < 1.38 && z > 0.8 && z < 1.05) return true;
         if (mat === 351 || (mat === 361 && Math.abs(x) > 2)) return true;
