@@ -15,8 +15,8 @@ public class OwnStatusbarRendererHigh extends StatusbarRendererHigh {
         } catch (Throwable t) { OwnTheme.fail("status", t); }
     }
     private void plates() { super.applyVisibility(!OwnTheme.on()); }
-    /** another design was chosen */
-    public static void again() { try { if (last != null && last.words != null && last.node != null && last.node.isValid()) last.plates(); } catch (Throwable t) { OwnTheme.fail("status", t); } }
+    /** another design was chosen on the page top */
+    public static void again(AbstractWidget top) { try { if (last != null && last.words != null && last.node != null && last.node.isValid()) last.plates(); OwnSplitGlassplateRendererHigh.again(); if (last != null) OwnGlassplateRendererHigh.dials(top, last.getEALManager()); } catch (Throwable t) { OwnTheme.fail("status", t); } }
     protected void applyVisibility(boolean b) { super.applyVisibility(b && !OwnTheme.on()); if (words != null) words.setVisible(b); }
     public void prepareRedrawContextForChildren(RedrawContext rc, AbstractWidget w) { super.prepareRedrawContextForChildren(rc, w); if (words != null) ((RedrawContextHigh) rc).parentNode = words; }
     public void disconnect() { if (last == this) last = null; if (words != null && getEALManager() != null) getEALManager().destroy(words); words = null; super.disconnect(); }

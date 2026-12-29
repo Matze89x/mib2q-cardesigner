@@ -8,7 +8,7 @@ public final class OwnTheme {
     /** the words of the entry in the settings, the same in every language */
     public static final String[] WORDS = { "Audi", "Front", "Silhouette", "Horizon", "Wheel", "Night", "Letters", "Strips", "Stage", "Halo", "Scan", "Tunnel", "Above" };
     public static final int FRONT = 1, LINE = 2, ROAD = 3, WHEEL = 4, NIGHT = 5, LETTERS = 6, STRIPS = 7, STAGE = 8, HALO = 9, SCAN = 10, TUNNEL = 11, ABOVE = 12;
-    /** in this order the entry in the settings goes through them; the numbers stay, the choice is kept as one */
+    /** in this order the list in the settings has them; the numbers stay, the choice is kept as one */
     private static final int[] ORDER = { 0, HALO, SCAN, TUNNEL, ABOVE, FRONT, LINE, ROAD, WHEEL, NIGHT, LETTERS, STRIPS, STAGE };
     /** a design is only there if its pictures are */
     private static boolean there(int t) { return t == 0 || new File(DIR + NAMES[t] + "_menu.png").exists(); }
@@ -40,7 +40,8 @@ public final class OwnTheme {
     static boolean silent; public static boolean silent() { return silent; }
     public static boolean on() { return now() > 0; }
     public static synchronized void choose(int t) { theme = t < 0 || t >= NAMES.length ? 0 : t; chosen = theme; say("theme " + NAMES[theme]); keep(theme, 0); }
-    public static void next() { int k = 0; while (ORDER[k] != now()) k++; do k = (k + 1) % ORDER.length; while (!there(ORDER[k])); choose(ORDER[k]); }
+    /** the designs that are there, in the order of the list */
+    public static int[] all() { int n = 0; int[] a = new int[ORDER.length]; for (int i = 0; i < ORDER.length; i++) if (there(ORDER[i])) a[n++] = ORDER[i]; int[] r = new int[n]; System.arraycopy(a, 0, r, 0, n); return r; }
     public static String word() { return WORDS[now()]; }
     /** first beside the file, then in its place, so that a cut in between leaves the old one */
     private static void keep(int which, int starts) {

@@ -54,7 +54,7 @@ public class OwnRows {
         }
         count = n; active = menu.getSelectedIndex() == null ? -1 : menu.getFlatIndex(menu.getSelectedIndex()); Object w = seen.get(new Integer(focus)); if (text.get(new Integer(focus)) == null) { late = w == null; return false; } if (w == null) return true; // its name is known, its value comes with it
         if (w instanceof TouchController) { more = ((TouchController) w).getInfoText(); if (more != null && more.trim().length() == 0) more = null; return true; }
-        if (w instanceof OwnThemeItem) { more = OwnLights.told(); return true; }
+        if (w instanceof OwnThemeItem) { more = ((OwnThemeItem) w).opens() ? OwnLights.told() : null; return true; }
         first = text.get(new Integer(focus)); int part = menu.getInitContext().getScreenID() / 100000;
         if ((part == 1 || part == 2) && w instanceof MenuItemController && !labels((AbstractWidgetController) w, 0).isEmpty()) { below((AbstractWidgetController) w, part == 1); return true; }
         return value((AbstractWidgetController) w);

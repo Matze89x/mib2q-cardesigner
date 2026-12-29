@@ -2,7 +2,7 @@ package de.esolutions.hmi.widgets.audi.evo.high.widgets;
 import de.esolutions.hmi.widgets.audi.base.*;
 import de.esolutions.hmi.widgets.audi.base.eal.*;
 import de.esolutions.hmi.widgets.audi.evo.high.RedrawContextHigh;
-import de.esolutions.hmi.widgets.audi.evo.widgets.GlassplateController;
+import de.esolutions.hmi.widgets.audi.evo.widgets.*;
 /** The frame round every page's lists: gone. The lists, which the MMI draws into a picture for its glass, are shown as they are, on a soft shade.
  *  While the MMI listens to a voice (numbers beside the lines) its own frame stays. */
 public class OwnGlassplateRendererHigh extends GlassplateRendererHigh {
@@ -25,6 +25,13 @@ public class OwnGlassplateRendererHigh extends GlassplateRendererHigh {
         int id = m.getBackgroundImageID(); if (id == -1) return;
         m.setBackgroundImageID(-1); m.updateBackgroundImageNode(this); forget((LRUTextureCache) m.getCache(0), id);
         m.setBackgroundImageID(id); m.updateBackgroundImageNode(this); OwnTheme.say("background " + id);
+    }
+    /** the dial beside some lists: the page keeps the picture that it was made with */
+    private static final Integer DIAL = new Integer(464);
+    static void dials(AbstractWidget w, EALManager m) throws Exception {
+        Object r = w instanceof IconController ? ((IconController) w).getRenderer() : null, d = r instanceof IconRendererHigh ? OwnHook.get(r, "displayData") : null;
+        if (d != null && DIAL.equals(((TextureDescription) d).getCacheKey())) { forget((LRUTextureCache) ((TextureDescription) d).getCache(), DIAL.intValue()); OwnHook.field(r.getClass(), "displayData").set(r, null); OwnTheme.say("dial anew"); }
+        java.util.List l = w.getChildren(); if (l != null) for (int i = 0; i < l.size(); i++) if (l.get(i) instanceof AbstractWidget) dials((AbstractWidget) l.get(i), m);
     }
     private static void forget(LRUTextureCache c, int id) {
         try {
