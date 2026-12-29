@@ -341,6 +341,20 @@ restart_mmi() {
     fi
 }
 
+# What the car said about its lamps (test versions write it down): from the MMI's own memory onto the card. The menus may be writing just
+# now: they get a new file, and one that could not be copied waits for the next time.
+lamps_out() {
+    lo=$OWNKEEP/own_lights.txt
+    for lt in 1 2; do
+        [ -f "$lo" ] || [ -f "$lo.out" ] || return 0
+        [ -n "${A4_LSD:-}" ] || mount -uw /mnt/persist 2>/dev/null
+        [ -f "$lo.out" ] || mv "$lo" "$lo.out" 2>/dev/null || return 0
+        ( cat "$lo.out" >> "$CARD/a4carmenu_lights.txt" ) 2>/dev/null || return 0
+        rm -f "$lo.out"; flush; say "what the car said about its lamps: a4carmenu_lights.txt on the card"
+        [ ! -f "$lo.out" ] || return 0
+    done
+}
+
 BK=$CARD/a4carmenu_backup
 STAT=$CARD/a4carmenu_status.txt         # MODE wifi: which file is Audi's and which is ours, for the Tools page
 [ "$MODE" = wifi ] && [ -z "$GO" ] && ( : > "$STAT" ) 2>/dev/null
@@ -525,6 +539,7 @@ if [ "$MODE" = wifi ]; then
         stat "MENU $b"
     fi
     cp "$STAT" "$L/status.txt" 2>/dev/null; rm -f "$STAT"
+    lamps_out       # for the Tools page, without installing anything
     # screenshots for the Tools page, beside the server; it ends when shots.on is gone
     if [ -f "$PKG/web/shots.sh" ]; then
         echo $$ > "$L/shots.on"
@@ -733,10 +748,7 @@ own_on() {
     mv -f "$OWNJAR.new" "$OWNJAR" 2>/dev/null; flush
     [ "$(sha "$OWNJAR")" = "$want" ] || { own_off; flush; ERR="own_menus.jar did not verify in its place"; return 1; }
 }
-if [ -f "$OWNKEEP/own_lights.txt" ] && ( cat "$OWNKEEP/own_lights.txt" >> "$CARD/a4carmenu_lights.txt" ) 2>/dev/null; then
-    [ -n "${A4_LSD:-}" ] || mount -uw /mnt/persist 2>/dev/null
-    rm -f "$OWNKEEP/own_lights.txt"; say "what the car said about its lamps: a4carmenu_lights.txt on the card"
-fi
+lamps_out
 OWN=
 if [ "$MODE" = install ] && [ -n "$OWNSHA" ]; then
     [ -n "${A4_LSD:-}" ] || mount -uw /mnt/persist 2>/dev/null

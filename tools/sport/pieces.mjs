@@ -95,7 +95,7 @@ export function sRear(C, K, R) {
   // the panel, its middle deeper towards the bottom
   const pan = (z, y) => X(z, y) - 0.012 - 0.1 * Math.max(0, L[0][1] - y), z0 = Math.min(...R.open.map((p) => p[0])), deep = (z, y) => pan(z, y) - (R.dip ?? 0.4) * Math.max(0, L[0][1] - 0.02 - y) * (1 - fade(z0 - 0.07, z0, z)), O = round([R.open[0], ...R.open, R.open.at(-1)].slice(1, -1), 0.045, 4), P = (v) => (R.silver ? trim(v) : tone(v));
   { const rows = [0, 0.08, 0.1, 0.35, 0.65, 1], got = K.sheet(336, rows.map((k, j) => L.map((b) => { const y = b[1] + (bot(b[0]) - b[1]) * k; return [deep(b[0], y) - (j ? 0 : 0.004), y, b[0]]; })), (j) => (j < 1 ? tone(0.05) : P(t.panel * [0, 1.4, 1.1, 1, 0.88, 0.75][j]))); K.cut([got[0]], O); K.cut([got[1]], O.map(([z, y]) => [-z, y])); }
-  K.sheet(338, [L.map((b) => [deep(b[0], bot(b[0])), bot(b[0]), b[0]]), L.map((b) => [deep(b[0], bot(b[0])) - 0.3, bot(b[0]) + 0.012, b[0]])], tone(0.02), { flat: () => [0, -1, 0] });
+  K.sheet(338, [L.map((b) => [deep(b[0], bot(b[0])), bot(b[0]), b[0]]), L.map((b) => [deep(b[0], bot(b[0])) - 0.3, bot(b[0]) + 0.012, b[0]])], tone(0.02), { flat: () => [0.3, -0.95, 0] });
   const mid = R.open.reduce((s, p) => s + p[0] / R.open.length, 0), ym = R.pipes[0][1];
   { const Q = O.map(([z, y]) => [z, Math.max(y, bot(z))]), ring = (k, d) => Q.map(([z, y]) => [pan(z, y) + d, y > bot(z) + 1e-6 ? ym + (y - ym) * k : y, mid + (z - mid) * k]); K.sheet(336, [ring(1.006, 0.001), ring(0.975, -0.012)], P(Math.max(0.2, t.panel * 1.3))); K.sheet(338, [ring(0.975, -0.012), ring(0.95, -0.14)], tone(0.03)); K.sheet(338, [ring(0.96, -0.14), Q.map(() => [pan(mid, ym) - 0.15, bot(mid) - 0.004, mid])], tone(0), { flat: () => [0.3, -0.95, 0] }); }
   // a honeycomb band in the panel, right below the trim

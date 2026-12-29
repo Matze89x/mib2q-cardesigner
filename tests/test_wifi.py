@@ -318,6 +318,14 @@ open(T + '/custom3.sh', 'w').write(src)
 shutil.copy(T + '/custom3.sh', T + '/card/mod/custom3.sh')
 r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)
 check('installer: an A3 next to A4 files of another version', 'PIN' in r.stdout and 'FAILED' not in r.stdout and os.path.exists(T + '/card/a4carmenu_backup/MEKKA_COMPASS_AU370.kzb') and open(unit3 + '/OPS_AU492.kzb').read() == 'another version', r.stdout[-600:] + r.stderr)
+# what the car said about its lamps comes onto the card when the Wi-Fi card starts, without an install; one that was left over comes first
+keep = T + '/persist3'
+os.makedirs(keep)
+open(keep + '/own_lights.txt.out', 'w').write('older\n')
+open(keep + '/own_lights.txt', 'w').write('newer\n')
+r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3, A4_LSD=T + '/lsd3', A4_OWNKEEP=keep), capture_output=True, text=True)
+check("installer: the lamps' record without an install", 'PIN' in r.stdout and open(T + '/card/a4carmenu_lights.txt').read() == 'older\nnewer\n' and os.listdir(keep) == [], r.stdout[-600:] + r.stderr)
+os.remove(T + '/card/a4carmenu_lights.txt')
 # the same unit in backup mode: only the A3's are looked at, so it ends well and does not call the A4's a failure
 open(T + '/card/mod/a4carmenu/MODE', 'w').write('backup\n')
 r = subprocess.run([SHELL, T + '/card/mod/custom3.sh'], env=dict(env, A4_TDIR=unit3), capture_output=True, text=True)

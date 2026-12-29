@@ -25,7 +25,7 @@ export function s3Rear(C, K, R0=S3R){ const {tone,trim}=C, paint=C.paintAt(2.75,
  const O=round([R.open[0],...R.open,R.open.at(-1)].slice(1,-1),.045,4);
  { const rows=[0,.09,.10,.35,.65,1], got=sheet(336,rows.map(t=>line((a,b)=>{const y=b[1]+(R.bottom-b[1])*t;return [pan(b[0],y)-(t===0?.004:0),y,b[0]];})),(j)=>tone([.05,.20,.15,.13,.115,.10][j]));
    K.cut([got[0]],O); K.cut([got[1]],O.map(([z,y])=>[-z,y])); }
- sheet(338,[line((a,b)=>[pan(b[0],R.bottom),R.bottom,b[0]]),line((a,b)=>[pan(b[0],R.bottom)-.30,R.bottom+.012,b[0]])],tone(.02),()=>[0,-1,0]);
+ sheet(338,[line((a,b)=>[pan(b[0],R.bottom),R.bottom,b[0]]),line((a,b)=>[pan(b[0],R.bottom)-.30,R.bottom+.012,b[0]])],tone(.02),()=>[.3,-.95,0]);
  // the openings, open at the bottom: an edge, walls, dark behind
  { const P=O.map(([z,y])=>[z,Math.max(y,R.bottom)]), c=.742, ring=(k,d)=>P.map(([z,y])=>[pan0(z,y)+d,y>R.bottom?.44+(y-.44)*k:y,c+(z-c)*k]); sheet(336,[ring(1.004,.001),ring(.975,-.010)],tone(.24)); sheet(338,[ring(.975,-.010),ring(.95,-.13)],tone(.03)); sheet(338,[ring(.96,-.13),P.map(()=>[pan0(c,.44)-.14,R.bottom-.004,c])],tone(.0),()=>[.3,-.95,0]); }
  for(const [zc,yc] of R.pipes) for(const s of [1,-1]){ const m=36,[rz,ry]=R.r,xf=pan0(zc,yc)-.004,sl=-.10*s; let q;

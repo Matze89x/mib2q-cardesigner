@@ -74,7 +74,7 @@ export function rs3Rear(C, K, D = {}) {
   // the panel with an opening for each pipe; its middle lies far in
   const pan = (z, y) => hull(z, y) - 0.012 - 0.1 * Math.max(0, R.y0 - y), deep = (z, y) => pan(z, y) - 0.9 * Math.max(0, R.deep[0] - y) * (1 - fade(R.deep[1], R.deep[2], z)), O = round([R.open[0], ...R.open, R.open.at(-1)].slice(1, -1), 0.03, 3);
   { const rows = [0, 0.12, 0.3, 0.55, 0.8, 1], got = K.sheet(336, rows.map((t) => L.map((b) => { const y = b[1] + (bot(b[0]) - b[1]) * t; return [deep(b[0], y), y, b[0]]; })), (j) => tone([0.03, 0.08, 0.085, 0.08, 0.075, 0.07][j])); K.cut([got[0]], O); K.cut([got[1]], O.map(([z, y]) => [-z, y])); }
-  K.sheet(338, [L.map((b) => [deep(b[0], bot(b[0])), bot(b[0]), b[0]]), L.map((b) => [deep(b[0], bot(b[0])) - 0.3, bot(b[0]) + 0.012, b[0]])], tone(0.02), { flat: () => [0, -1, 0] });
+  K.sheet(338, [L.map((b) => [deep(b[0], bot(b[0])), bot(b[0]), b[0]]), L.map((b) => [deep(b[0], bot(b[0])) - 0.3, bot(b[0]) + 0.012, b[0]])], tone(0.02), { flat: () => [0.3, -0.95, 0] });
   { const P = O.map(([z, y]) => [z, Math.max(y, bot(z))]), [c, cy] = R.mid, ring = (k, d) => P.map(([z, y]) => [pan(z, y) + d, y > bot(z) + 1e-6 ? cy + (y - cy) * k : y, c + (z - c) * k]); K.sheet(336, [ring(1.004, 0.001), ring(0.97, -0.012)], tone(0.14)); K.sheet(338, [ring(0.97, -0.012), ring(0.93, -0.14)], tone(0.03)); K.sheet(338, [ring(0.95, -0.14), P.map(() => [pan(c, cy) - 0.15, bot(c) - 0.004, c])], tone(0), { flat: () => [0.3, -0.95, 0] }); }
   K.pipe({ ...R.pipe, x: pan(...R.pipe.at) + 0.015, slant: -0.12, long: 0.16, tone, rim: 0.62, body: 0.12, wide: 0.07 });
   // the fins: broad, they get narrower downwards

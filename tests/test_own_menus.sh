@@ -49,7 +49,7 @@ check "the design chosen in the MMI stays, the count begins again" "$(tr '\n' ' 
 printf 'theme=12\n' > "$T/persist/own_theme.txt"; run install >/dev/null; check "the newest design stays too" "$(tr '\n' ' ' < "$T/persist/own_theme.txt")" "theme=12 starts=0 "
 printf 'theme=13\n' > "$T/persist/own_theme.txt"; check "a broken choice rc" "$(run install)" 0; check "a broken choice goes" "$(cat "$PICS/own.txt") $(ls "$T/persist")" "theme=3 "
 echo "1 lamp" > "$T/persist/own_lights.txt"; : > "$T/card/mod/a4carmenu/LIGHTS"
-check "install again rc" "$(run install)" 0; check "lamps' record on the card" "$(cat "$T/card/a4carmenu_lights.txt")" "1 lamp"; check "recording on" "$(ls "$PICS/record.txt" 2>/dev/null)" "$PICS/record.txt"
+check "install again rc" "$(run install)" 0; check "lamps' record on the card" "$(cat "$T/card/a4carmenu_lights.txt") $(ls "$T/persist" | grep -c lights)" "1 lamp 0"; check "recording on" "$(ls "$PICS/record.txt" 2>/dev/null)" "$PICS/record.txt"
 use "$T/none"; check "a look without them rc" "$(run install)" 0; check "a look without them: gone" "$(gone)" yes
 use "$T/one"; run install >/dev/null; check "back again" "$(there)" yes
 check "restore rc" "$(run restore)" 0; check "restore: gone" "$(gone) $(ls "$T/persist")" "yes "; check "restore twice rc" "$(run restore)" 0
