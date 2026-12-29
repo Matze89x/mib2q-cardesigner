@@ -132,7 +132,7 @@
 
     <div class="field" id="bumpersField"><div class="label"><span>Bumpers</span></div>
       <div class="seg" id="bumpers">
-        <button data-v="a4">Standard</button><button data-v="sline">S line</button><button data-v="rs4">RS4</button>
+        <button data-v="a4">Standard</button><button data-v="sline">S line</button><button data-v="s">S</button><button data-v="rs4">RS4</button><button data-v="rs">RS</button>
       </div>
       <p class="hint" id="bumpersHint"></p></div>
 
@@ -199,7 +199,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'render', 'rims', 'sha256', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'render', 'rims', 'sha256', 'sport', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/menus.pack', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

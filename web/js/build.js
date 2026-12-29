@@ -9,7 +9,8 @@ import { bootLook, packAnimation } from './boot.js';
 import { carPicture, cpuCamera, viewsFor, menuView } from './carpics.js';
 import { boxMask, clamp01, gaussianBlur, greyOf, maxFilter, polyBox, polyMask, smooth, uvMask } from './raster.js';
 import { carPages, retouchPictures } from './pages.js';
-import { BUMPERS, otherBumpers } from './bumpers.js';
+import { BUMPERS, bumperName, otherBumpers } from './bumpers.js';
+import { sporty } from './sport.js';
 import { cleanBody } from './clean.js';
 import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
@@ -26,7 +27,7 @@ export const DEFAULTS = {
   mirrorColour: '#8a0f12',
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimSize: 20,             // inches, see rimSize in wheels.js
-  bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4', see bumpers.js
+  bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4' | 's' | 'rs', see bumpers.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
   light: 'audi',           // (not offered on the page) the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
@@ -43,10 +44,10 @@ const sameRim = (a, b) => { const design = (id) => ({ AU491: 'AU492', AU496: 'AU
 /** Audi's rims that this car can have besides its own: [key, ...] */
 export const rimsFor = (model) => Object.keys(RIMS).filter((k) => !sameRim(model.id, RIMS[k].car) && (model.front || k !== 'rA5'));
 
-/** the options as far as this car has them: bumpers and the A5's rims only for the A4, rim sizes, boot animation */
+/** the options as far as this car has them: bumpers, the A5's rims, rim sizes, boot animation */
 export function optionsFor(model, opts) {
   const o = { ...opts }, a4 = !model.front;                // the A4s' wheels are where the A5's fit
-  if (!model.bumpers) o.bumpers = 'a4';
+  if (!(model.kinds || (model.bumpers ? ['sline', 'rs4'] : [])).includes(o.bumpers)) o.bumpers = 'a4';
   if (!a4 && o.wheels === 'a5') o.wheels = 'rA5';
   if (a4 && o.wheels === 'rA5') o.wheels = 'a5';                       // there the tyre comes too
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
@@ -497,9 +498,13 @@ export function baseCar(audis, model, opts, donor, own) {
   const base = { ...made, bytes: resize(made.bytes, model, opts) };
   const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
   const like = (bytes) => { const car = new CarFile(bytes, model); madeFrom.set(car, audis); return car; };
-  if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') { const bytes = low(base.bytes); return { ...base, bytes, car: like(bytes) }; }
-  const car = like(base.bytes);
-  const { bytes: with_, atlas: px, region } = otherBumpers(base.bytes, model, base.atlas || car.image('ATLAS').img, atlasMasks(car), own[opts.bumpers]);
+  if (!BUMPERS[opts.bumpers] || opts.bumpers === 'a4') { const bytes = low(base.bytes); return { bytes, atlas: base.atlas, car: like(bytes) }; }
+  const car = like(base.bytes), img = base.atlas || car.image('ATLAS').img, parts = own[opts.bumpers], sport = own.sport?.[`${model.id}-${opts.bumpers}`];
+  if (!parts && !sport || model.sport?.[opts.bumpers] && !sport) throw new Error(`the ${bumperName(model, opts.bumpers)} parts for the ${model.label} are missing`);
+  let now = { bytes: base.bytes, atlas: img, region: atlasMasks(car) };
+  if (parts) now = otherBumpers(now.bytes, model, now.atlas, now.region, parts);
+  if (sport) now = sporty(now.bytes, model, now.atlas, now.region, sport);              // (the RS4's: only its lettering)
+  const { bytes: with_, atlas: px, region } = now;
   const bytes = low(with_), changed = new CarFile(bytes, model), regions = withBumpers.get(audis) || {};
   withBumpers.set(audis, regions);
   masksCache.set(changed, regions[opts.bumpers] ||= region);                 // always the same one: clean.js keeps what it made of the body by it
@@ -522,7 +527,7 @@ export function buildParts(model, opts, there) {
 /** the car menu file, modified (a new Uint8Array). base: from baseCar */
 export async function buildCarmenu(orig, model, opts, base, log = () => {}) {
   log(`${OWN[opts.wheels] || RIMS[opts.wheels]?.label || opts.wheels.toUpperCase()} wheels, ${rimSize(opts, model.rims)} inch, in the 3D model`);
-  if (opts.bumpers !== 'a4') log(`${BUMPERS[opts.bumpers]} bumpers in the 3D model`);
+  if (opts.bumpers !== 'a4') log(`${bumperName(model, opts.bumpers)} bumpers in the 3D model`);
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, model);
   const src = base.car;

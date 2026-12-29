@@ -1,5 +1,5 @@
 {
- "version": "v1.9-beta24",
+ "version": "v1.9-beta25",
  "files": [
   [
    "data/wheels.json",
@@ -16,6 +16,78 @@
   [
    "data/rs4.json",
    "a4carmenu/web/data/rs4.json"
+  ],
+  [
+   "data/sport/AU276-s.json",
+   "a4carmenu/web/data/sport/AU276-s.json"
+  ],
+  [
+   "data/sport/AU370-s.json",
+   "a4carmenu/web/data/sport/AU370-s.json"
+  ],
+  [
+   "data/sport/AU371-rs.json",
+   "a4carmenu/web/data/sport/AU371-rs.json"
+  ],
+  [
+   "data/sport/AU371-s.json",
+   "a4carmenu/web/data/sport/AU371-s.json"
+  ],
+  [
+   "data/sport/AU373-rs.json",
+   "a4carmenu/web/data/sport/AU373-rs.json"
+  ],
+  [
+   "data/sport/AU373-s.json",
+   "a4carmenu/web/data/sport/AU373-s.json"
+  ],
+  [
+   "data/sport/AU375-s.json",
+   "a4carmenu/web/data/sport/AU375-s.json"
+  ],
+  [
+   "data/sport/AU426-s.json",
+   "a4carmenu/web/data/sport/AU426-s.json"
+  ],
+  [
+   "data/sport/AU491-rs4.json",
+   "a4carmenu/web/data/sport/AU491-rs4.json"
+  ],
+  [
+   "data/sport/AU491-s.json",
+   "a4carmenu/web/data/sport/AU491-s.json"
+  ],
+  [
+   "data/sport/AU492-rs4.json",
+   "a4carmenu/web/data/sport/AU492-rs4.json"
+  ],
+  [
+   "data/sport/AU492-s.json",
+   "a4carmenu/web/data/sport/AU492-s.json"
+  ],
+  [
+   "data/sport/AU493-rs.json",
+   "a4carmenu/web/data/sport/AU493-rs.json"
+  ],
+  [
+   "data/sport/AU493-s.json",
+   "a4carmenu/web/data/sport/AU493-s.json"
+  ],
+  [
+   "data/sport/AU494-rs.json",
+   "a4carmenu/web/data/sport/AU494-rs.json"
+  ],
+  [
+   "data/sport/AU494-s.json",
+   "a4carmenu/web/data/sport/AU494-s.json"
+  ],
+  [
+   "data/sport/AU495-s.json",
+   "a4carmenu/web/data/sport/AU495-s.json"
+  ],
+  [
+   "data/sport/AU736-s.json",
+   "a4carmenu/web/data/sport/AU736-s.json"
   ],
   [
    "fonts/archivo.woff2",
@@ -116,6 +188,10 @@
   [
    "js/sha256.js",
    "a4carmenu/web/js/sha256.js"
+  ],
+  [
+   "js/sport.js",
+   "a4carmenu/web/js/sport.js"
   ],
   [
    "js/store.js",

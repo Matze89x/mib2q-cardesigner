@@ -32,6 +32,7 @@ const pack = ({ parts, design, screen }) => menusPack(parts, design, { ...unpack
 self.onmessage = async ({ data: m }) => {
   try {
     if (m.wheels) wheels = m.wheels;
+    if (m.sport) Object.assign(wheels.sport, m.sport);
     if (m.menus) fixed = m.menus;
     if (m.add) Object.assign(originals, m.add);
     if (m.hash) self.postMessage({ hashed: m.id, sha: await sha256(m.hash) });

@@ -35,7 +35,8 @@ export function viewScene(car, model, name, h = 0, low = 0) {
   if (low && LIFTED.includes(name)) {
     const { positions: p, count } = car.mesh('Exterior'), [, u, f] = rows, y = (v, a) => v[0] * a[0] + v[1] * a[1] + v[2] * a[2] + v[3];
     const up = low + car.rideHeight();                 // (looked up in the file: once)
-    for (let i = 0; i < count; i++) { const a = [p[3 * i], p[3 * i + 1] + up, p[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); }
+    const reach = (v, count, up) => { for (let i = 0; i < count; i++) { const a = [v[3 * i], v[3 * i + 1] + up, v[3 * i + 2]]; lift = Math.max(lift, my - (F * y(u, a)) / y(f, a) + 0.5 - h); } };
+    reach(p, count, up); if (model.wideTrack) { const t = car.mesh('Tires'); reach(t.positions, t.count, 0); }          // (an RS5's wheels stand further out)
   }
   return { R, t, C: C.flatMap(([r, u, b]) => (side ? [-u, r, b] : [r, u, b])), eye: EYE, F, cx: mx, cy: my - lift, lift,
     lights: car.lights('carMenu').map((l, i) => ({ ...l, pos: at(page.lights[i].pos), att: page.lights[i].att })),
@@ -50,14 +51,14 @@ export function menuView(car, model, low) {
   return { eye: back(eye.map((v, i) => v - t[i])), C: [0, 1, 2].flatMap((i) => axes.map((a) => a[i])), F, cx, cy, w, h, at: model.menuAt, alone: !!guideOf(model.id)?.alone };
 }
 
-// Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them: [scale, x, y]
-const SMALLER = { rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
+// Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them, the long RS5 Sportback in one: [scale, x, y]
+const SMALLER = { rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU493-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
 /** the model with the pictures' cameras for these bumpers */
 export function viewsFor(model, bumpers) {
-  const small = SMALLER[bumpers];
-  if (!small) return model;
+  const small = SMALLER[bumpers] || SMALLER[`${model.id}-${bumpers}`];
+  if (!small) return bumpers === 'rs' ? { ...model, wideTrack: true } : model;
   const views = Object.fromEntries(Object.entries(model.views).map(([n, v]) => { const [k, x, y] = small[n] || [1, 0, 0]; return [n, { ...v, F: k * v.F, cx: k * v.cx + x, cy: k * v.cy + y }]; }));
-  return { ...model, views, small };
+  return { ...model, views, small, wideTrack: bumpers === 'rs' };
 }
 
 /** the materials as the pictures use them; full: the paint reflects as strongly as in the 3D car */

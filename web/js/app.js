@@ -13,7 +13,7 @@ import { Progress } from './progress.js';
 import { greyOf } from './raster.js';
 import { driveFloor, Preview } from './render.js';
 import { clearFiles, loadFile, saveFile } from './store.js';
-import { BUMPERS } from './bumpers.js';
+import { BUMPERS, bumperName } from './bumpers.js';
 import { isBeta, newer } from './versions.js';
 import { RIMS } from './rims.js';
 import { camber, DONOR, lowest, OWN, rimSize, SIZES } from './wheels.js';
@@ -47,6 +47,18 @@ function helper(m, o) {
   const names = [...m.files, ...m.bootFiles, 'CARMENU_' + m.id, DONOR.name, MENU.name, 'CARMENU_' + RIMS[o.wheels]?.car];          // some rims come from another car's file
   w.postMessage({ ...common, add: Object.fromEntries(names.filter((n) => originals[n]).map((n) => [n, originals[n]])) });
   return w;
+}
+const asked = {};                  // the S and RS parts asked for: 'AU373-rs' -> promise
+/** the S or RS parts of the chosen car, about 200 kB, are only loaded when they are chosen. null: all is here, else a promise */
+function sportParts(m, o) {
+  const name = `${m.id}-${o.bumpers}`;
+  if (!m.sport?.[o.bumpers] || common.wheels.sport[name]) return null;
+  return asked[name] ||= (async () => {
+    try {
+      const r = await fetch(`data/sport/${name}.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const sport = { [name]: await r.json() }; Object.assign(common.wheels.sport, sport); worker.postMessage({ sport });
+    } catch (e) { throw new Error(`the ${bumperName(m, o.bumpers)} parts could not be loaded (${e.message})`); } finally { delete asked[name]; }
+  })();
 }
 const made = { of: '', parts: new Map() };        // the finished parts of this look: a build that broke off goes on from there
 const checksum = (bytes) => new Promise((ok) => { const id = ++hashed; hashes[id] = ok; worker.postMessage({ hash: bytes, id }); });
@@ -246,6 +258,8 @@ function askShape() {
   if (!preview.setBody) return;
   $('busy').hidden = shown === want;
   if (shown === want || making) return;
+  const parts = sportParts(model, opts);
+  if (parts) { parts.then(askShape, (e) => { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + e.message; }); return; }
   making = want;
   worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, lowerCm: opts.lowerCm } } });
 }
@@ -344,7 +358,7 @@ function showMenus() {
   const there = $('menusBox').dataset.of === lookKey();
   $('menusCaption').textContent = `Main menu, ${DESIGNS[design].label} (${Object.keys(DESIGNS).indexOf(design) + 1} of ${LETTERS.length})${there ? '' : ': drawing …'}`;
   if (designing) { designNext = true; return; }
-  if (there) return;
+  if (there || sportParts(model, opts)?.then(showMenus, () => {})) return;
   designing = lookKey(); designNext = false;
   worker.postMessage({ design: { car: model.id, opts: { ...opts, menus: design } } });
 }
@@ -557,7 +571,11 @@ function syncControls() {
   stock.textContent = `${model.label.split(' ')[0]} (stock)`;
   for (const b of $('otherRims').querySelectorAll('button')) { const n = rimFile(b.dataset.v); b.hidden = !n; b.disabled = !IN_CAR && !originals[n]; }
   Object.assign($('rimSize'), { min: (model.rims || SIZES).min, max: (model.rims || SIZES).max });
-  $('bumpersField').hidden = !model.bumpers;
+  const kinds = model.kinds || [];
+  if (!kinds.includes(opts.bumpers)) opts.bumpers = 'a4';
+  $('bumpersField').hidden = !kinds.length;
+  for (const b of $('bumpers').querySelectorAll('button')) { const k = b.dataset.v; b.hidden = k !== 'a4' && !kinds.includes(k); b.textContent = bumperName(model, k); }
+  $('bumpers').classList.toggle('two', kinds.length !== 2);
   for (const b of $('boot').querySelectorAll('button')) { b.hidden = b.dataset.v !== 'off' && !model.boot[b.dataset.v]; if (b.dataset.v !== 'off') b.textContent = model.bootLabels?.[b.dataset.v] || BOOT[b.dataset.v].label; }
   $('bootField').hidden = !model.bootFiles.length; $('boot').classList.toggle('two', Object.keys(model.boot).length > 2);
   if (car && !haveDonor) opts.wheels = 'a4';       // not before the files are loaded
@@ -572,7 +590,9 @@ function syncControls() {
   if (car && !haveBoot()) opts.boot = 'off';
   markSeg('bumpers', opts.bumpers);
   $('bumpersHint').textContent = { a4: "Audi's, as in the MMI's 3D model.", sline: "Front, grille and rear of model year 2019, modelled for this project.",
-    rs4: 'Honeycomb grille, large intakes, oval tailpipes and wider wheel arches, modelled for this project.' }[opts.bumpers];
+    rs4: 'Honeycomb grille, large intakes, oval tailpipes and wider wheel arches, modelled for this project.',
+    s: `Front, grille, rear, tailpipes and lettering of the ${bumperName(model, 's')}, modelled for this project from photos.`,
+    rs: `Front, honeycomb grille, rear, oval tailpipes and lettering of the ${bumperName(model, 'rs')}, modelled for this project from photos.` }[opts.bumpers];
   markSeg('boot', opts.boot);
   for (const b of $('boot').querySelectorAll('button')) b.disabled = b.dataset.v !== 'off' && !haveBoot();
   $('bootHint').textContent = !haveBoot()
@@ -625,7 +645,8 @@ function controls() {
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };
   $('model').append(...Object.values(MODELS).map((m) => new Option(m.label, m.id)));
-  $('model').onchange = (e) => { model = MODELS[e.target.value]; opts.rimSize = startSize(); listFiles(); showMissing(); showModel(); };
+  $('model').onchange = (e) => { model = MODELS[e.target.value]; if (/^rs/.test(opts.bumpers)) opts.bumpers = model.kinds?.find((k) => k.startsWith('rs')) || opts.bumpers;          // an RS stays an RS
+    opts.rimSize = startSize(); listFiles(); showMissing(); showModel(); };
   $('mode').onchange = showDrive;
   $('page').onchange = (e) => { pageId = e.target.value; showPage(opts); };
   $('reset').onclick = () => { opts = optionsFor(model, { ...DEFAULTS, rimSize: startSize() }); update(); };
@@ -697,7 +718,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
-    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${BUMPERS[o.bumpers]} bumpers`]),
+    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? ['own menus'] : [])].join(', ');
 }
 
@@ -774,6 +795,7 @@ async function build() {
   const bar = new Progress($('buildBar'), [['build', work], ...(IN_CAR ? [['send', 0.25 * work]] : [])], (s) => (s === 'send' ? 'Sending to the MMI' : 'Building'));
   try {
     say('Building …');
+    await sportParts(m, o);
     if (made.of !== lookKey()) { made.of = lookKey(); made.parts = new Map(); }
     const pace = new Pace(all, made.parts, count), kept = made.parts;
     bar.step('build'); bar.follow(() => pace.at());
@@ -830,7 +852,7 @@ async function build() {
 (async () => {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
   const [own, sline, rs4] = await Promise.all(['wheels', 'sline', 'rs4'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
-  common = { wheels: { ...own, sline, rs4 }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) };
+  common = { wheels: { ...own, sline, rs4, sport: {} }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) };
   worker.postMessage(common); if (!IN_CAR) await typefaces(common.menus).catch(() => {});
   opts = loadOpts();
   controls();

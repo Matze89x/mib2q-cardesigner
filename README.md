@@ -46,7 +46,7 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
 | **Mirror caps** | body colour, aluminium as on the S and RS models, black or any colour (from v1.9 on) |
 | **Rims** | nine designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
-| **Bumpers** | Audi's standard ones, S line, or RS4 with its wide wings (A4 Avant and sedan) |
+| **Bumpers** | Audi's standard ones or the whole S and RS model: S3, RS3, S4, RS4, S5, RS5, SQ2, SQ5, SQ7 (from v1.9 on); S line for the A4 |
 | **Ride height** | from stock down to the ground, as with an air suspension |
 | **Windows** | from Audi's tint to nearly black |
 | **Boot animation** | Audi's start-up film with your car in it and your model's lettering |
@@ -68,7 +68,8 @@ lights come on too. With Audi's own design it is the same for the car in the mai
 ![The nine rims: Audi's from the A4, A5, Q2, Q5 and Q7, and 5-Y-spoke, Rotor, 5-twin-spoke and 10-Y-spoke](docs/img/rims.jpg)
 
 **Bumpers.** S line is the front, grille and rear of model year 2019. RS4 brings the honeycomb grille, the large intakes, the
-oval tailpipes and the wider body.
+oval tailpipes and the wider body. From v1.9 on the other cars have their S and RS models too, with front, grille, rear,
+tailpipes and lettering: S3 (all four bodies), RS3 (Sportback, sedan), S4, S5, RS5 (Coupé, Sportback), SQ2, SQ5 and SQ7.
 
 ![Front and rear of an A4 Avant with the standard, S line and RS4 bumpers](docs/img/bumpers.jpg)
 

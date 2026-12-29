@@ -41,7 +41,7 @@ from one look to another without restoring in between.
 | `files/` | `SHA256SUMS` (the original and the ready-made files), `dir_AU492.json` (file directory of the car menu file, input for the build); after setup also the `.kzb` files |
 | `docs/` | this page, the guide for a computer and the README's pictures (`customizer.jpg` and `wifi.jpg` in the root belong to the notes of old releases) |
 | `make_files.sh` | builds all `.kzb` files from the firmware archive and checks them |
-| `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `make_bumpers.mjs` and `make_wheels.py` (the bumpers and rims in `web/data/`), `make_release.sh`, `make_wifi_card.sh` and `release_notes.sh` (releases) |
+| `tools/` | `qnx6_extract.py` (reads the firmware image), `build_au492_mod.py` (3D model), `build_images_mod.py` (pictures), `make_bumpers.mjs`, `make_sport.mjs` and `make_wheels.py` (the bumpers and rims in `web/data/`), `make_release.sh`, `make_wifi_card.sh` and `release_notes.sh` (releases) |
 | `screenshot_card/` | a second M.I.B. script that takes screenshots of the MMI while you go through the menus (its own README) |
 | `tests/` | host tests of the script, the rescue card and the customizer |
 
@@ -185,6 +185,14 @@ directions of the large panels are one low polynomial each, which cannot have wa
 fits. In `web/data/rs4.json` a point of the wider body is three of the file's points, two weights and how far it moves, so
 there is no Audi data in it either. With the black optic the trims stay a dark grey, or a black car would show nothing of
 them; the tailpipes' rings stay silver.
+
+**The other S and RS models (`web/js/sport.js`).** Modelled by `tools/make_sport.mjs` (`tools/sport/`) from outlines measured on photos,
+after the camera of each photo was worked out from points of Audi's model, so that photo and model lie on top of each other.
+`web/data/sport/CAR-KIND.json` says which of Audi's triangles go and where the body is cut open along an outline, and holds the new
+parts; there is no Audi data in it. Audi's meshes hold most points several times: put together they leave room, so the mesh is
+written anew in the same place with the same length. Silver and dark parts take their brightness from two small ramps in an unused
+place of the body texture; the second one follows the black optic. The red field of the lettering has one texel of the
+rear lamps' red and does not light up with them. The page loads a car's file only when its S or RS model is chosen.
 
 **The pictures of the car (`web/js/carpics.js`, `web/js/draw.js`).** Audi's pictures on the other screens are renders of the
 same 3D model. Their cameras (`views` in `models.js`) were found by fitting the model's outline to them, so the car in its

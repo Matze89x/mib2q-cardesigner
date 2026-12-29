@@ -142,7 +142,7 @@ void main() {
 const FS = `#version 300 es
 precision highp float;
 in vec3 vPos; in vec3 vNrm; in vec2 vUv; in vec3 vAd; in vec3 vSp;
-uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is, 6 the map of the indicators (guides.js)
+uniform int uMode;                  // 0 lit grey atlas, 1 lit RGB atlas, 2/3 unlit, 4 glass, 5 only where it is, 6 the map of the indicators (guides.js), 7 as 5, but not where all has one texel (the red field of an S or RS lettering is no lamp)
 uniform sampler2D uBW, uRGB; uniform samplerCube uCube, uCubeWin;
 uniform vec3 uCubeCol; uniform float uBlend; uniform bool uWindow;
 uniform vec3 uRA;
@@ -150,6 +150,7 @@ uniform float uKnee;                // from this brightness on the paint gets br
 out vec4 o;
 void main() {
   if (uMode == 5) { o = vec4(1.0); return; }
+  if (uMode == 7) { vec2 d = fwidth(vUv); if (d.x + d.y < 1e-6) discard; o = vec4(1.0); return; }
   if (uMode == 6) { float g = floor(texture(uBW, vUv).r * 255.0 + 0.5); o = vec4(g == 1.0, g == 2.0, g == 3.0, 1.0); return; }
   vec3 tex = (uMode == 1 || uMode == 3) ? texture(uRGB, vUv).rgb : texture(uBW, vUv).rgb;
   if (uMode == 2 || uMode == 3) { o = vec4(tex, 1.0); return; }
@@ -731,7 +732,7 @@ export class Preview {
           if (map ? isGlass(s.mat) || (other(s.mat) && !(s.mat === MAT.REAR && L.guide.rear)) : only ? !only.includes(s.mat) : isGlass(s.mat) !== glass) continue;
           if (map) gl.bindTexture(gl.TEXTURE_2D, other(s.mat) ? this.tex.guideRear : this.tex.guide);
           const m = L.materials[s.mat];
-          const mode = map ? 6 : only ? 5 : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
+          const mode = map ? 6 : only ? (s.mat === MAT.REAR ? 7 : 5) : glass ? 4 : s.mat in UNLIT ? UNLIT[s.mat] : s.mat === MAT.REAR ? 1 : 0;
           gl.uniform1i(P.u.uMode, mode);
           gl.uniform3fv(P.u.uRA, part.lowered ? points[glass ? 'glass' : 'body'] : m?.at || [0, 0, 0]);   // the wheels' and the mirrored car's nodes set no point
           if (m) {

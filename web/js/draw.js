@@ -87,6 +87,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
           if (xs > xe || ys > ye) continue;
           drawn[0] = Math.min(drawn[0], xs); drawn[1] = Math.min(drawn[1], ys); drawn[2] = Math.max(drawn[2], xe + 1); drawn[3] = Math.max(drawn[3], ye + 1);
           if (!flat) { light(i); light(j); light(k); }
+          const lamplike = marks.includes(mat) && !(mat === MAT.REAR && [0, 1].every((q) => mesh.uvs[2 * i + q] === mesh.uvs[2 * j + q] && mesh.uvs[2 * i + q] === mesh.uvs[2 * k + q]));       // the red field of an S or RS lettering has one texel of the lamp's red: no lamp
           const za = 1 / at[3 * i + 2], zb = 1 / at[3 * j + 2], zc = 1 / at[3 * k + 2];
           for (let y = ys; y <= ye; y++) {
             for (let x = xs, inside = false; x <= xe; x++) {
@@ -99,7 +100,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
               if (z >= depth[o]) continue;
               a *= z; b *= z; c *= z;
               const mix = (arr, s, q) => a * arr[s * i + q] + b * arr[s * j + q] + c * arr[s * k + q];
-              if (marks.includes(mat)) lamp[o] = 1; else if (!glass) lamp[o] = 0;
+              if (lamplike) lamp[o] = 1; else if (!glass) lamp[o] = 0;
               if (!glass) {
                 if (guide) mark2[o] = tex === look.atlas ? texel(guide, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : guide.rear && mat === MAT.REAR ? texel(guide.rear, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1)) : 0;
                 depth[o] = z; sample(tex, mix(mesh.uvs, 2, 0), 1 - mix(mesh.uvs, 2, 1), t3); }

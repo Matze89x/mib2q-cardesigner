@@ -5,6 +5,7 @@
 // Needs Chrome (another place: CHROME=/path), python3 and Audi's files in files/ (make_files.sh). Not part of tests/all.sh.
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { MODELS } from '../web/js/models.js';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -84,7 +85,7 @@ async function page() {
   for (const v of ['yspoke', 'blade', 'fork', 'a4']) { await p.tap(`#wheels [data-v=${v}]`); await changed(v); }
   for (const v of ['a5', 'rQ2', 'rQ5', 'rQ7']) { await p.tap(`#otherRims [data-v=${v}]`); await changed(v); check(`${v} is named`, /Audi's rim of the/.test(await p.text('wheelsHint'))); }
   await p.slide('rimSize', 23); await changed('23 inch');
-  for (const v of ['sline', 'rs4']) { await p.tap(`#bumpers [data-v=${v}]`); await changed(v); }
+  for (const v of ['sline', 's', 'rs4']) { await p.tap(`#bumpers [data-v=${v}]`); await changed(v); }
   await p.slide('lowerCm', 30); check('down to the ground, and no further', await p.text('lowerOut') === '17 cm, on the ground', await p.text('lowerOut')); await changed('lowered');
   await p.slide('windowTint', 0.95); await changed('tint', [0]);
   await p.$eval('#compare', (e) => e.dispatchEvent(new PointerEvent('pointerdown'))); await wait(1500);
@@ -135,10 +136,19 @@ async function page() {
   await p.tap('#menus'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
 
   // the other cars have their own sizes, tints and choices
-  for (const [id, size, tint] of [['AU736', '22″', '0.6'], ['AU494', '20″', '0.3'], ['AU276', '19″', '0.6'], ['AU496', '20″', '0.6'], ['AU371', '18″', '0'], ['AU370', '18″', '0']]) {
+  const names = () => p.$$eval('#bumpers button', (l) => l.filter((b) => !b.hidden).map((b) => b.textContent).join());
+  check('A4: its four bumpers', await names() === 'Standard,S line,S4,RS4', await names());
+  for (const [id, size, tint, kinds] of [['AU736', '22″', '0.6', 'Standard,SQ7'], ['AU494', '20″', '0.3', 'Standard,S5,RS5'], ['AU276', '19″', '0.6', 'Standard,SQ2'], ['AU496', '20″', '0.6', ''], ['AU371', '18″', '0', 'Standard,S3,RS3'], ['AU370', '18″', '0', 'Standard,S3']]) {
     await p.select('#model', id); await p.ready();
-    check(`${id}: its own choices`, await p.text('rimOut') === size && await p.$eval('#windowTint', (e) => e.min) === tint && await p.$eval('#bumpersField', (e) => e.hidden), await p.text('rimOut'));
+    check(`${id}: its own choices`, await p.text('rimOut') === size && await p.$eval('#windowTint', (e) => e.min) === tint && (kinds ? await names() === kinds : await p.$eval('#bumpersField', (e) => e.hidden)), `${await p.text('rimOut')} ${await names()}`);
   }
+  // the S and RS models of another car: loaded when chosen; an RS stays an RS where there is one
+  await p.select('#model', 'AU371'); await p.ready(); was = await p.seen();
+  for (const v of ['s', 'rs']) { await p.tap(`#bumpers [data-v=${v}]`); await changed('A3 sedan ' + v); }
+  await p.select('#model', 'AU494'); await p.ready(); check('RS3 to RS5', await p.$eval('#bumpers button.on', (e) => e.textContent) === 'RS5');
+  await p.select('#model', 'AU492'); await p.ready(); check('RS5 to RS4', await p.$eval('#bumpers button.on', (e) => e.textContent) === 'RS4');
+  await p.select('#model', 'AU736'); await p.ready(); check('no RS Q7: Audi\'s own', await p.$eval('#bumpers button.on', (e) => e.textContent) === 'Standard');
+  await p.tap('#bumpers [data-v=s]'); await p.click('#build'); await built(); info = await p.text('zipInfo'); check('SQ7 in the package', /SQ7 bumpers/.test(info), info || await p.text('log')); await p.tap('#bumpers [data-v=a4]');
   // until the new car is ready the last one stays; never one in the other's paint
   const both = await p.evaluate(async () => {
     const c = document.getElementById('gl'), m = document.getElementById('model'), busy = document.getElementById('busy'), seen = [c.toDataURL()];
@@ -176,7 +186,8 @@ async function exact() {
   // three cars at the same time, each with settings of its own
   const some = async () => { const own = await browser.createBrowserContext(), p = await tab({ width: 1300, height: 1000 }, own); while (cars.length) await one(p, ...cars.shift()); await own.close(); };
   const one = async (p, k, id) => {
-    const looks = id === 'AU492' ? LOOKS : [LOOKS[k % 4], LOOKS[(k + 1) % 4]];
+    // the last look with the car's sportiest bumpers
+    const looks = (id === 'AU492' ? LOOKS : [LOOKS[k % 4], LOOKS[(k + 1) % 4]]).map((l, i, all) => (i === all.length - 1 ? { ...l, bumpers: MODELS[id].kinds?.at(-1) || 'a4' } : l));
     // (again: Chrome can take the graphics memory away in between, when the computer has a lot to do; then nothing that was drawn counts)
     for (const look of looks) for (let again = 0, lost = true; lost; again++) {
       await p.goto(url); await p.waitForFunction(() => window.a4); await p.evaluate((c, o) => { localStorage.setItem('a4carmenu.car', c); localStorage.setItem('a4carmenu.opts', JSON.stringify(o)); }, id, look);
@@ -193,7 +204,7 @@ async function exact() {
         const select = document.getElementById('page'), at = select.value, names = [...select.options].map((x) => x.value).filter((n) => n !== 'AmbientlightWizard'), k = small ? 2 : 1;
         const turned = Object.fromEntries((small ? names : [at]).map((n) => { select.value = n; select.dispatchEvent(new Event('change')); return [n, shot('carMenu', k)]; }));
         const before = shot('driveSelect'), o = B.optionsFor(m, { ...B.DEFAULTS, ...JSON.parse(localStorage.getItem('a4carmenu.opts')) });
-        const base = B.baseCar(bytes, m, o, null, { ...await json('wheels'), sline: null, rs4: null });
+        const base = B.baseCar(bytes, m, o, null, { ...await json('wheels'), sline: null, rs4: await json('rs4'), sport: m.sport?.[o.bumpers] ? { [`${car}-${o.bumpers}`]: await json(`sport/${car}-${o.bumpers}`) } : {} });
         if (small) {                                           // the other screens' pictures: the page draws them on the graphics card, the build without one
           const cameras = [q.photographer(base.car, viewsFor(m, o.bumpers), o.blackOptic), B.pictureCamera(base, m, o)];
           for (const [f, name] of Object.entries(m.fileOf)) if (f !== 'CARMENU') Object.assign(out, T.pictures(B.pictures(await get(name), m, f), cameras, m, o));

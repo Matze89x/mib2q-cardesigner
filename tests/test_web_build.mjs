@@ -2,9 +2,10 @@
 //   node tests/test_web_build.mjs            (needs files/*.orig.kzb and *.mod.kzb, see make_files.sh)
 // Bytes outside the replaced PNGs must be identical; the PNGs are encoded differently, so their pixels are
 // compared (the pictures use a port of PIL's blur and polygon drawing: small differences allowed).
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { atlas, atlasMasks, paintRegions, baseCar, bodyTexture, bootFile, buildAll, buildCarmenu, buildParts, horizon, lamps, lightTint, MENU, menuFile, buildPictures, DEFAULTS, doorPicture, doorPng, optionsFor, pageFor, rimsFor, pictureCamera, pictures, reflections, stockTint, surroundings } from '../web/js/build.js';
 import { bootFrames, readAnimation } from '../web/js/boot.js';
+import { BUMPERS, bumperName } from '../web/js/bumpers.js';
 import { cleanBody } from '../web/js/clean.js';
 import { carPicture, flat } from '../web/js/carpics.js';
 import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
@@ -24,14 +25,15 @@ import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWhee
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
-const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), ...Object.fromEntries(['sline', 'rs4'].map((k) => [k, JSON.parse(readFileSync(`${root}web/data/${k}.json`, 'utf8'))])) };
+const wheels = { ...JSON.parse(readFileSync(root + 'web/data/wheels.json', 'utf8')), ...Object.fromEntries(['sline', 'rs4'].map((k) => [k, JSON.parse(readFileSync(`${root}web/data/${k}.json`, 'utf8'))])),
+  sport: Object.fromEntries(readdirSync(root + 'web/data/sport').map((f) => [f.slice(0, -5), JSON.parse(readFileSync(`${root}web/data/sport/${f}`, 'utf8'))])) };
 const orig = {}, py = {};
 for (const n of NAMES) {
   orig[n] = new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`));
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
 // the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
-const PARTS = ['basics', 'rims', 'cars', 'others', 'light', 'kept', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id)], ONLY = process.argv[2];
+const PARTS = ['basics', 'rims', 'cars', 'others', 'light', 'kept', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id), ...Object.keys(MODELS).filter((id) => MODELS[id].sport).map((id) => 'sport-' + id)], ONLY = process.argv[2];
 if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
 if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
 const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
@@ -625,7 +627,7 @@ for (const m of Object.values(MODELS).filter((x) => !x.bumpers)) if (part('car-'
   check(`${m.label} is a car of the installer and the server`, new RegExp(`\nCARS=".*\\b${m.id}\\b`).test(installer) && installer.includes(`        ${m.id}) LABEL=`) && server.includes(`'${m.id}'`));
   for (const n of m.bootFiles) check(`${n} in the installer and the server`, installer.includes(`${n}:${m.bootSums[n]}`) && server.includes(`'${n}'`));
   const strange = optionsFor(m, { ...DEFAULTS, lowerCm: 99, bumpers: 'rs4', wheels: 'a5', boot: 'a4', rimSize: 17, windowTint: 0.1 }), sizes = m.rims || SIZES;
-  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && (m.front ? strange.wheels === (['AU493', 'AU494', 'AU495'].includes(m.id) ? 'a4' : 'rA5') : strange.wheels === 'a5') && strange.lowerCm === lowest(m).max && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === Math.max(stockTint(m), 0.1));
+  check(`${m.label}: only what the car has`, strange.bumpers === 'a4' && optionsFor(m, { ...DEFAULTS, bumpers: 's' }).bumpers === (m.kinds ? 's' : 'a4') && (m.front ? strange.wheels === (['AU493', 'AU494', 'AU495'].includes(m.id) ? 'a4' : 'rA5') : strange.wheels === 'a5') && strange.lowerCm === lowest(m).max && (strange.boot === 'off' || !!m.boot[strange.boot]) && strange.rimSize >= sizes.min && strange.windowTint === Math.max(stockTint(m), 0.1));
   let files;
   try { files = Object.fromEntries([...m.files.map((n) => [n, n + '.orig.kzb']), ...m.bootFiles.map((n) => [n, n + '.canim'])].map(([n, f]) => [n, new Uint8Array(readFileSync(`${root}files/${f}`))])); } catch { console.log('skip ' + m.label + ': no files'); continue; }
   for (const n of m.files) check(`${n}: checksum, size on the rescue card`, createHash('sha256').update(files[n]).digest('hex') === m.sums[n] && rescue.includes(`${n}:${files[n].length}`));
@@ -751,7 +753,7 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     const full = { ...DEFAULTS, ...o, bumpers: kind }, b = await buildAll(files, m, wheels, full), plain = await buildAll(files, m, wheels, { ...full, bumpers: 'a4' });
     check(`${what}: sizes`, m.files.every((n) => b[n].length === files[n].length));
     const car = new CarFile(b[name], m), N = car.mesh('Exterior');
-    check(`${what}: mesh counts`, N.count === E.count && N.subs.every((x, i) => x.mat === E.subs[i].mat && x.indices.length === E.subs[i].indices.length));
+    check(`${what}: mesh counts`, wide ? N.subs.every((x, i) => x.mat === E.subs[i].mat) : N.count === E.count && N.subs.every((x, i) => x.mat === E.subs[i].mat && x.indices.length === E.subs[i].indices.length));      // (with its lettering the RS4's mesh is written anew)
     check(`${what}: points in range`, N.subs.every((x) => x.indices.every((i) => i < N.count)) && N.positions.every(Number.isFinite) && N.uvs.every(Number.isFinite));
     const box = (g, a, f) => { let v = f === Math.max ? -Infinity : Infinity; for (const x of g.subs) for (const i of x.indices) v = f(v, g.positions[3 * i + a]); return v; };
     check(`${what}: outer size`, [0, 1, 2].every((a) => [Math.min, Math.max].every((f) => Math.abs(box(N, a, f) - box(E, a, f)) < 0.08)), [0, 1, 2].map((a) => [box(N, a, Math.min), box(N, a, Math.max)]).join(' | '));
@@ -774,7 +776,8 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     if (!full.blackOptic) soft.push(was.image('Overlays_AU491/zentralverriegelung.png'));      // without Audi's grille
     for (const p of carPages(was)) if (p.covered) soft.push(...[...p.at, ...(p.rhd?.at || [])].map((off) => ({ off, length: 4 })));      // tyre pressure: further back
     let else_ = 0;
-    for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !soft.some((x) => i >= x.off && i < x.off + x.length) && !(i >= L.base && i < end) && !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
+    for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !soft.some((x) => i >= x.off && i < x.off + x.length) && !(i >= L.base - (wide ? 4 : 0) && i < end) &&          // (the RS4's: its number of points too)
+      !(i >= at.off && i < at.off + at.length) && !(wide && i >= lo && i < hi)) else_++;
     check(`${what}: nothing else changed`, else_ === 0, else_);
     // how far out the front and the rear wheels are; the RS4's lean out a little at the bottom at this height
     const wheel = (c, end) => { const t = c.mesh('Tires'); let v = 0; for (let i = 0; i < t.positions.length; i += 3) if (Math.sign(t.positions[i]) === end) v = Math.max(v, t.positions[i + 2]); return v; };
@@ -784,6 +787,61 @@ for (const m of Object.values(MODELS).filter((x) => x.bumpers)) for (const kind 
     check(`${what}: doors as before`, Math.abs(flank(N, 0) - flank(E, 0)) < 0.002, flank(N, 0) - flank(E, 0));
     if (wide) check(`${what}: wider at the wheels`, flank(N, 1.45) - flank(E, 1.45) > 0.02, flank(N, 1.45) - flank(E, 1.45));
     check(`${what}: seen on the compass`, b['MEKKA_COMPASS_' + m.id].some((v, i) => v !== plain['MEKKA_COMPASS_' + m.id][i]));
+  }
+}
+
+// the S and RS models (web/js/sport.js, data/sport): the meshes are written anew in Audi's place
+if (part('basics')) {
+  const want = Object.values(MODELS).flatMap((m) => Object.keys(m.sport || {}).map((k) => `${m.id}-${k}`)).sort(), card = readFileSync(root + 'wifi_card/files.txt', 'utf8');
+  check('S and RS parts: one file for each', want.join() === Object.keys(wheels.sport).sort().join(), Object.keys(wheels.sport).join());
+  check('S and RS parts: on the Wi-Fi card', want.every((n) => card.includes(`web/data/sport/${n}.json a4carmenu/web/data/sport/${n}.json`)));
+  check('S and RS parts: known by their names', Object.values(MODELS).every((m) => Object.keys(m.sport || {}).every((k) => m.kinds.includes(k) && bumperName(m, k).endsWith(m.sport[k]) && (k === 'rs4' || bumperName(m, k) !== BUMPERS[k]))) && bumperName(MODELS.AU373, 'rs') === 'RS3' && bumperName(MODELS.AU492, 'rs4') === 'RS4');
+}
+for (const m of Object.values(MODELS).filter((x) => x.sport)) if (part('sport-' + m.id)) {
+  let files;
+  try { files = Object.fromEntries(m.files.map((n) => [n, new Uint8Array(readFileSync(`${root}files/${n}.orig.kzb`))])); } catch { console.log('skip S and RS: no files of the ' + m.label); continue; }
+  const name = 'CARMENU_' + m.id, was = new CarFile(files[name], m), E = was.mesh('Exterior'), look = { ...DEFAULTS, wheels: 'a4', blackOptic: false, paint: '#1f4f9a' };
+  const plain = await buildAll(files, m, wheels, look);
+  for (const kind of Object.keys(m.sport).filter((k) => k !== 'rs4')) {                    // (the RS4: above)
+    const what = `${m.label} ${bumperName(m, kind)}`, b = await buildAll(files, m, wheels, { ...look, bumpers: kind }), car = new CarFile(b[name], m), N = car.mesh('Exterior'), used = N.subs.map((s) => new Set(s.indices));
+    check(`${what}: sizes`, m.files.every((n) => b[n].length === files[n].length));
+    check(`${what}: materials as before`, N.subs.map((s) => s.mat).sort().join() === E.subs.map((s) => s.mat).sort().join());
+    check(`${what}: points in range`, N.subs.every((x) => x.indices.every((i) => i < N.count)) && N.positions.every(Number.isFinite) && N.uvs.every(Number.isFinite));
+    const box = (g, a, f) => { let v = f === Math.max ? -Infinity : Infinity; for (const x of g.subs) for (const i of x.indices) v = f(v, g.positions[3 * i + a]); return v; }, size = (g) => [0, 1, 2].map((a) => [Math.min, Math.max].map((f) => box(g, a, f)));
+    check(`${what}: outer size`, size(N).flat().every((v, i) => Math.abs(v - size(E).flat()[i]) < 0.08), JSON.stringify([size(N), size(E)]));
+    const none = (g) => g.subs.reduce((n, x) => n + [...new Set(x.indices)].filter((i) => Math.hypot(...g.normals.subarray(3 * i, 3 * i + 3)) < 0.8).length, 0);
+    check(`${what}: normals`, none(N) <= none(E), `${none(N)}, Audi's ${none(E)}`);
+    const long = (g) => { const s = g.subs.find((x) => x.mat === MAT.PAINT).indices, P = g.positions; let k = 0; for (let i = 0; i < s.length; i += 3) { const x = [0, 1, 2].map((j) => P[3 * s[i + j]]), z = [0, 1, 2].map((j) => Math.abs(P[3 * s[i + j] + 2])); if (Math.max(...x) - Math.min(...x) > 1.5 && Math.max(...z) < 1) k++; } return k; };
+    check(`${what}: nothing across the inside`, long(N) <= long(E), `${long(N)}, Audi's ${long(E)}`);
+    // both sides alike, but for the lettering: every new point low at the front or the rear has its like on the other side
+    const k3 = (x, y, z) => [x, y, z].map((v) => v.toFixed(2)).join(), pts = new Set(); for (const u of used) for (const i of u) if (Math.abs(N.positions[3 * i]) > 2.4 && N.positions[3 * i + 1] < 0.6) pts.add(k3(N.positions[3 * i], N.positions[3 * i + 1], Math.abs(N.positions[3 * i + 2])) + (N.positions[3 * i + 2] > 0));
+    let odd = 0; for (const q of pts) if (q.endsWith('true') && !pts.has(q.slice(0, -4) + 'false')) odd++;
+    check(`${what}: both sides alike`, odd < 0.12 * pts.size, `${odd} of ${pts.size}`);
+    // only the mesh, the body texture, and what depends on Audi's grille differ
+    const L = was.meshLayout('Exterior'), T = was.meshLayout('Tires'), at = was.image('ATLAS'), track = wheels.sport[`${m.id}-${kind}`].track, spots = [[L.base, L.base + L.nv * L.stride], ...L.subs.map((s) => [s.off, s.off + s.cnt * 2]), [at.off, at.off + at.length], ...(track ? [[T.base, T.base + T.nv * T.stride]] : [])];
+    for (const p of carPages(was)) if (p.covered) spots.push(...[...p.at, ...(p.rhd?.at || [])].map((o) => [o, o + 4]));
+    let else_ = 0, from = 0; for (let i = 0; i < b[name].length; i++) if (b[name][i] !== plain[name][i] && !spots.some(([x, y]) => i >= x && i < y)) { else_++; from ||= i; }
+    const grilles = Object.values(m.doors || {}).length;
+    check(`${what}: nothing else changed`, else_ === 0 || (grilles && else_ < 400000), `${else_} from ${from}`);
+    // the pictures: seen in all, whole at the bottom however low the car is, and the red field of the lettering is no lamp
+    check(`${what}: seen in the pictures`, m.files.filter((n) => /MAINWIZARD|MEKKA|ARA|OPS/.test(n)).every((n) => b[n].some((v, i) => v !== plain[n][i])), m.files.join());
+    for (const lowerCm of [0, 40]) {
+      const o = optionsFor(m, { ...look, bumpers: kind, lowerCm }), [camera, audis] = [o, { ...o, bumpers: 'a4' }].map((q) => pictureCamera(baseCar(files[name], m, q, () => null, wheels), m, q));
+      for (const [view, file] of [['MAINWIZARD0', 'MAINWIZARD'], ['MEKKA_COMPASS0', 'MEKKA_COMPASS']]) {
+        if (!m.pictures[file]) continue;
+        // no more of the car is cut off than with Audi's own bumpers
+        const [w, h] = m.pictures[file][0].size, cut = (c) => { const { data } = c.view(view, w, h), n = [0, 0, 0, 0], on = (x, y) => data[4 * (y * w + x) + 3] > 0.5; for (let x = 0; x < w; x++) { n[0] += on(x, 0); n[1] += on(x, h - 1); } for (let y = 0; y < h; y++) { n[2] += on(0, y); n[3] += on(w - 1, y); } return n; };
+        const [a, z] = [cut(camera), cut(audis)]; check(`${what}, ${o.lowerCm} cm lower: ${view} is whole`, a.every((v, i) => v <= z[i] + 2), `${a} | Audi's ${z}`);
+      }
+      if (!lowerCm) {
+        // the field on the boot lid: one texel for the whole triangle, above the bumper
+        const E3 = car.mesh('Exterior'), all = E3.subs.find((s) => s.mat === MAT.REAR).indices, red = []; for (let i = 0; i < all.length; i += 3) { const t = [...all.slice(i, i + 3)], [p, q, r] = t.map((j) => [E3.uvs[2 * j], E3.uvs[2 * j + 1], E3.positions[3 * j], E3.positions[3 * j + 1], E3.positions[3 * j + 2]]); if (p[0] === q[0] && p[0] === r[0] && p[1] === q[1] && p[1] === r[1] && p[2] > 2 && p[3] > 0.95 && Math.hypot(p[3] - q[3], p[4] - q[4]) > 0.01) red.push(...t); }
+        const c = [0, 1, 2].map((a) => [...red].reduce((q, i) => q + E3.positions[3 * i + a], 0) / red.length); c[1] += camera.dy || 0;
+        const { data, lamps } = camera.free({ eye: [c[0] + 3, c[1], c[2]], C: [0, 0, 1, 0, 1, 0, -1, 0, 0], F: 1500, cx: 60, cy: 60 }, 120, 120, MAT.REAR), i = 60 * 120 + 60;
+        let is = 0; for (let y = 50; y < 70; y++) for (let x = 45; x < 75; x++) { const j = y * 120 + x; if (data[4 * j] > 1.5 * data[4 * j + 2] + 0.05) is++; }
+        check(`${what}: the red field on the boot lid, and no lamp`, is > 10 && lamps[i] === 0, `${red.length / 3} triangles, ${is} red, lamps ${Math.max(...lamps)}`);
+      }
+    }
   }
 }
 
