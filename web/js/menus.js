@@ -852,6 +852,21 @@ function shrunk({ name, x, y, fill, img: { width, height, data: d } }, Q, dx, dy
   return { ...cutOut(name, a, W0, H0, x0 + dx, y0 + dy), name, ...(fill && { fill }) };
 }
 
+/** a lamp's picture without what is hidden by the pictures over it: [{img, x, y, turn, scale}], x and y on the screen */
+function covered(lamp, over = []) {
+  const { x, y, img } = lamp; let data = null;
+  for (const { img: p, x: px, y: py, turn = 0, scale: [sx, sy] = [1, 1] } of over) {
+    const c = Math.cos((turn * Math.PI) / 180), s = Math.sin((turn * Math.PI) / 180), n = p.channels || 4; if (n !== 4 && n !== 2) continue;
+    for (let j = 0; j < img.height; j++) for (let i = 0; i < img.width; i++) {
+      const o = 4 * (j * img.width + i); if (!img.data[o + 3]) continue;
+      const u = x + i + 0.5 - px, v = y + j + 0.5 - py, a = Math.floor((u * c + v * s) / sx), b = Math.floor((v * c - u * s) / sy); if (a < 0 || b < 0 || a >= p.width || b >= p.height) continue;
+      const hides = p.data[n * (b * p.width + a) + n - 1]; if (!hides) continue;
+      data ||= new Uint8Array(img.data); data[o + 3] = Math.round((data[o + 3] * (255 - hides)) / 255);
+    }
+  }
+  return data ? { ...lamp, img: { ...img, data } } : lamp;
+}
+
 // ------------------------------------------------------------------ Audi's own main menu: only the lamps, over its picture of the car
 
 /**
@@ -928,7 +943,7 @@ function overPages(camera, size) {
       const x0 = Math.floor(Math.max(0, b[0] - M)), y0 = Math.floor(Math.max(0, b[1] - M)), x1 = Math.ceil(Math.min(camera.wide, b[2] + M)), y1 = Math.ceil(Math.min(H, b[3] + M)); if (x1 - x0 < M + 3 || y1 - y0 < M + 3) continue;
       const cam = { eye: view.eye, C: view.C, F: Q * view.F, cx: Q * (view.cx - x0), cy: Q * (view.cy - y0) }, w = Q * (x1 - x0), h = Q * (y1 - y0);
       const drawn = camera.free(rear ? cam : { ...cam, materials: camera.grille }, w, h, rear ? MAT.REAR : MAT.HEADLIGHT_GLASS, 1);
-      for (const l of lit(`p${k}${rear ? 'r' : ''}`, { ...drawn, far: 2.2 }, w, h, rear, leftOf(camera, cam, size, rear))) { any = true; lamps.push(shrunk(l, Q, x0, y0)); }
+      for (const l of lit(`p${k}${rear ? 'r' : ''}`, { ...drawn, far: 2.2 }, w, h, rear, leftOf(camera, cam, size, rear))) { any = true; lamps.push(covered(shrunk(l, Q, x0, y0), view.over)); }
     }
     if (any) for (const n of names) places['page_' + n] = [`Audi_p${k}`];
   });

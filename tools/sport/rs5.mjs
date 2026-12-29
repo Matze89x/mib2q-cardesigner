@@ -13,8 +13,8 @@ function rs5Front(C, K) {
   // the grille: dark behind, honeycomb, the frame in gloss black, broader at the bottom with the script on it
   { const ys = [0.46, 0.6, 0.75, 0.85, 0.92, 1], zs = [-1, -0.6, -0.25, 0, 0.25, 0.6, 1]; for (let j = 0; j + 1 < ys.length; j++) { const row = (y) => zs.map((t) => [gx(t, y) + 0.055, y, t * (w(y) + 0.02)]); K.strip(338, row(ys[j]), row(ys[j + 1]), [-1, -0.2, 0], [-1, -0.2, 0], tone(0.03)); } }
   const lower = (z) => 0.478 + 0.047 * (1 - fade(0.28, 0.5, Math.abs(z)));
-  { const rings = (z, y) => Math.abs(z) < 0.215 && y > 0.85 && y < 0.965;
-    K.combRS({ inside: (z, y) => Math.abs(z) < w(y) + 0.006 && y > lower(z) - 0.03 && y < 0.995 && !rings(z, y), X: (z, y) => gx(z, y) + 0.008, pitch: 0.082, row: 0.0555, w: 0.0044, box: [-0.7, 0.46, 0.68, 1.0], uv: tone(0.16), wall: tone(0.05), n: [-0.97, 0.12, 0], sides: [1] }); }
+  {
+    K.combRS({ inside: (z, y) => Math.abs(z) < w(y) + 0.006 && y > lower(z) - 0.03 && y < 0.995, X: (z, y) => gx(z, y) + 0.008, pitch: 0.082, row: 0.0555, w: 0.0044, box: [-0.7, 0.46, 0.68, 1.0], uv: tone(0.16), wall: tone(0.05), n: [-0.97, 0.12, 0], sides: [1] }); }
   { const O = [[0, 1.012, -0.045], [0.55, 1.004, -0.03], [0.695, 0.862, -0.012], [0.6, 0.474, -0.042], [0, 0.468, -0.045]], I = [[0, 0.982, -0.02], [0.532, 0.976, -0.014], [0.656, 0.86, 0], [0.562, 0.49, -0.02], [0, 0.49, -0.03]], J = I.map(([z, y, d]) => [z * 0.985, 0.74 + (y - 0.74) * 0.98, d + 0.05]);
     skin(C, K, O, I, gloss(0.06), { X: gx, open: true, rows: 2 }); skin(C, K, I, J, gloss(0.03), { X: gx, open: true, rows: 1 }); }
   { const n = 33, zs = Array.from({ length: n }, (_, i) => (i / (n - 1) * 2 - 1) * 0.56), row = (y, d) => zs.map((z) => [gx(z, 0.5) + d, y(z), z]); K.strip(336, row(lower, 0), row((z) => lower(z) - 0.005, -0.026), [-1, 0.7, 0], [-1, 0.4, 0], gloss(0.24)); K.strip(336, row((z) => lower(z) - 0.005, -0.026), row(() => 0.474, -0.036), (i) => [-1, 0.1, 0.3 * zs[i]], (i) => [-1, 0, 0.3 * zs[i]], gloss(0.1));
@@ -34,6 +34,9 @@ function rs5Front(C, K) {
     const s = [skin(C, K, U, L, paint, { open: true, rows: 2 }), skin(C, K, L, M, paint, { open: true, rows: 3 })].flatMap((g) => g.at(-1).map((r) => r.at(-1)));
     // round the corner to the wheel
     const e = (k) => { const z = T.at(-1)[0] + (B.at(-1)[0] - T.at(-1)[0]) * k, y = 0.62 - 0.2 * k; return [X(z, y), y, z]; }; corner(C, K, [...[18, 20, 22, 24].map((j) => e(j / 24)), ...s], { low: 0.325 }); rail(C, K, M.slice(0, 4), [[0, 0], [0.004, 0.3]], tone(0.02), { n: 20, mat: 338, flat: () => [0, -1, 0] }); }
+  // nothing to see through between the frame and the bumper: a dark strip behind the gap
+  { const ys = [0.425, 0.5, 0.6, 0.7, 0.8, 0.87, 0.93, 0.985], x = (z, y) => Math.max(gx(z, y), smooth(z, y)) + 0.045, row = (y) => [-0.03, 0.03, 0.08].map((e) => { const z = Math.min(w(Math.max(y, 0.47)), 0.7) + e; return [x(z, y), y, z]; });
+    K.sheet(338, ys.map(row), tone(0.02), { face: -1 }); }
   // the middle: a painted bar, the slot, the black splitter
   rail(C, K, [[0, 0.468], [0.3, 0.468], [0.5, 0.47], [0.61, 0.474]], [[0.002, 0.004], [-0.012, -0.002], [-0.03, 0], [-0.038, 0.01]], paint, { n: 24, soft: true });
   rail(C, K, [[0, 0.432], [0.35, 0.432], [0.58, 0.434], [0.74, 0.434]], [[0, 0.055], [-0.14, 0.05]], tone(0.03), { n: 14, mat: 338, flat: () => [-1, -0.3, 0] }); rail(C, K, [[0, 0.432], [0.35, 0.432], [0.58, 0.434]], [[0, 0.008], [0, 0.06]], tone(0.03), { n: 14, mat: 338, flat: () => [0, -1, 0] });
@@ -65,7 +68,7 @@ export function rs5(dx = 0) {
         if (mat === 335 && ((x > 2.9 && v.every((p) => p[1] > 1.05 && p[1] < 1.17 && Math.abs(p[2]) > 0.5 && Math.abs(p[2]) < 0.8)) || (x < -2.7 && z > 0.68 && y < 0.6) || (x < -3.2 && (z > 0.24 || y > 0.985 || y < 0.8)))) return true;
         if (mat === 339 && x > 2.8 && y < 0.72) return true;
         return dark && ((x < -2.7 && ((z < 0.72 && y < 1.02) || y < 0.72)) || (x > 2.6 && y < 0.72) || (x > 2.1 && z < 1.05 && y < 0.5)); },
-      more: { wide: { from: 1.02, over: 0.1, at: [[-2.183, 0.5, 0.6, 0.4, 0.012], [1.962, 0.5, 0.6, 0.4, 0.012]] }, track: [0.01, 0.01] },
+      more: { wide: { from: 1.02, over: 0.1, at: [[-2.183, 0.5, 0.6, 0.4, 0.012], [1.962, 0.5, 0.6, 0.4, 0.02]] }, track: [0.008, 0.015] },
     };
   };
 }

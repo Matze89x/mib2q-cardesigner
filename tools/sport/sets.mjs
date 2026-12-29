@@ -4,6 +4,7 @@ import { logo } from './logo.mjs';
 import { S3C, S3F, s3Front } from './s3_front.mjs';
 import { cutBody } from './pieces.mjs';
 import { RS3C, RS3F, RS3R, rs3Front, rs3Rear } from './rs3.mjs';
+import { rs4Frame, rs4Grille } from './rs4.mjs';
 import { s4 } from './s4.mjs';
 import { s5 } from './s5.mjs';
 import { rs5 } from './rs5.mjs';
@@ -53,10 +54,15 @@ function rs3(rear, lid, badge, cuts = [], sill) {
   return (C, K) => {
     frontA3(C); rs3Front(C, K); rs3Rear(C, K, rear); s3Sills(C, K, sill); onLid(C, K, lid); inGrille(C, K, ['RS3', -0.577, 0.896, 0.04], (z, y) => at(S3F.gx, y) + S3F.curve * z * z);
     const old = letters(badge), gone = OLD3(rear, (c) => Math.abs(c[2])), { top, bottom } = RS3F.zone;
+    // Audi's own walls behind the frame: seen from the side they reflect the sky, white behind the honeycomb (rs3Front has a dark one)
+    const wall = (mat, c, v) => {
+      if (mat !== 338 || c[0] > -3 || c[1] < 0.66 || c[1] > 1.06 || Math.abs(c[2]) > 0.75 || (Math.abs(c[2]) < 0.24 && !v.every((p) => p[1] > 1.0))) return false;
+      const [a, b] = [1, 2].map((i) => v[i].map((x, k) => x - v[0][k])), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; return Math.abs(n[0]) < 0.45 * Math.hypot(...n);
+    };
     return {
       cuts: [...cuts, ...cutBody(RS3C, [-4, -2.7]), ...cutBody([...top, ...[...bottom].reverse()], [-4, -2.7]),
         ...cutBody([[0, 0.408], [0.55, 0.408], [0.7, 0.354], [1.212, 0.352], [1.212, 0.2], [0, 0.2]], [-4, -2.7])],
-      gone: (mat, c, v) => old(mat, c, v) || gone(mat, c, v),
+      gone: (mat, c, v) => old(mat, c, v) || gone(mat, c, v) || wall(mat, c, v),
       more: { wide: { from: 1.02, over: 0.1, at: [[-2.26, 0.48, 0.62, 0.42, 0.014]] }, track: [0.012, 0] },
     };
   };
@@ -74,10 +80,10 @@ const slim = (l) => l.map(([z, y]) => [z < 0.9 ? z : 0.9 + (z - 0.9) * 0.83, y -
 
 const with_ = (make) => (C, K) => make(C, K, { onLid, inGrille }), lid = (l, box, mat = 335) => Object.assign(l, { box, mat });
 
-/** only the lettering, on the RS4 as it is */
+/** the RS4 as it is, with a grille to look into and its lettering */
 const rs4 = (lid, grille, box) => (C, K) => {
-  onLid(C, K, lid); inGrille(C, K, grille, (z, y) => Math.min(...[336, 337, 338].map((m) => C.hit(z, y, true, m)?.x ?? 0)) - 0.002);
-  const old = box && letters(box); return { cuts: [], gone: (mat, c, v) => !!old && old(mat, c, v) };
+  const painted = rs4Grille(C, K); onLid(C, K, lid); inGrille(C, K, grille, (z, y) => rs4Frame(z, y) + 0.018);
+  const old = box && letters(box); return { cuts: [], gone: (mat, c, v) => painted(mat, c, v) || (!!old && old(mat, c, v)) };
 };
 
 export const SETS = {

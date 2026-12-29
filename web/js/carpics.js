@@ -52,7 +52,7 @@ export function menuView(car, model, low) {
 }
 
 // Audi's car fills its pictures to the edge; the RS4 is wider and is drawn a little smaller in two of them, the long RS5 Sportback in one: [scale, x, y]
-const SMALLER = { rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU493-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
+const SMALLER = { rs4: { MAINWIZARD0: [0.96, 5.3, 6], MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU493-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] }, 'AU494-rs': { MEKKA_COMPASS0: [0.96, 2.9, 4.7] } };
 /** the model with the pictures' cameras for these bumpers */
 export function viewsFor(model, bumpers) {
   const small = SMALLER[bumpers] || SMALLER[`${model.id}-${bumpers}`];

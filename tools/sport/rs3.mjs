@@ -16,8 +16,11 @@ export function rs3Front(C, K, F = RS3F) {
   const { tone } = C, { smooth, surf } = C.front, paint = C.paint(), gx = (z, y) => at(S3F.gx, y) + S3F.curve * z * z, w = (y) => at(S3F.hw, y);
   // the grille: dark behind, honeycomb, the frame's broad lower part with the script
   { const ys = [0.445, 0.6, 0.75, 0.88, 0.955, 1.03], zs = [-1, -0.6, -0.25, 0, 0.25, 0.6, 1]; for (let j = 0; j + 1 < ys.length; j++) { const row = (y) => zs.map((t) => [gx(t, y) + 0.06, y, t * (w(y) + 0.03)]); K.strip(338, row(ys[j]), row(ys[j + 1]), [-1, -0.2, 0], [-1, -0.2, 0], tone(0.03)); } }
-  { const rings = (z, y) => Math.abs(z) < 0.235 && y > 0.845 && y < 1.0;
-    K.combRS({ inside: (z, y) => Math.abs(z) < w(y) + 0.03 && y > F.band[1] - 0.04 && y < 1.05 && !rings(z, y), X: (z, y) => gx(z, y) + 0.006, pitch: F.pitch, row: F.row, box: [-0.675, 0.5, 0.66, 1.04], uv: tone(0.3), wall: tone(0.05), n: [-0.97, 0.12, 0], sides: [1] }); }
+  {
+    K.combRS({ inside: (z, y) => Math.abs(z) < w(y) + 0.022 && y > F.band[1] - 0.03 && y < 1.04 && !(Math.abs(z) < 0.195 && y > 0.872 && y < 0.985), X: (z, y) => gx(z, y) + 0.006, pitch: F.pitch, row: F.row, box: [-0.675, 0.5, 0.66, 1.04], uv: tone(0.3), wall: tone(0.05), n: [-0.97, 0.12, 0], sides: [1] }); }
+  // a dark wall between honeycomb and back, all along the frame: from the side one would see the paint behind it
+  { const O = [[0, 1.036], [0.25, 1.036], [w(1.03), 1.034], ...[1, 0.965, 0.93, 0.88, 0.8, 0.7, 0.6, 0.5].map((y) => [w(y) + 0.024, y])], row = (d, e) => O.map(([z, y], i) => [gx(z, y) + d, y + (i < 3 ? e : 0), z + (i > 1 ? e : 0)]);
+    K.sheet(338, [row(-0.018, 0), row(0.066, 0.008)], tone(0.02), { face: -1, flat: () => [-0.97, -0.24, 0] }); }
   const alu = C.trim(0.8);
   { const n = 25, zs = (y) => Array.from({ length: n }, (_, i) => (i / (n - 1) * 2 - 1) * (w(y) + 0.012)), row = (y, d) => zs(y).map((z) => [gx(z, y) + d, y, z]), N = (u) => (i) => [-1, u, 0.38 * zs(0.5)[i]];
     K.strip(336, row(F.band[1], 0.004), row(F.band[1] - 0.006, -0.012), N(0.9), N(0.25), alu); K.strip(336, row(F.band[1] - 0.006, -0.012), row(F.band[0] - 0.01, -0.014), N(0.12), N(-0.05), alu); K.strip(338, row(F.band[1], 0.004), row(F.band[1] - 0.004, 0.05), [-0.2, 1, 0], [-0.2, 1, 0], tone(0.05));

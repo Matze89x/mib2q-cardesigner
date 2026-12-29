@@ -660,9 +660,11 @@ export function pictures(bytes, model, file) {
 const NO_LAMPS = ['Reifendruckkontrolle', 'Oelstand', 'Belegung_Lenkradtaste', 'HUD', 'Garagentor_Anlernen_Innenspiegel'];
 /** where the MMI's own pages show the 3D car: [{names: the pages that show it alike, 'drive' being drive select; and the camera of seenFrom}] */
 function pageCameras(car, model, opts) {
-  const all = new Map(), put = (name, view) => { const key = [...view.eye, ...view.C, view.cx].map((v) => v.toFixed(3)).join(); if (!all.has(key)) all.set(key, { names: [], ...view }); all.get(key).names.push(name); };
+  const all = new Map(), put = (name, view, over = []) => { const key = [...view.eye, ...view.C, view.cx].map((v) => v.toFixed(3)).join() + JSON.stringify(over); if (!all.has(key)) all.set(key, { names: [], ...view, over: over.map((o) => ({ ...o, img: car.image(o.img).img })) }); all.get(key).names.push(name); };
+  // Audi's pictures of a page lie over the car: the key of the central locking stands in front of a headlight, and the lamps have to stay behind it. left, y: on the screen
+  const before = (page) => (page.id === 'Aussenbeleuchtung' ? [] /* its picture is the headlights' light */ : page.overlays || []).filter((o) => !o.retouch).map(({ img, x, y, turn, scale }) => ({ img, x: PAGE.x + x - (page.x0 || 0), y, turn, scale }));
   put('drive', seenFrom({ pose: car.drivePose(), from: model.screen?.drive }));
-  for (const page of [...carPages(car), ...carPages(car, true)]) if (!page.hidden && !page.covered && !NO_LAMPS.includes(page.id)) put(page.id, seenFrom({ page: pageFor(page, opts, model), from: page.x0 }));
+  for (const page of [...carPages(car), ...carPages(car, true)]) if (!page.hidden && !page.covered && !NO_LAMPS.includes(page.id)) put(page.id, seenFrom({ page: pageFor(page, opts, model), from: page.x0 }), before(page));
   return [...all.values()];
 }
 
