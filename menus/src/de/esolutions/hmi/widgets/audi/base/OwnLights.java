@@ -39,7 +39,7 @@ public final class OwnLights {
         public void modifiedService(ServiceReference r, Object o) { }
         public void removedService(ServiceReference r, Object o) { note("gone " + name); synchronized (OwnLights.class) { if (vehicle == o) vehicle = null; fast = false; } lost(); try { c.ungetService(r); } catch (Throwable t) { } }
     }
-    private static synchronized void lost() { blink = 0; brake = low = high = dimmed = night = day = dayKnown = false; wake(); }
+    private static synchronized void lost() { blink = 0; brake = low = high = dimmed = night = day = dayKnown = back = false; wake(); }
 
     private static final class Vehicle implements DSICarVehicleStatesListener {
         private String before = "";
@@ -72,7 +72,7 @@ public final class OwnLights {
     }
     private static final class General implements DSIGeneralVehicleStatesListener {
         public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); dim = b(on) + "/" + ok; if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; } wake(); } }
-        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); }
+        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); if (ok == VALID) synchronized (OwnLights.class) { back = on; } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateAirbagData(AirbagData var1, int var2) { }
         public void updateTankInfo(TankInfo var1, int var2) { }
@@ -109,11 +109,13 @@ public final class OwnLights {
     // ---- the speed, for whoever turns a wheel with it; the MMI sends it often, so only while that is on the screen
     /** drive: called in the drawing thread when the car starts to move */
     public interface Driver { void drive(); }
-    private static final int SPEED = 14; private static final Vehicle ear = new Vehicle(); private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, heardSpeed, going;
+    private static final int SPEED = 14; private static final Vehicle ear = new Vehicle(); private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, back, heardSpeed, going;
     public static void listen(Driver d) { synchronized (OwnLights.class) { if (driver == d) return; boolean was = driver != null; driver = d; if (!was && vehicle != null) try { vehicle.setNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     public static void deaf(Driver d) { synchronized (OwnLights.class) { if (driver != d) return; driver = null; fast = false; if (vehicle != null) try { vehicle.clearNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     /** km/h. A car that only tells whether it stands counts as slow while it does not */
     public static synchronized float speed() { return fast ? (kmh < .5f ? 0f : kmh) : rolls ? 20f : 0f; }
+    /** the reverse gear is in */
+    public static synchronized boolean back() { return back; }
     private static synchronized void go() {
         if (driver == null || going || speed() <= 0f) return; EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) return;
         going = true; try { d.postEvent(new RunnableEvent(new Runnable() { public void run() { Driver to; synchronized (OwnLights.class) { going = false; to = driver; } if (to != null) to.drive(); } })); } catch (RuntimeException t) { going = false; throw t; }
