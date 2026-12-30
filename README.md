@@ -57,6 +57,12 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 the one you like from a list in the MMI under *MMI settings, Design*, and it stays when you install another look. In *Wheel* the rim turns
 as you drive.
 
+**Performance** (from v1.10 on). An entry in the main menu of the own designs with boost, power, torque, g-forces and the last 30 seconds as a
+curve. Turn the knob for the next page, press it to reset the highest values, and *BACK* or *MENU* closes it. It shows what your car reports: an S3 tells
+everything, an A4 no boost, power or torque, so it gets the g-forces with engine speed, gearbox oil and gear.
+
+![The four Performance pages of an S3: a large boost gauge, four gauges at a glance, the g-forces around the car, and boost and torque of the last 30 seconds](docs/img/performance.jpg)
+
 **Lamps.** The car on the screen lights up like yours: daytime running lights, low and high beams, indicators, brake lights and reversing
 lights, in the own menus, in Audi's main menu and on the 3D car in drive select and in the car menu. Not every car reports all of them. An A4
 does not say which headlights are on: there the low beams follow the MMI's night display.
@@ -71,9 +77,9 @@ the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do n
 
 *Audi's own MMI software with the new menus, running on a computer. The last picture is Halo: the light follows the knob and glides over the car.*
 
-**Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other four were modelled for this project.
+**Rims.** Five are Audi's own and fit every car, so an A4 can wear the Q7's. The other five were modelled for this project, *5-arm* after the S3's 19-inch wheel (from v1.10 on).
 
-![The nine rims: Audi's from the A4, A5, Q2, Q5 and Q7, and 5-Y-spoke, Rotor, 5-twin-spoke and 10-Y-spoke](docs/img/rims.jpg)
+![The ten rims: Audi's from the A4, A5, Q2, Q5 and Q7, and 5-Y-spoke, Rotor, 5-twin-spoke, 10-Y-spoke and 5-arm](docs/img/rims.jpg)
 
 **Bumpers.** S line is the front, grille and rear of model year 2019. RS4 brings the honeycomb grille, the large intakes, the
 oval tailpipes and the wider body. From v1.9 on the other cars have their S and RS models too, with front, grille, rear,
@@ -136,8 +142,8 @@ Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
 screenshots from the Tools page, an update over the phone, and with v1.9's test versions the own menus, their list and the turning
 rim. The other rims and the other cars have not been in a car yet,
-except for an S3 Sportback with v1.8.3 and v1.9's test versions: installed over the phone, with the S3 model, the own menus and
-their list, the lamps and the turning rim.
+except for an S3 Sportback with v1.8.3 and the test versions of v1.9 and v1.10: installed over the phone, with the S3 model, the own menus and
+their list, the lamps, the turning rim and the Performance pages on a drive.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run

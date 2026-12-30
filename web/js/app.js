@@ -4,6 +4,7 @@ import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { APP, cardNews, cardVersion, findUpdate, IN_CAR, install, original, restore, ownCard, pageVersion, update as updateCard, updateFromApp, watchPin } from './car.js';
 import { CarFile } from './kzb.js';
+import { drawGauges, gaugePictures, GAUGE_PAGES, WITH_CAR } from './gaugepage.js';
 import { DESIGNS, PAGES, LETTERS, lettering, placedFor, unpackFiles } from './menus.js';
 import { makeParts, Pace, workers } from './pool.js';
 import { MODELS } from './models.js';
@@ -347,7 +348,17 @@ function drawPictures(o) {
 let design = Object.keys(DESIGNS)[0];             // the one in the picture, only to look at: which one is on is chosen in the MMI
 /** the designs' own typefaces, as the MMI gets them */
 function typefaces(pack) {
-  const f = new FontFace('Own menus', unpackFiles(pack)['fonts.ttf']); document.fonts.add(f); return f.load();
+  const files = unpackFiles(pack), f = new FontFace('Own menus', files['fonts.ttf']); document.fonts.add(f); return Promise.all([f.load(), gaugePictures(files)]);
+}
+let gauge = -1;                                   // -1: the picture is the main menu, else which page of Performance
+/** Performance: only the page with the car on it needs the worker, for the car */
+function showGauges() {
+  const key = lookKey(), there = $('menusBox').dataset.of === key, said = `Performance: ${GAUGE_PAGES[gauge]} (${gauge + 1} of ${GAUGE_PAGES.length})`;
+  $('menusCaption').textContent = said + (there || gauge !== WITH_CAR ? '' : ': drawing …'); if (there) return true; if (gauge === WITH_CAR) return false;
+  gaugeCanvas(); $('menusBox').dataset.of = key; return true;
+}
+function gaugeCanvas(car = null) {
+  const c = $('menusCanvas'); c.width = model.screen?.w || 1024; drawGauges(c.getContext('2d'), gauge, c.width, DESIGNS[design].letter, shine, car);
 }
 let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
 /** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
@@ -355,19 +366,26 @@ function showMenus() {
   const on = opts.menus !== 'off' && floorHere(originals, model) && !IN_CAR && !!shown;
   $('menusBox').hidden = !on;
   if (!on) return;
+  $('menusGauges').textContent = gauge < 0 ? 'Performance' : 'Main menu'; $('menusPage').hidden = gauge < 0;
+  if (gauge >= 0 && showGauges()) return;
   const there = $('menusBox').dataset.of === lookKey();
-  $('menusCaption').textContent = `Main menu, ${DESIGNS[design].label} (${Object.keys(DESIGNS).indexOf(design) + 1} of ${LETTERS.length})${there ? '' : ': drawing …'}`;
+  if (gauge < 0) $('menusCaption').textContent = `Main menu, ${DESIGNS[design].label} (${Object.keys(DESIGNS).indexOf(design) + 1} of ${LETTERS.length})${there ? '' : ': drawing …'}`;
   if (designing) { designNext = true; return; }
   if (there || sportParts(model, opts)?.then(showMenus, () => {})) return;
   designing = lookKey(); designNext = false;
-  worker.postMessage({ design: { car: model.id, opts: { ...opts, menus: design } } });
+  worker.postMessage({ design: { car: model.id, opts: { ...opts, menus: gauge < 0 ? design : 'above' } } });
 }
-const lookKey = () => JSON.stringify([model.id, { ...opts, menus: design }]);
+const lookKey = () => JSON.stringify([model.id, { ...opts, menus: design }, gauge]);
 function menusReady({ pictures: made, places, error }) {
   const key = designing, [id, look] = JSON.parse(key); designing = null;
   if (designNext) { designNext = false; if (key !== lookKey()) { showMenus(); return; } }          // something else was chosen meanwhile: that one
   if (error) { $('menusCaption').textContent = 'The main menu could not be drawn: ' + error; return; }
-  if (id !== model.id || look.menus !== design) return;
+  if (id !== model.id || look.menus !== design || key !== lookKey()) return;
+  if (gauge >= 0) {
+    const { width, height, data } = made.l_car, img = new OffscreenCanvas(width, height), rgba = new Uint8ClampedArray(4 * width * height), ch = made.l_car.channels;
+    for (let i = 0; i < width * height; i++) { for (let c = 0; c < 3; c++) rgba[4 * i + c] = data[ch * i + c]; rgba[4 * i + 3] = ch === 4 ? data[ch * i + 3] : 255; }
+    img.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0); gaugeCanvas({ img, x: places.l_car[0], y: places.l_car[1] }); $('menusBox').dataset.of = key; showMenus(); return;
+  }
   const wide = model.screen?.w || 1024, mid = wide / 2, f = placedFor(wide); $('menusCanvas').width = wide;          // f(1024's, the A3's 800's), the numbers of OwnList and its designs
   const g = $('menusCanvas').getContext('2d'), { letter } = DESIGNS[look.menus];
   const put = (img, x = 0, y = 0, tint = null) => {
@@ -643,6 +661,8 @@ function controls() {
   $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('menus').onchange = (e) => { opts.menus = e.target.checked ? DEFAULT_DESIGN : 'off'; saveOpts(); syncControls(); showMenus(); };
+  $('menusGauges').onclick = () => { gauge = gauge < 0 ? 0 : -1; showMenus(); };
+  $('menusPage').onclick = () => { gauge = (gauge + 1) % GAUGE_PAGES.length; showMenus(); };
   $('menusNext').onclick = () => { const all = Object.keys(DESIGNS); design = all[(all.indexOf(design) + 1) % all.length]; showMenus(); };
   $('bootPlay').onclick = () => showBoot(opts, true);
   $('views').onclick = (e) => { if (e.target.dataset.v) { setView(e.target.dataset.v); preview.setView(e.target.dataset.v); } };

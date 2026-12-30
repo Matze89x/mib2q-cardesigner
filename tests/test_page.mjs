@@ -136,6 +136,12 @@ async function page() {
   await p.select('#model', 'AU373'); await p.ready(); await drawn(); check('the A3: a menu in its width', await p.$eval('#menusCanvas', (c) => c.width) === 800);
   if (process.env.SHOTS) for (let k = 0; k < 12; k++) { writeFileSync(`${process.env.SHOTS}/a3_${k}.png`, Buffer.from((await p.$eval('#menusCanvas', (c) => c.toDataURL())).split(',')[1], 'base64')); await p.tap('#menusNext'); await drawn(); }
   await p.select('#model', 'AU492'); await p.ready(); await drawn();
+  // the pages of gauges in place of the main menu, and back
+  const gauges = {}, shown = (i) => p.waitForFunction((k) => new RegExp(`^Performance: .*\\(${k} of 4\\)$`).test(document.getElementById('menusCaption').textContent), {}, i + 1), canvas = () => p.$eval('#menusCanvas', (c) => c.toDataURL()), menu = await canvas();
+  await p.tap('#menusGauges'); for (let i = 0; i < 4; i++) { await shown(i); gauges[i] = await canvas(); await p.tap('#menusPage'); }
+  check('four pages of gauges, each another picture', new Set([menu, ...Object.values(gauges)]).size === 5); await shown(0);
+  await p.select('#model', 'AU373'); await p.ready(); await p.waitForFunction(() => document.getElementById('menusCanvas').width === 800); check('the gauges in the A3\'s width, still the first page', /^Performance: Boost/.test(await p.text('menusCaption')));
+  await p.select('#model', 'AU492'); await p.ready(); await p.tap('#menusGauges'); await drawn(); check('and back in the main menu', await canvas() === menu);
   await p.tap('#menus'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
 
   // the other cars have their own sizes, tints and choices

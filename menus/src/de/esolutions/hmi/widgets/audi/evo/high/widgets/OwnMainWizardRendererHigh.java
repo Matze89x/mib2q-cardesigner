@@ -75,7 +75,7 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
     private void gauges(RedrawContextHigh rc) {
         OwnGaugeItem g = OwnGaugeItem.of(menu); if (g == null || gauges == null && !g.open()) return;
         if (gauges == null) gauges = new OwnGaugePage(getEALManager(), rc.parentNode, rc.getCalculatedNodeIndex(menu.getDepth()) + 1, getInheritedFont(), menu, g);
-        if (gauges.gone()) { OwnGaugePage p = gauges; gauges = null; p.drop(); } else gauges.draw(OwnList.color(rc, menu.getFocusCursor().getTargetItemEntry()), menu.getInOutPosition() * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening()));
+        if (gauges.gone()) gauges.rest(); else gauges.draw(OwnList.color(rc, menu.getFocusCursor().getTargetItemEntry()), menu.getInOutPosition() * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening()));
         fade();
     }
 }

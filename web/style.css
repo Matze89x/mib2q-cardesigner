@@ -235,7 +235,8 @@ body.loaded .intro { display: none; }
 
 .boot { margin: 12px 0 0; padding: 10px; border-radius: 12px; background: #0d0e10; border: 1px solid #24272c; }
 .boot canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
-.boot figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--dim); margin-top: 8px; }
+.boot figcaption { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--dim); margin-top: 8px; gap: 8px; flex-wrap: wrap; }
+.menusButtons { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ---------------------------------------------------------------- settings panel */
 

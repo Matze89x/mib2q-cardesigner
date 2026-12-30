@@ -4,19 +4,20 @@ import de.esolutions.hmi.widgets.audi.base.*;
 import de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController;
 import de.esolutions.hmi.widgets.audi.evo.high.widgets.CompositeRendererHigh;
 import de.esolutions.hmi.widgets.audi.evo.widgets.menu.MenuItemController;
+import java.lang.reflect.*;
 import java.util.*;
 /** "Performance" in the main menu of the own designs: a press lays the page of gauges over the menu (OwnGaugePage draws it). There the knob goes through its pages, a press
- *  forgets the highest values, the back key closes it. In the MMI's own design the entry is not there. */
+ *  forgets the highest values, the back key and the menu key close it. In the MMI's own design the entry is not there. */
 public final class OwnGaugeItem extends MenuItemController implements PlaceholderMenuItem {
-    private static final int PRESS = 17, BACK = 15; private static final Map all = new WeakHashMap();
-    private final PlaceholderMenuItem first; private final MainWizardController menu; private boolean open; private int page, forgot;
+    private static final int PRESS = 17, BACK = 15, MENU = 30; private static final Map all = new WeakHashMap();
+    private final PlaceholderMenuItem first; private final MainWizardController menu; private AbstractWidgetController screen; private boolean open; private int page, forgot;
     private OwnGaugeItem(MainWizardController menu, PlaceholderMenuItem first) { this.menu = menu; this.first = first; setRenderer(new CompositeRendererHigh(this)); setColorIndices(first.getColorIndices()); setWidgetID(-1); setInternalID(1199950); }
     /** second in the main menu, behind the car. All entries are made anew, as each knows its place by number */
     public static void add(AbstractWidgetController screen, MainWizardController m) throws Exception {
         if (all.containsKey(m)) return; List items = (List) OwnHook.get(m, "allItems"); if (items.isEmpty()) return;
         OwnGaugeItem x = new OwnGaugeItem(m, (PlaceholderMenuItem) items.get(0)); m.add(x); // the MMI puts it last
         List order = new ArrayList(items); order.remove(x); order.add(1, x); items.clear(); m.itemEntries.clear(); ((Map) OwnHook.get(m, "itemEntryMap")).clear(); for (int i = 0; i < order.size(); i++) m.addItem((PlaceholderMenuItem) order.get(i));
-        screen.addWithPosition(x.new Keys(), 0); all.put(m, x);
+        screen.addWithPosition(x.new Keys(), 0); x.screen = screen; all.put(m, x);
     }
     /** the entry of this main menu, null if it has none */
     public static OwnGaugeItem of(MainWizardController m) { return (OwnGaugeItem) all.get(m); }
@@ -27,7 +28,20 @@ public final class OwnGaugeItem extends MenuItemController implements Placeholde
     public void page(int p) { page = p; }
     /** how many pages there are; set by what draws them */
     public int pages = 1;
-    private void open(boolean b) { open = b; if (b) OwnGauges.open(); OwnTheme.say("gauges " + (b ? "open" : "closed")); again(); }
+    private void open(boolean b) { open = b; if (b) { OwnGauges.open(); filter(); } OwnTheme.say("gauges " + (b ? "open" : "closed")); again(); }
+    /** The menu key goes past all widgets: only a screen's filter can keep it, which is there for messages. Ours keeps it while the page is open and closes the page */
+    private void filter() {
+        try {
+            Field f = OwnHook.field(screen.getClass(), "keyConsumptionStrategy"); final Object old = f.get(screen); if (old != null && Proxy.isProxyClass(old.getClass())) return;
+            f.set(screen, Proxy.newProxyInstance(f.getType().getClassLoader(), new Class[] { f.getType() }, new InvocationHandler() {
+                public Object invoke(Object me, Method m, Object[] a) throws Throwable {
+                    if (m.getName().equals("doesHKFilterContainsKey") && ((Integer) a[0]).intValue() == MENU && open()) { open(false); return Boolean.TRUE; }
+                    if (m.getName().equals("equals")) return me == a[0] ? Boolean.TRUE : Boolean.FALSE;
+                    if (old != null) return m.invoke(old, a); Class c = m.getReturnType(); if (c == boolean.class) return Boolean.FALSE; if (c == int.class) return new Integer(0); return c == String.class ? "OwnGaugeItem" : null;
+                }
+            }));
+        } catch (Throwable t) { OwnTheme.say("the menu key does not close the gauges: " + t); }
+    }
     private void again() { menu.setCompositesDirty(true); menu.triggerRepaint(); }
 
     // ---- the entry

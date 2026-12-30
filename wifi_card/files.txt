@@ -42,6 +42,7 @@ web/js/jpeg.js a4carmenu/web/js/jpeg.js
 web/js/kzb.js a4carmenu/web/js/kzb.js
 web/js/menus.js a4carmenu/web/js/menus.js
 web/js/carpics.js a4carmenu/web/js/carpics.js
+web/js/gaugepage.js a4carmenu/web/js/gaugepage.js
 web/js/models.js a4carmenu/web/js/models.js
 web/js/pack.js a4carmenu/web/js/pack.js
 web/js/pages.js a4carmenu/web/js/pages.js
