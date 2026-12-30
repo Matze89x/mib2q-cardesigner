@@ -490,9 +490,100 @@ def fork():
     return w, p.picture(3)
 
 
+# ------------------------------------------------------------------ five wide arms, each with a slot along one side
+
+def arm():
+    """a whole arm (its axis up), measured in a photo of the S3's 19 inch wheel: two narrow polished ribs, between them a matt
+    blade that lies deeper, and a slot beside it, wide outside, a groove down to the bolt. The bolts sit at the arms' feet"""
+    # the ribs' outer edges (e, left and right), the openings (o), the ribs' inner edges (p)
+    er = [polar(.245, D), (.134, .250), (.141, .310), (.155, .390), (.159, .490), (.154, .700), (.149, .952)]
+    or_ = [polar(.275, D), (.148, .270), (.155, .325), (.168, .395), (.172, .490), (.167, .700), (.163, .940)]
+    el, ol = [(-x, y) for x, y in er], [(-x, y) for x, y in or_]
+    pl = [(-.062, .262), (-.0945, .310), (-.108, .390), (-.114, .490), (-.110, .700), (-.104, .958)]
+    pr = [(.062, .262), (.092, .310), (.105, .390), (.112, .490), (.108, .630), (.099, .905), (.095, .958)]
+    # the slot: the blade's edge, and the ledge under the right rib's lower half
+    slot = [(.066, .320), (.060, .390), (.059, .490), (.048, .630), (.021, .905)]
+    ledge = [(.066, .320), (.090, .390), (.089, .490), (.080, .622)]
+    deep = .045
+
+    def z(x, y):
+        return float(np.interp(np.hypot(x, y), [0, .2, .35, .6, .9, 1], [-.090, -.086, -.070, -.042, -.013, -.004]))
+
+    def low(x, y):
+        return z(x, y) - deep * float(np.interp(np.hypot(x, y), [.27, .40, .85, .93], [.15, 1, 1, .7]))
+
+    part = []
+
+    def strip(a, b, group, kind, to=None):
+        for i in range(len(a) - 1):
+            part.append(([a[i], b[i], b[i + 1]], group, kind, to))
+            part.append(([a[i], b[i + 1], a[i + 1]], group, kind, to))
+
+    def flat(poly, group, kind, h):
+        for t in earclip(poly):
+            part.append(([(*poly[i], h(*poly[i])) for i in t], group, kind, None))
+
+    def on(pts, h):
+        return [(*p, h(*p)) for p in pts]
+
+    flat([(0, 0)] + er + pr[::-1] + pl + el[::-1], 0, 'face', z)
+    outer = [polar(.988, D * i / 6) for i in range(-6, 7)]
+    flat([polar(.964, -D), polar(.964, -.36), el[-1], pl[-1], pr[-1], er[-1], polar(.964, .36), polar(.964, D)] + outer[::-1], 0, 'face', z)
+    strip(on(outer, z), [(*polar(1, D * i / 6), -.022) for i in range(-6, 7)], 5, 'lip')
+    # the arms' flanks
+    for group, e, o, m in ((1, el, ol, -1), (2, er, or_, 1)):
+        b = [(*p, z(*p) - .070 * (1 if np.hypot(*p) < .9 else .4)) for p in o]
+        strip(on(e, z), b, group, 'side', polar(.62, m * D))
+        strip(b, [(x, y, h - .13 if np.hypot(x, y) < .88 else -.10) for x, y, h in b], group + 5, 'wall', polar(.62, m * D))
+    # the blade, its slanting end, the ledge, and the steps up to the ribs
+    bl = [(-.056, .268), (-.087, .313), (-.100, .391), (-.106, .490), (-.102, .700), (-.097, .945)]
+    br = [(.056, .268), (.084, .316)]
+    top = [(.088, .945), (.092, .905)]
+    flat(bl + slot[::-1] + br[::-1], 3, 'blade', low)
+    flat([bl[-1], *top, slot[-1]], 14, 'end', lambda x, y: low(x, y) - (.02 if x > .05 else 0))
+    under = [(.084, .316), (.097, .391), (.103, .490), (.099, .622)]
+    flat(ledge + under[::-1], 15, 'blade', low)
+    strip(on(pl, z), on(bl, low), 4, 'step', (0, .6))
+    strip(on(pr[:4] + [(.108, .622)], z), on(br[:1] + under, low), 8, 'step', (0, .5))
+    strip(on([pl[0], pr[0]], z), on([bl[0], br[0]], low), 9, 'step', (0, .6))
+    strip(on([pl[-1], pr[-1]], z), on([bl[-1], top[0]], low), 10, 'step', (0, .5))
+    # down through the slot
+    for group, a, to in ((11, on([(.108, .622), pr[4], pr[5]], z), (0, .7)), (12, on(slot, low), (.3, .6)), (13, on([slot[-1], top[1]], low), (.06, .6)),
+                         (16, on(ledge, low), (0, .5)), (17, on([ledge[-1], (.108, .622)], low), (.09, .9))):
+        strip(a, [(x, y, -.20 if y < .88 else -.12) for x, y, _ in a], group, 'wall', to)
+
+    w = Wheel()
+    for s in range(5):
+        a, spot = 2 * D * s, polar(.60, D * (2 * s + 1))
+        for tri, group, kind, to in part:
+            q = [rot(p, a) for p in tri]
+            want = UP
+            if to:
+                c, m = np.mean(q, 0), np.array(rot(to, a))
+                t = m - c[:2]
+                want = (*(t / np.linalg.norm(t)), 0 if kind == 'wall' else .5)
+            w.add(q, group if group in (0, 5) else group + 20 * (s + 1), kind, want, [spot] * 3 if kind == 'wall' else None)
+    w.barrel([(.976, -.03, .945), (.888, -.13, .90), (.862, -.30, .86), (.850, -.88, .80)], pi * 4.5 / 180, 30)
+    w.cap(.112, -.074, .128, -.090, 'ring', 14)
+    w.bolts(.212, .040, -.084, 8, 0)
+    w.finish('arm')
+
+    p = Paint(lambda r, th: np.interp(r, [0, .70, .80, .84, .90, .94, 1], [14, 14, 40, 66, 92, 118, 130]) * (.86 + .2 * np.cos(th - .5)))
+    order = ['side', 'bolt', 'end', 'blade', 'step', 'face', 'lip', 'ring', 'cap']
+    base = {'face': .74, 'lip': .78, 'side': .42, 'blade': .40, 'end': .30, 'step': .46, 'cap': .1, 'ring': .30, 'bolt': .07}
+    p.faces(w, order, lambda k, n: base[k] * (1 if k in ('face', 'blade', 'end') else .30 + 1.15 * light(n, -.45, .62, .64)))
+    m = (p.kind == 6) | (p.kind == 7)
+    p.a[m] *= .92 + .13 * np.cos(p.th[m] + .6) + .10 * np.cos(2 * p.th[m] - .7)      # polished: the light plays on it
+    m = p.kind == 4
+    p.a[m] *= np.interp(p.r[m], [.25, .45, .95], [.76, .96, 1.12])          # the blade comes out of the shade
+    p.lines([(el, 236, 4), (er, 236, 4), (pl, 225, 4), (pr, 225, 4), (ledge[1:], 190, 4), (slot[1:], 160, 3)])
+    p.discs(.212, ((.069, 150), (.063, 12), (.036, 56), (.020, 18)), 0)
+    return w, p.picture(3)
+
+
 def main():
     out = {'size': SIZE, 'px': PX}
-    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork)):
+    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm)):
         w, im = make()
         f = io.BytesIO()
         im.save(f, 'PNG', optimize=True)

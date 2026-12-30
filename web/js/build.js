@@ -17,7 +17,7 @@ import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT } from './wheels.js';
+import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT, withRoundDiscs } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -685,7 +685,7 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   if (typeof OffscreenCanvas === 'undefined') return null;
   let p;
   try { p = new Preview(new OffscreenCanvas(16, 16)); } catch { return null; }
-  const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)])), own = materials(car, opts), rgb = car.image('ATLAS_RGB').img, dy = -lowerUnits(opts, model);
+  const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, n === 'Tires' ? withRoundDiscs(car.mesh(n)) : car.mesh(n)])), own = materials(car, opts), rgb = car.image('ATLAS_RGB').img, dy = -lowerUnits(opts, model);
   p.setMeshes(meshes);
   p.setLook({ ...reflections(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, dy: dy + car.rideHeight(), lights: lamps(car, opts) });
   p.setBody('look', bodyTexture(car, px || undefined), paintRegions(car));

@@ -6,6 +6,7 @@ import { drawCar } from './draw.js';
 import { MAT } from './kzb.js';
 import { carPages } from './pages.js';
 import { clamp01, polyMask } from './raster.js';
+import { withRoundDiscs } from './wheels.js';
 
 // Light and reflections are placed as in the car menu, seen by its camera: the lights of one of its pages, and for every
 // view one of the MMI's points for the paint's reflections, chosen so that they follow the car's lines from there.
@@ -89,14 +90,14 @@ export function project(p, eye, K, F, mx, my) {
 export function cpuCamera(car, model, look, blackOptic) {
   const S = [1024, 2048].find((q) => look.atlasBW.length === q * q || look.atlasBW.length === 3 * q * q);
   const { atlasBW, cube, cubeWindow, cubeSoft, dy, paint } = look, rise = car.rideHeight();      // the A3 three-door's body sits a little up by itself
-  const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, car.mesh(n)]));
+  const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, n === 'Tires' ? withRoundDiscs(car.mesh(n)) : car.mesh(n)]));
   const materials = [false, true].map((full) => viewMaterials(look.materials, blackOptic, full));
   const drawn = { rgb: car.image('ATLAS_RGB').img, cube, cubeWindow,
     atlas: { width: S, height: S, channels: atlasBW.length > S * S ? 3 : 1, data: atlasBW } };
   return { dy, small: model.small, meshes, paint, materials: look.materials, menu: menuView(car, model, dy),
-    /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy; materials: others than the car's; knee: see draw.js; only: just this mesh}; mark: see draw.js */
-    free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee, cube: round, lights, only }, w, h, mark, ss = 2) {
-      return drawCar({ meshes: only ? { [only]: meshes[only] } : meshes, w, h, ss, mark, look: { ...drawn, ...(round && { cube: round, cubeWindow: round }), materials: own, knee, dy: dy + rise, guide: look.guide }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
+    /** a free view, lit as in the preview's own one (the own menus' pictures). v: {eye, C (columns right, up, back), F, cx, cy; materials: others than the car's; knee: see draw.js; only: just this mesh; near, far: only what is that far away from the eye}; mark: see draw.js */
+    free({ eye, C: K, F, cx: mx, cy: my, materials: own = look.materials, knee, cube: round, lights, only, near, far }, w, h, mark, ss = 2) {
+      return drawCar({ meshes: only ? { [only]: meshes[only] } : meshes, w, h, ss, mark, near, far, look: { ...drawn, ...(round && { cube: round, cubeWindow: round }), materials: own, knee, dy: dy + rise, guide: look.guide }, scene: { eye, turn: (p) => p, place: (p) => p, project: (p) => project(p, eye, K, F, mx, my),
         lights: lights || car.lights('carMenu'), body: eye, glass: eye } });
     },
     view(name, w, h, low = dy) {

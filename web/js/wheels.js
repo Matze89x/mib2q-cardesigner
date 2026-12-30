@@ -14,7 +14,7 @@ export const DONOR = {
   meshes: { Tires: 'AU493_Wheels' }, images: { ATLAS: 'Car_Tex/AU493_Atlas_BW.png' },
 };
 /** the wheels modelled for this project: key in data/wheels.json -> name */
-export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke' };
+export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke', arm: '5-arm' };
 /** is this a design that is put in place of the car's rim, in this project's form? The four own ones, and Audi's of other cars */
 export const isPut = (key) => !!(OWN[key] || RIMS[key]);
 /** rim sizes in inches: the smallest and the largest, and how large a design is as it comes: Audi's in the model, and the own ones */
@@ -108,6 +108,63 @@ const RIM_R = 0.398, DEPTH = 0.3755, LIP = 0.176;               // LIP: the lip'
 const TYRE = [[0.3755, 0.398], [0.4055, 0.424], [0.4715, 0.476]];
 const FRONT = { x: 339.8, y: 1446.7, cap: 27 };                 // the wheel's front view in the body texture, pixels; the hub cap inside stays the car's own, with more contrast
 
+/**
+ * Audi's brake discs have 16 to 32 corners: round ones. A triangle with an edge on the disc's rim, or on the hole in its middle, becomes a fan with more
+ * corners on the circle. mesh: of the wheels; tris: corners of the triangles to look at -> {tris: the same with the new ones, corners from mesh.count on
+ * being added ones, added: [{p, n, uv}]}
+ */
+function roundDiscs({ positions: P, normals: N, uvs: U, count }, tris, centre) {
+  const out = [], added = [], flat = [], at = new Map(), up = [];              // up: the pieces that hang together, see top()
+  const spot = (i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]].map((v) => Math.round(v * 1e3)).join(), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let t = 0; t < tris.length; t += 3) {
+    const v = [tris[t], tris[t + 1], tris[t + 2]], [a, b, c] = v.map((i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]]), u = b.map((x, q) => x - a[q]), w = c.map((x, q) => x - a[q]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], area = Math.abs(n[2]) / 2;
+    if (area < 1e-9 || Math.abs(n[2]) < 0.9 * Math.hypot(...n)) { out.push(...v); continue; }                    // not across the axle; a very low car's wheels lean
+    const names = v.map(spot), ids = names.map((k) => { if (!at.has(k)) { at.set(k, up.length); up.push(up.length); } return at.get(k); });
+    up[top(ids[1])] = top(ids[0]); up[top(ids[2])] = top(ids[0]); flat.push({ v, names, id: ids[0], area });
+  }
+  const pieces = new Map(); for (const f of flat) { const k = top(f.id); if (!pieces.has(k)) pieces.set(k, []); pieces.get(k).push(f); }
+  for (const piece of pieces.values()) {
+    // its own middle, which need not be the wheel's
+    const all = piece.map((f) => f.v), pts = [...new Set(all.flat())].map((i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]]), box = pts.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [9, 9, -9, -9]);
+    const mx = (box[0] + box[2]) / 2, my = (box[1] + box[3]) / 2, R = Math.max(...pts.map(([x, y]) => Math.hypot(x - mx, y - my))), far = (i) => Math.hypot(P[3 * i] - mx, P[3 * i + 1] - my) / R;
+    // the wheel's middle is as high as its radius: it stands on the ground
+    const c = centre[`${Math.sign(pts[0][0])}${Math.sign(pts[0][2])}`], size = R / c[1];
+    if (size < 0.35 || size > 0.63 || Math.hypot(mx - c[0], my - c[1]) > 0.1 * c[1] || piece.reduce((q, f) => q + f.area, 0) < 0.5 * Math.PI * R * R) { for (const v of all) out.push(...v); continue; }
+    const edges = new Map(); for (const { names } of piece) for (let e = 0; e < 3; e++) { const id = [names[e], names[(e + 1) % 3]].sort().join(' '); edges.set(id, (edges.get(id) || 0) + 1); }
+    for (const v of all) {
+      const e = [0, 1, 2].find((q) => {
+        const a = v[q], b = v[(q + 1) % 3], ra = far(a), rb = far(b), rc = far(v[(q + 2) % 3]);
+        return edges.get([spot(a), spot(b)].sort().join(' ')) === 1 && Math.abs(ra - rb) < 0.03 && (ra > 0.95 ? rc < ra : ra > 0.5 && ra < 0.7 && rc > ra + 0.1);
+      });
+      if (e === undefined) { out.push(...v); continue; }
+      const [a, b, c] = [v[e], v[(e + 1) % 3], v[(e + 2) % 3]], from = Math.atan2(P[3 * a + 1] - my, P[3 * a] - mx); let turn = Math.atan2(P[3 * b + 1] - my, P[3 * b] - mx) - from;
+      if (turn > Math.PI) turn -= 2 * Math.PI; if (turn < -Math.PI) turn += 2 * Math.PI;
+      const n = Math.abs(turn) > 0.7 ? 1 : Math.ceil(Math.abs(turn) / 0.11), d = [a, b, c].map((i) => [P[3 * i], P[3 * i + 1]]), det = (d[1][0] - d[0][0]) * (d[2][1] - d[0][1]) - (d[2][0] - d[0][0]) * (d[1][1] - d[0][1]);
+      let last = a;
+      for (let q = 1; q <= n; q++) {
+        let next = b;
+        if (q < n) {
+          const g = from + (turn * q) / n, l = R * (far(a) + ((far(b) - far(a)) * q) / n), x = mx + l * Math.cos(g), y = my + l * Math.sin(g);
+          const wb = ((x - d[0][0]) * (d[2][1] - d[0][1]) - (d[2][0] - d[0][0]) * (y - d[0][1])) / det, wc = ((d[1][0] - d[0][0]) * (y - d[0][1]) - (x - d[0][0]) * (d[1][1] - d[0][1])) / det, mix = (A, s, o) => A[s * a + o] * (1 - wb - wc) + A[s * b + o] * wb + A[s * c + o] * wc;
+          next = count + added.length; added.push({ p: [x, y, mix(P, 3, 2)], n: [mix(N, 3, 0), mix(N, 3, 1), mix(N, 3, 2)], uv: [mix(U, 2, 0), mix(U, 2, 1)] });
+        }
+        out.push(last, next, c); last = next;
+      }
+    }
+  }
+  return { tris: out, added };
+}
+/** the mesh of the wheels with round brake discs, for the pictures */
+export function withRoundDiscs(mesh) {
+  const centre = wheelCentres(mesh, MAT.RUBBER), all = [], subs = mesh.subs.map((s) => {
+    if (s.mat !== MAT.RIM && s.mat !== MAT.RUBBER) return s;
+    const { tris, added } = roundDiscs({ ...mesh, count: mesh.count + all.length }, s.indices, centre); all.push(...added); return { ...s, indices: Uint32Array.from(tris) };
+  });
+  const join = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  return { ...mesh, positions: join(mesh.positions, all.flatMap((v) => v.p)), normals: join(mesh.normals, all.flatMap((v) => v.n)), uvs: join(mesh.uvs, all.flatMap((v) => v.uv)), count: mesh.count + all.length, subs };
+}
+
 /** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the car's rim, or Audi's rim of another car (key of
  *  RIMS; from: {bytes, model} of that car). set: data/wheels.json */
 export function ownWheels(orig, model, set, key, from) {
@@ -119,7 +176,8 @@ export function ownWheels(orig, model, set, key, from) {
   const rubber = m.subs.find((s) => s.mat === MAT.RUBBER);
   if (rimSub.width !== 2) throw new Error('wheels: triangles not understood');
   const slots = {};                                             // the A4 rim's vertices, by wheel
-  for (const i of new Set(rim.indices)) (slots[at(i)] ||= []).push(i);
+  const kept = OWN[key] && model.front ? discs(m, centre, rim.indices, model, set.px, rimSub.cnt - 4 * set[key].t.length) : [], stays = new Set(kept);
+  for (const i of new Set(rim.indices)) if (!stays.has(i)) (slots[at(i)] ||= []).push(i);
   const disc = rubber.indices.some((i) => { const c = centre[at(i)]; return Math.hypot(m.positions[3 * i] - c[0], m.positions[3 * i + 1] - c[1]) < c[1] / 2; });      // some cars have it with the tyre: it stays
   const w = OWN[key] ? set[key] : borrowed(key, from.bytes, from.model, { tris: Math.floor(rimSub.cnt / 12), verts: Math.min(...Object.values(slots).map((s) => s.length)), disc }, set), nv = w.p.length / 3;
   if (4 * w.t.length > rimSub.cnt) throw new Error('wheels: too many triangles');
@@ -140,6 +198,11 @@ export function ownWheels(orig, model, set, key, from) {
     });
     for (const t of w.t) dv.setUint16(rimSub.off + 2 * n++, ids[t], true);
   }
+  // the disc: with more corners if there is room for them
+  const more = roundDiscs(m, kept, centre), free = Object.fromEntries(Object.entries(slots).map(([k, ids]) => [k, ids.slice(nv)])), ids = more.added.map(({ p }) => free[`${Math.sign(p[0])}${Math.sign(p[2])}`].shift());
+  const round = n + more.tris.length <= rimSub.cnt && ids.every((i) => i !== undefined);
+  if (round) more.added.forEach(({ p, n: normal, uv }, j) => [...p, ...normal, uv[0], uv[1]].forEach((v, a) => dv.setUint16(L.base + ids[j] * st + 2 * a, toHalf(v), true)));
+  for (const i of round ? more.tris.map((q) => (q < m.count ? q : ids[q - m.count])) : kept) dv.setUint16(rimSub.off + 2 * n++, i, true);
   const last = dv.getUint16(rimSub.off + 2 * (n - 1), true);
   while (n < rimSub.cnt) dv.setUint16(rimSub.off + 2 * n++, last, true);
   if (model.front) fitTyre(dv, L, m, centre, used, rubber.indices, rimR);
@@ -161,6 +224,19 @@ export function ownWheels(orig, model, set, key, from) {
     }
   }
   return { bytes: out, atlas: { ...a4, data } };
+}
+
+/** the triangles of the car's brake discs that belong to its rim's mesh, if there is room for them (corners) and their picture is not in the rim's front view, where the new rim's comes */
+function discs({ positions: p, uvs }, centre, rim, { front }, px, room) {
+  const out = [], side = {}, R = {};
+  for (const i of rim) { const k = Math.sign(p[3 * i]) + '' + Math.sign(p[3 * i + 2]), c = centre[k]; side[k] = Math.max(side[k] || 0, Math.abs(p[3 * i + 2])); R[k] = Math.max(R[k] || 0, Math.hypot(p[3 * i] - c[0], p[3 * i + 1] - c[1])); }
+  for (let t = 0; t < rim.length; t += 3) {
+    const v = [rim[t], rim[t + 1], rim[t + 2]], k = Math.sign(p[3 * v[0]]) + '' + Math.sign(p[3 * v[0] + 2]), c = centre[k];
+    const deep = v.map((i) => (side[k] - Math.abs(p[3 * i + 2])) / R[k]);
+    if (Math.max(...deep) - Math.min(...deep) > 0.02 || deep[0] < 0.18 || deep[0] > 0.55 || v.some((i) => Math.hypot(p[3 * i] - c[0], p[3 * i + 1] - c[1]) > 0.75 * R[k] || Math.hypot(uvs[2 * i] * 2048 - front.x, (1 - uvs[2 * i + 1]) * 2048 - front.y) < px)) continue;
+    out.push(...v);
+  }
+  return out.length <= room ? out : [];
 }
 
 /** the tyre's side wall goes from the new rim's edge to the tyre's outside, which stays */

@@ -494,16 +494,16 @@ export class Preview {
   }
 
   /** a free view, as cpuCamera's */
-  free({ eye, C, F, cx, cy, materials, knee, cube, lights, only }, w, h, mark = MAT.HEADLIGHT_GLASS) {
+  free({ eye, C, F, cx, cy, materials, knee, cube, lights, only, near, far }, w, h, mark = MAT.HEADLIGHT_GLASS) {
     const { look, tex, parts } = this;
     if (only) this.parts = parts.filter((p) => p.name === only);
     if (cube) { this.cube('own', cube, 256); this.tex = { ...tex, own: this.tex.own, cube: this.tex.own, cubeWin: this.tex.own }; tex.own = this.tex.own; }
     this.look = { ...look, knee, materials: materials || look.materials };
-    try { return this.photo({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], C, eye, F, cx, cy, lights: lights || look.lights.carMenu, body: eye, glass: eye }, w, h, mark); } finally { this.look = look; this.tex = tex; this.parts = parts; }
+    try { return this.photo({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], C, eye, F, cx, cy, near, far, lights: lights || look.lights.carMenu, body: eye, glass: eye }, w, h, mark); } finally { this.look = look; this.tex = tex; this.parts = parts; }
   }
 
-  photo({ R, t, C, eye, F, cx, cy, lights, body, glass, soft }, w, h, mark) {
-    const gl = this.gl, W = 2 * w, H = 2 * h, n = 0.5;            // twice as large and with multisampling, then made smaller
+  photo({ R, t, C, eye, F, cx, cy, near: n = 0.5, far = 100, lights, body, glass, soft }, w, h, mark) {
+    const gl = this.gl, W = 2 * w, H = 2 * h;            // twice as large and with multisampling, then made smaller
     const target = (format, samples, width, height, depth) => {
       const fb = gl.createFramebuffer(), made = [];
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -528,7 +528,7 @@ export class Preview {
       return px;
     };
     // upside down, so that the first row read is the top one
-    const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, 100);
+    const proj = frustum((-cx * n) / F, ((w - cx) * n) / F, (cy * n) / F, (-(h - cy) * n) / F, n, far);
     const cam = { R, t, s: 1, eye, refl: { body, glass }, lamps: lights, soft, photo: true }, vp = mul4(proj, view(C, eye));
     const clear = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, many.fb); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
     clear();

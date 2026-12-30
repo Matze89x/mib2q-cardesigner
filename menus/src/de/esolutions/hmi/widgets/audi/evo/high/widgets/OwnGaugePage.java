@@ -80,9 +80,8 @@ final class OwnGaugePage {
             put(image(s.in, "gauge_dial.png", 1, WHITE), cx, cy, k);
             left = node(s.in, 2, h, h + low); left.setClipping(true); left.setPosition(cx - h, cy - h, 0f); l = turn(s, left, h, h, k); right = node(s.in, 2, h, h + low); right.setClipping(true); right.setPosition(cx, cy - h, 0f); r = turn(s, right, 0f, h, k);
             put(image(s.in, "gauge_gap.png", 3, 0xff000000), cx, cy, k); /* what of the left piece turns past the ring's start */ top = node(s.in, 4, 1f, 1f); top.setPosition(cx, cy, 0f); IWrappedNode3DImage t = image(top, "gauge_most.png", 0, 0xffffffff); float q = large ? 1f : .7f; t.setScale(q, q, 1f); t.setPosition(-12f * q, -radius - 12f * q, 0f);
-            number = new Number(s.in, cx, cy + (large ? 24f : 14f), large ? 88 : 44, 0, places, null); new Words(s.in, cx, cy + (large ? 54f : 35f), large ? 21 : 17, 0, GREY, unit); new Words(s.in, cx, cy + radius * (large ? .8f : .84f), large ? 21 : 17, 0, WHITE, name);
-            for (int i = 0; i < 5; i++) { double a = Math.toRadians(-SWEEP + i * SWEEP / 2f - 90f); float d = large || i == 2 ? radius - (large ? 44f : 27f) : radius + 13f; // the small ones have no room inside but at the top
-                marks[i] = new Words(s.in, cx + d * (float) Math.cos(a), cy + d * (float) Math.sin(a) + 5f, large ? 15 : 14, large || i == 2 ? 0 : i < 2 ? 1 : -1, GREY, " "); }
+            number = new Number(s.in, cx, cy + (large ? 24f : 17f), large ? 88 : 40, 0, places, null); new Words(s.in, cx, cy + (large ? 54f : 36f), large ? 21 : 17, 0, GREY, unit); new Words(s.in, cx, cy + radius * (large ? .8f : .84f), large ? 21 : 17, 0, WHITE, name);
+            for (int i = 0; i < 5; i++) { double a = Math.toRadians(-SWEEP + i * SWEEP / 2f - 90f); float d = radius - (large ? 44f : i == 2 ? 27f : i % 4 == 0 ? 29f : 33f); marks[i] = new Words(s.in, cx + d * (float) Math.cos(a), cy + d * (float) Math.sin(a) + (large ? 5f : i % 4 == 0 ? 3f : 4f), large ? 15 : 13, 0, GREY, " "); }
         }
         private void put(IWrappedNode3DImage n, float x, float y, float k) { n.setScale(k, k, 1f); n.setPosition(x - HALF * k, y - HALF * k, 0f); }
         private IWrappedNode3D turn(Sheet s, IWrappedNode3D in, float x, float y, float k) { IWrappedNode3D n = node(in, 0, 1f, 1f); n.setPosition(x, y, 0f); IWrappedNode3DImage a = image(n, "gauge_arc.png", 0, color); s.tinted.add(a); put(a, 0f, 0f, k); return n; }
@@ -133,7 +132,7 @@ final class OwnGaugePage {
             turn.setVisible(true); turn.setPosition(x0, y0, 0f); turn.setRotationZ((float) -Math.toDegrees(Math.atan2(dy, dx))); n.setScale((l + 2f * more) / 8f, thick / 8f, 1f); n.setPosition(-more, -thick / 2f, 0f);
         }
         /** All pieces at once would hold the MMI up for a moment: they are made one after the other, while another page is on. False: all are there */
-        boolean ahead() { for (int i = 0; i < N; i++) if (line[i] == null) { make(i); return true; } return false; }
+        boolean ahead() { for (int i = 0; i < N; i++) if (line[i] == null) { make(i); done = 0; return true; } return false; } // done: it still has to be put in its place
         private void make(int slot) {
             fill[slot] = image(strip, "gauge_fill.png", 0, color); up[slot] = image(strip, "gauge_up.png", 0, color); down[slot] = image(strip, "gauge_down.png", 0, color); s.tinted.add(up[slot]); s.tinted.add(down[slot]); turns[2 * slot] = node(strip, 2, 1f, 1f); turns[2 * slot + 1] = node(strip, 3, 1f, 1f); thin[slot] = image(turns[2 * slot], "gauge_line.png", 0, 0xffaab0b8); thin[slot].setOpacity(.7f); line[slot] = image(turns[2 * slot + 1], "gauge_line.png", 0, color); s.tinted.add(fill[slot]); s.tinted.add(line[slot]);
             fill[slot].setVisible(false); up[slot].setVisible(false); down[slot].setVisible(false); turns[2 * slot].setVisible(false); turns[2 * slot + 1].setVisible(false);
@@ -220,7 +219,7 @@ final class OwnGaugePage {
     private int calm;
     private void ahead() {
         if (++calm % 2 != 0 || calm < 12) return; for (int i = 0; i < sheets.length; i++) if (sheets[i].in == null) { Sheet s = sheets[i]; s.in = node(root, 2, WIDE, 480f); s.in.setVisible(false); s.make(); return; }
-        Sheet s = sheets[sheets.length - 1]; if (s instanceof Past) ((Past) s).curve.ahead();
+        Sheet s = sheets[sheets.length - 1]; if (s instanceof Past && s.seen <= 0f) ((Past) s).curve.ahead(); // while it is seen it makes them itself
     }
     private boolean step() {
         long t = System.currentTimeMillis(); float dt = before == 0L ? 0f : Math.max(0f, Math.min(120f, t - before)); before = t; boolean c = false; float to = item.open() ? 1f : 0f;

@@ -21,7 +21,7 @@ import { guideOf } from '../web/js/guides.js';
 import { menuPictures, PAGES } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
 import { RIMS } from '../web/js/rims.js';
-import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf } from '../web/js/wheels.js';
+import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf, withRoundDiscs } from '../web/js/wheels.js';
 
 const root = new URL('..', import.meta.url).pathname;
 const model = MODELS.AU492, NAMES = model.files, DOORS = model.doors;
@@ -495,6 +495,23 @@ if (part('rims')) for (const [nr, key] of Object.keys(OWN).entries()) {
       && car.mesh('Tires').positions.every((v, i) => v === m.positions[i])
       && b.MAINWIZARD_AU492.length === orig.MAINWIZARD_AU492.length && b.MAINWIZARD_AU492.some((v, i) => v !== orig.MAINWIZARD_AU492[i]));
   }
+}
+
+// the car's brake disc stays behind each of the own rims, also where Audi has it in the rim's mesh
+if (part('rims')) for (const m of Object.values(MODELS).filter((x) => x.front)) {
+  let file; try { file = new Uint8Array(readFileSync(`${root}files/CARMENU_${m.id}.orig.kzb`)); } catch { continue; }
+  const missing = Object.keys(OWN).filter((key) => {
+    const { positions: p, subs } = new CarFile(ownWheels(file, m, wheels, key).bytes, m).mesh('Tires'), at = (i) => [p[3 * i], p[3 * i + 1], p[3 * i + 2]], mine = (i) => p[3 * i] < 0 && p[3 * i + 2] > 0;
+    const box = [9, 9, -9, -9, 0]; for (const { indices } of subs) for (const i of indices) if (mine(i)) { const [x, y, z] = at(i); box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); box[4] = Math.max(box[4], z); }
+    const R = (box[3] - box[1]) / 2, x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2; let area = 0;
+    for (const { indices } of subs) for (let i = 0; i < indices.length; i += 3) {
+      const v = [...indices.subarray(i, i + 3)]; if (!v.every(mine)) continue; const [a, b, c] = v.map(at), z = [a, b, c].map((q) => (box[4] - q[2]) / R);
+      if (Math.max(...z) - Math.min(...z) < 0.03 && z[0] > 0.15 && z[0] < 0.45 && [a, b, c].every((q) => Math.hypot(q[0] - x, q[1] - y) < 0.63 * R)) area += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / (2 * Math.PI * R * R);
+    }
+    return area < 0.12;
+  });
+  { const a = new CarFile(file, m).mesh('Tires'), b = withRoundDiscs(a), n = b.count - a.count; check(`${m.label}: the brake discs are round in the pictures`, n >= 120 && n <= 200 && !b.positions.some(Number.isNaN) && withRoundDiscs(b).count === b.count, `${n} ${withRoundDiscs(b).count - b.count}`); }
+  check(`${m.label}: the brake disc is behind every own rim`, !missing.length, missing.join());
 }
 
 // the pictures, drawn from the 3D model: where Audi's car is, painted (glass not), with the chosen wheels and gloss, lowered
@@ -975,7 +992,9 @@ if (part('basics')) {
       const { pictures: all, places } = menuPictures(cam, null, 'bacdefghijkl'), full = Object.entries(all).filter(([n, p]) => /_(menu|page_11)$/.test(n) && p.width > 8), out = Object.entries(places).filter(([n, [x, y]]) => all[n] && !/^Audi|^h_view|^g_strip|^f_car_|^d_wheel|^k_(frame|small|mark)/.test(n) && (x < 0 || y < 0 || x + all[n].width > 800 || y + all[n].height > 480));
       check(`${m.label}: every picture as wide as the screen`, full.length >= 21 && full.every(([, p]) => p.width === 800 && p.height === 480), full.map(([n, p]) => `${n} ${p.width}`).join());
       check(`${m.label}: nothing past its edge`, !out.length, out.map(([n]) => n).join());
-      { const [x, y] = places.d_wheel, w = all.d_wheel; check(`${m.label}: Wheel's rim turns round a point on the screen, as large when it is blurred`, x > 400 && x < 800 && y === 240 && w.width === w.height && all.d_blur.width === w.width, [x, y, w.width]); }
+      { const [x, y] = places.d_wheel, w = all.d_wheel; check(`${m.label}: Wheel's rim turns round a point on the screen, as large when it is blurred`, x > 400 && x < 800 && y === 240 && w.width === w.height && all.d_blur.width === w.width, [x, y, w.width]);
+        const see = (p, r) => { let n = 0, k = 0; for (let g = 0; g < 360; g++) { const o = p.width / 2, q = 4 * (Math.floor(o + r * o * Math.sin(g * Math.PI / 180)) * p.width + Math.floor(o + r * o * Math.cos(g * Math.PI / 180))) + 3; n += p.data[q] < 20; k += p.data[q] > 240; } return [n, k]; };
+        const [open, spokes] = see(w, 0.5), [none, solid] = see(all.d_behind, 0.5); check(`${m.label}: one sees through between Wheel's spokes, and the brake disc behind them is a picture of its own`, open > 60 && spokes > 60 && !none && solid === 360, [open, spokes, none, solid]); }
       const [car, scan] = [places.i_menu_car, places.j_part18];
       check(`${m.label}: the whole car is seen`, car[0] > 20 && car[0] + all.i_menu_car.width < 780 && scan[0] + all.j_part18.width < 780, `${car[0]} ${all.i_menu_car.width}`);
     }

@@ -44,7 +44,7 @@ function sampleCube(faces, size, x, y, z, out) {
  * look.guide: a map over the grey texture (guides.js); then also line and edge: how much of a pixel shows its 1 and its 2, reverse: the 4 of guide.rear, the map over the coloured one, and with guide.strip strip: its 3
  * scene: {place(p) -> scene, turn(n) -> scene, project(scene) -> [x, y, depth], eye, lights: [{pos, color, att}], body, glass}
  */
-export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGHT_GLASS }) {
+export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGHT_GLASS, near = 0, far = Infinity }) {
   const marks = [].concat(mark);
   const W = w * ss, H = h * ss, depth = new Float32Array(W * H).fill(Infinity), px = new Float32Array(4 * W * H), lamp = new Uint8Array(W * H), { guide } = look, mark2 = guide && new Uint8Array(W * H);
   const { eye, lights } = scene, t3 = [0, 0, 0], shine = [0, 0, 0], drawn = [W, H, 0, 0];           // drawn: the part of the picture with something in it
@@ -97,7 +97,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
               inside = true;
               a *= za; b *= zb; c *= zc;                                  // right in perspective
               const z = 1 / (a + b + c), o = y * W + x;
-              if (z >= depth[o]) continue;
+              if (z >= depth[o] || z < near || z > far) continue;
               a *= z; b *= z; c *= z;
               const mix = (arr, s, q) => a * arr[s * i + q] + b * arr[s * j + q] + c * arr[s * k + q];
               if (lamplike) lamp[o] = 1; else if (!glass) lamp[o] = 0;

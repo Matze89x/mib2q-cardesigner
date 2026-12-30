@@ -36,14 +36,15 @@ class OwnList {
     // ---- Wheel: round the rim; Letters: one word, huge, behind the car; Strips: every function on its own part of the car
     private static final int ARC = 1, LETTERS = 2, STRIPS = 3, STAGE = 4, HALO = 5, SCAN = 6, TUNNEL = 7, ABOVE = 8; private int way; private IWrappedNode3DImage[] views = {}; private float cx, radius; private IWrappedNode3DImage[] dots = {};
     void arc(float x, float r, String mark) { way = ARC; cx = x; radius = r; smallSize = 23; bigSize = 46; m.destroy(bar); bar = image(mark, HMIImage.PIXEL_FORMAT_RGBA8888, 1); bar.setPosition(x - r + 6f, 240f - bar.getUnscaledHeight() / 2f, 0f); }
-    // the wheel turns: with the knob, and with the car. Its own light and the wing before it stay where they are (over.png); fast, the spokes run into each other (blur.png)
+    // the wheel turns: with the knob, and with the car. The brake disc behind it (behind.png), its own light and the wing before it (over.png) stay where they are; fast, the spokes run into each other (blur.png)
     private static final float STEP = 45f, FRAME = 7f, MORE = 4f, ROUND = 360f / 2.1f / 3600f; /* degrees for a line, in one picture of 50 ms (a rim of 15 spokes looks the same every 24: from 12 on it would seem to turn back), and for a km/h in 1 ms: a tyre is about 2.1 m round */
     private IWrappedNode3D turn; private IWrappedNode3DImage wheel, blur; private float pace, turned, line; private OwnLights.Driver driver;
     void wheel() {
-        layer = 8; int[] c = OwnLamps.at("wheel"), o = OwnLamps.at("over"); turn = m.createNode3D(root, "own_turn", 1f, 1f, 1); if (turn == null) throw new IllegalStateException("no wheel"); turn.setPosition(c[0], c[1], 0f);
+        layer = 8; int[] c = OwnLamps.at("wheel"), o = OwnLamps.at("over"); turn = m.createNode3D(root, "own_turn", 1f, 1f, 2); if (turn == null) throw new IllegalStateException("no wheel"); turn.setPosition(c[0], c[1], 0f);
         wheel = image(m, turn, "wheel.png", HMIImage.PIXEL_FORMAT_RGBA8888, 0, owner); wheel.setPosition(-wheel.getUnscaledWidth() / 2f, -wheel.getUnscaledHeight() / 2f, 0f);
-        blur = image("blur.png", HMIImage.PIXEL_FORMAT_RGBA8888, 2); blur.setPosition(c[0] - blur.getUnscaledWidth() / 2f, c[1] - blur.getUnscaledHeight() / 2f, 0f); blur.setVisible(false);
-        IWrappedNode3DImage over = image("over.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3); over.setPosition(o[0], o[1], 0f); more.add(over);
+        IWrappedNode3DImage disc = image("behind.png", HMIImage.PIXEL_FORMAT_RGBA8888, 1); disc.setPosition(c[0] - disc.getUnscaledWidth() / 2f, c[1] - disc.getUnscaledHeight() / 2f, 0f); more.add(disc);
+        blur = image("blur.png", HMIImage.PIXEL_FORMAT_RGBA8888, 3); blur.setPosition(c[0] - blur.getUnscaledWidth() / 2f, c[1] - blur.getUnscaledHeight() / 2f, 0f); blur.setVisible(false);
+        IWrappedNode3DImage over = image("over.png", HMIImage.PIXEL_FORMAT_RGBA8888, 4); over.setPosition(o[0], o[1], 0f); more.add(over);
         driver = new OwnLights.Driver() { public void drive() { if (!gone && !rolling) try { if (root.isVisible()) { at = 0L; spin(); page.triggerRepaint(); } else OwnLights.deaf(this); } catch (Throwable t) { still(t); } } };
     }
     private void still(Throwable t) { OwnTheme.say("the wheel stands still: " + t); rolling = true; OwnLights.deaf(driver); }
@@ -51,7 +52,7 @@ class OwnList {
     private void spin() {
         long t = System.currentTimeMillis(); float dt = at == 0L ? 0f : Math.min(100f, t - at), v = OwnLights.speed(); at = t; pace += (v - pace) * (1f - (float) Math.exp(-dt / 250f)); if (v == 0f && pace < .4f) pace = 0f;
         float a = pace * ROUND * dt, k = Math.min(1f, dt / 50f), b = Math.max(0f, Math.min(1f, (pace - 8f) / 24f)); if (a > FRAME * k) a = k * (FRAME + MORE * (1f - (float) Math.exp((FRAME - a / k) / 20f))); turned = (turned + (OwnLights.back() ? -a : a)) % 360f;
-        turn.setRotationZ(turned - STEP * line); b = .86f * b * b * (3f - 2f * b); blur.setVisible(b > .01f); blur.setOpacity(b);
+        turn.setRotationZ(turned - STEP * line); b = .86f * b * b * (3f - 2f * b); blur.setVisible(b > .01f); blur.setOpacity(b); wheel.setOpacity(1f - b);
         if (pace == 0f && v == 0f || rolling || gone) return; de.audi.atip.hmi.event.EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) return;
         rolling = true; d.postEvent(new de.audi.atip.hmi.event.RunnableEvent(new Runnable() { public void run() { rolling = false; if (!gone) try { if (root.isVisible()) { spin(); page.triggerRepaint(); } else { pace = 0f; OwnLights.deaf(driver); } } catch (Throwable t) { still(t); } } }), pace > 40f ? 50L : 33L);
     }

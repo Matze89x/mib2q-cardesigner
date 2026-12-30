@@ -201,22 +201,34 @@ function rim(camera, size, yaw, cx, d, r, from) {
   if (r) scale(out, cx, r);
   return image(out);
 }
+/** how far behind the front wheel's outside its brake disc lies (a large flat ring in the mesh of the wheels), or where the spokes are over if the car has none there */
+function discDepth({ Tires: { positions: p, subs } }, [cx, cy, side], tyre) {
+  const flat = new Map(), R = tyre / 2;
+  for (const { indices } of subs) for (let i = 0; i < indices.length; i += 3) {
+    const v = [indices[i], indices[i + 1], indices[i + 2]]; if (v.some((k) => p[3 * k] > 0 || p[3 * k + 2] < 0)) continue;
+    const [a, b, c] = v.map((k) => [(p[3 * k] - cx) / R, (p[3 * k + 1] - cy) / R, (side - p[3 * k + 2]) / R]);
+    if (Math.abs(a[2] - b[2]) + Math.abs(a[2] - c[2]) > 0.012 || a[2] < 0.15 || a[2] > 0.45 || [a, b, c].some((q) => Math.hypot(q[0], q[1]) > 0.63)) continue;
+    const k = Math.round(a[2] * 50); flat.set(k, (flat.get(k) || 0) + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / (2 * Math.PI));
+  }
+  const [at, area] = [...flat].reduce((m, e) => (e[1] > m[1] ? e : m), [0, 0]);
+  return R * (area > 0.1 ? at / 50 - 0.025 : 0.3);
+}
 /**
- * Wheel, the parts that turn: {pictures: {wheel: the whole wheel without the light's direction, blur: the same turning fast, over: what stays where it is (the
- * light from above, the wing before the tyre, the dark at the words' side)}, places}. All lie round `cx`, 240 on the still picture, and at rest look like it
+ * Wheel, the parts that turn: {pictures: {wheel: tyre and rim without the light's direction, blur: the same turning fast, behind: what one sees between the spokes and
+ * does not turn (the brake disc, not the wheel on the car's other side), over: what stays before them (the light from above, the wing before the tyre, the dark at the words' side)}, places}. All lie round
+ * `cx`, 240 on the still picture, and at rest look like it
  */
 function turning(camera, size, cx, d, from) {
   const D = 2 * Math.ceil(0.515 * d) + 4, m = D / 2, n = D * D, cam = lookAt(0, 0, 9 * (size.tyre / 0.987), [size.wheel[0], 0.5, 0]), F = (d * project(size.wheel, cam.eye, cam.C, 1, 0, 0)[2]) / size.tyre, mark = [MAT.RIM, MAT.RUBBER];
-  const at0 = pinned(cam, F, size.wheel, m, m), alone = camera.free({ ...at0, only: 'Tires' }, D, D, mark).data, { data: car, lamps: seen } = camera.free(at0, D, D, mark);
+  const at0 = pinned(cam, F, size.wheel, m, m), cut = cam.eye[2] - size.wheel[2] + discDepth(camera.meshes, size.wheel, size.tyre);
+  const alone = camera.free({ ...at0, only: 'Tires', far: cut }, D, D, mark).data, still = camera.free({ ...at0, near: cut, far: cut + size.tyre }, D, D, mark).data, { data: car, lamps: seen } = camera.free(at0, D, D, mark);
   // round the hub: each ring's mean, and how much brighter one side of it is (a rim's spokes even out, the light does not)
   const R = Math.floor(m), N = 1440, polar = (x, y) => [Math.hypot(x, y), Math.floor(((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * N)];
-  // from outside up to the first bit of the wheel something stands before it; between the spokes one sees what is behind: there each ring gets its mean, as the wheel
-  // alone would show the one on the car's other side
-  const edge = new Float32Array(N).fill(R), gap = new Float32Array(4 * R);
+  // from outside up to the first bit of the wheel something stands before it
+  const edge = new Float32Array(N).fill(R);
   for (let k = 0; k < N; k++) { const a = (2 * Math.PI * (k + 0.5)) / N; for (let r = R - 1; r >= 0; r--) { if (seen[Math.floor(m + r * Math.sin(a)) * D + Math.floor(m + r * Math.cos(a))] > 0.5) break; edge[k] = r; } }
   const covered = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { const [r, k] = polar((i % D) + 0.5 - m, Math.floor(i / D) + 0.5 - m), t = Math.min(R - 1, Math.floor(r)); covered[i] = r >= edge[k] - 1.5 ? 1 : 0; if (!covered[i] && seen[i] < 0.02) { for (let q = 0; q < 3; q++) gap[4 * t + q] += car[4 * i + q]; gap[4 * t + 3]++; } }
-  for (let i = 0; i < n; i++) if (!covered[i] && seen[i] < 1) { const t = Math.min(R - 1, Math.floor(Math.hypot((i % D) + 0.5 - m, Math.floor(i / D) + 0.5 - m))), g = gap[4 * t + 3] || 1; for (let q = 0; q < 3; q++) alone[4 * i + q] = alone[4 * i + q] * seen[i] + (gap[4 * t + q] / g) * (1 - seen[i]); alone[4 * i + 3] = 1; }
+  for (let i = 0; i < n; i++) { const [r, k] = polar((i % D) + 0.5 - m, Math.floor(i / D) + 0.5 - m); covered[i] = r >= edge[k] - 1.5 ? 1 : 0; }
   const mean = new Float32Array(4 * R), side = [new Float32Array(R), new Float32Array(R), new Float32Array(R)];
   for (let r = 0; r < R; r++) for (let k = 0; k < N; k++) {
     const a = (2 * Math.PI * k) / N, c = Math.cos(a), s = Math.sin(a), x = m + (r + 0.5) * c - 0.5, y = m + (r + 0.5) * s - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0; let l = 0;
@@ -226,10 +238,11 @@ function turning(camera, size, cx, d, from) {
   const soft = side.map((v) => v.map((_, r) => { let t = 0, w = 0; for (let k = -18; k <= 18; k++) if (r + k >= 0 && r + k < R) { const g = Math.exp(-((k / 8) ** 2)); t += g * v[r + k]; w += g; } return t / w; }));
   /** the light on the still wheel at x, y from the hub: 1 on the bright side */
   const light = (x, y) => { const r = Math.hypot(x, y) || 1, k = Math.min(R - 1, Math.floor(r)), [l, a, b] = soft.map((v) => v[k]), h = Math.hypot(a, b); return l + h < 1e-4 ? 1 : Math.max(0.3, (l + (a * x + b * y) / r) / (l + h)); };
-  const wheel = new Float32Array(4 * n), blur = new Float32Array(4 * n), top = new Float32Array(4 * W * H);
+  const wheel = new Float32Array(4 * n), blur = new Float32Array(4 * n), back = new Float32Array(4 * n), top = new Float32Array(4 * W * H);
   for (let i = 0; i < n; i++) {
     const x = (i % D) + 0.5 - m, y = Math.floor(i / D) + 0.5 - m, r = Math.hypot(x, y), a = alone[4 * i + 3], g = light(x, y), k = Math.max(0, Math.min(R - 2, Math.floor(r - 0.5))), f = clamp(r - 0.5 - k), away = clamp(R - r);
     for (let q = 0; q < 3; q++) { wheel[4 * i + q] = Math.min(a, (1.15 * alone[4 * i + q]) / g); const v = mean[4 * k + q] * (1 - f) + mean[4 * k + 4 + q] * f, [l, p, z] = soft.map((u) => u[k]); blur[4 * i + q] = away * Math.min(1, (1.15 * v * (l + Math.hypot(p, z))) / Math.max(1e-4, l)); }
+    back[4 * i + 3] = clamp(d / 2 - 3 - r); for (let q = 0; q < 3; q++) back[4 * i + q] = back[4 * i + 3] * Math.min(1, (1.15 * still[4 * i + q]) / g);
     wheel[4 * i + 3] = a; blur[4 * i + 3] = away * (mean[4 * k + 3] * (1 - f) + mean[4 * k + 7] * f);
   }
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
@@ -240,7 +253,7 @@ function turning(camera, size, cx, d, from) {
   }
   const picture = (a, w) => { const out = new Uint8Array(a.length); for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 0.002) { for (let q = 0; q < 3; q++) out[i + q] = Math.round(255 * clamp(a[i + q] / a[i + 3])); out[i + 3] = Math.round(255 * clamp(a[i + 3])); } return { width: w, height: a.length / 4 / w, channels: 4, data: out }; };
   const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W, Math.ceil(cx + R));
-  return { pictures: { wheel: picture(wheel, D), blur: picture(blur, D), over: cutFrom(top, [x0, 0, x1, H]) }, places: { wheel: [cx, 240], over: [x0, 0] } };
+  return { pictures: { wheel: picture(wheel, D), blur: picture(blur, D), behind: picture(back, D), over: cutFrom(top, [x0, 0, x1, H]) }, places: { wheel: [cx, 240], over: [x0, 0] } };
 }
 /** Night: the car nearly dark, its lamps lit. mark: whose lamps */
 function night(camera, cam, bright, mark, shade, tint = [1, 1, 1]) {
