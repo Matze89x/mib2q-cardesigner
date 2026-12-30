@@ -268,7 +268,7 @@ class OwnList {
         if (bar == null) return;
         int c = color(rc, s); if (c != color) { color = c; bar.setModulateColor(EALManager.createColorCode(c)); }
     }
-    private static int color(RedrawContextHigh rc, AbstractPlaceholderMenuController.PlaceholderItemEntry s) {
+    static int color(RedrawContextHigh rc, AbstractPlaceholderMenuController.PlaceholderItemEntry s) {
         int[] own = s.getItem().getColorIndices(), all = rc.getActiveColorPlate();
         return own != null && own.length > 0 && all != null && all.length > own[0] ? all[own[0]] : rc.getColor(0);
     }

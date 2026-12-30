@@ -34,7 +34,7 @@ public final class OwnLights {
         Finder(BundleContext c, String name, int[] what, DSIListener to) { this.c = c; this.name = name; this.what = what; this.to = to; new ServiceTracker(c, name, this).open(); }
         public Object addingService(ServiceReference r) {
             try { Object n = r.getProperty("DEVICE_INSTANCE"); if (n instanceof Integer && ((Integer) n).intValue() != 0) return null;
-                Object o = c.getService(r); if (!(o instanceof DSIBase)) return null; ((DSIBase) o).setNotification(what, to); if (to instanceof Vehicle) synchronized (OwnLights.class) { vehicle = (DSIBase) o; if (driver != null) vehicle.setNotification(SPEED, ear); if (RECORD) vehicle.setNotification(new int[] { SPEED, 17 }, gauges); } note("listening to " + name.substring(name.lastIndexOf('.') + 1)); return o; }
+                Object o = c.getService(r); if (!(o instanceof DSIBase)) return null; ((DSIBase) o).setNotification(what, to); if (to instanceof Vehicle) synchronized (OwnLights.class) { vehicle = (DSIBase) o; if (driver != null) vehicle.setNotification(SPEED, ear); if (RECORD || wanted) vehicle.setNotification(ENGINES, gauges); } note("listening to " + name.substring(name.lastIndexOf('.') + 1)); return o; }
             catch (Throwable t) { OwnTheme.say("lamps: " + t); return null; }
         }
         public void modifiedService(ServiceReference r, Object o) { }
@@ -51,7 +51,7 @@ public final class OwnLights {
         public void updateDynamicVehicleInfoHighFrequentViewOptions(DynamicVehicleInfoHighFrequentViewOptions v, int ok) { try { note("can " + ok + " brakepressure " + s(v.brakePressure)); if (RECORD) OwnGauges.can(v); } catch (Throwable t) { OwnTheme.say("lamps: " + t); } }
         public void updateDynamicVehicleInfoMidFrequent(DynamicVehicleInfoMidFrequent v, int ok) { try {
             count++; valid = ok; if (ok != VALID || v == null) { note("not valid " + ok); return; }
-            if (RECORD) OwnGauges.mid(v);
+            OwnGauges.mid(v);
             String now = "blink " + v.blinkingState + " brake " + b(v.driverIsBraking) + " low " + b(v.lowBeamHeadlightIsActive) + " high " + b(v.highBeamHeadlightIsActive) + " fog " + b(v.fogLightFrontIsActive) + " rearfog " + b(v.fogLightRearIsActive) + " day " + b(v.daytimeRunningLightIsActive) + " lane " + b(v.highwayBlinkingState);
             if (now.equals(before)) return; before = now; note(now); boolean[] is = { v.daytimeRunningLightIsActive, v.lowBeamHeadlightIsActive, v.highBeamHeadlightIsActive, v.driverIsBraking }; StringBuffer t = new StringBuffer(); for (int i = 0; i < 4; i++) { ever[i] |= is[i]; if (i == 3) { last = t.toString(); t.setLength(0); } t.append("TAFB".charAt(i)).append(b(is[i])).append(ever[i] ? "* " : " "); } rest = t.append("L").append(v.blinkingState).toString();
             synchronized (OwnLights.class) { int k = v.blinkingState & 3; if (k != 0 && blink == 0) since = System.currentTimeMillis(); blink = k; brake = v.driverIsBraking; low = v.lowBeamHeadlightIsActive; high = v.highBeamHeadlightIsActive; day = v.daytimeRunningLightIsActive; dayKnown |= day || dayThere && (low || high); }
@@ -113,7 +113,10 @@ public final class OwnLights {
     // ---- the speed, for whoever turns a wheel with it; the MMI sends it often, so only while that is on the screen
     /** drive: called in the drawing thread when the car starts to move */
     public interface Driver { void drive(); }
-    private static final int SPEED = 14; private static final Vehicle ear = new Vehicle(), /* test versions: the engine's values, for OwnGauges */ gauges = new Vehicle(); private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, back, heardSpeed, going;
+    private static final int SPEED = 14; private static final int[] ENGINES = { SPEED, 17 }; private static final Vehicle ear = new Vehicle(), /* the engine's values, for OwnGauges */ gauges = new Vehicle(); private static boolean wanted;
+    /** the page of gauges was opened: from now on its values come (in the test versions they always do) */
+    static synchronized void gauges() { if (wanted) return; wanted = true; if (!RECORD && vehicle != null) try { vehicle.setNotification(ENGINES, gauges); } catch (RuntimeException t) { OwnTheme.say("gauges: " + t); } }
+    private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, back, heardSpeed, going;
     public static void listen(Driver d) { synchronized (OwnLights.class) { if (driver == d) return; boolean was = driver != null; driver = d; if (!was && vehicle != null) try { vehicle.setNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     public static void deaf(Driver d) { synchronized (OwnLights.class) { if (driver != d) return; driver = null; fast = false; if (vehicle != null) try { vehicle.clearNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     /** km/h. A car that only tells whether it stands counts as slow while it does not */
@@ -145,7 +148,7 @@ public final class OwnLights {
 
     // ---- what was heard
     private static final StringBuffer heard = new StringBuffer(); private static final long T0 = System.currentTimeMillis(); private static long size = -1; private static int count, told;
-    private static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
+    static final boolean RECORD = new File(OwnTheme.DIR + "record.txt").exists();
     private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
     /** the engine's values leave room for the lamps */
     static void engine(String s) { if (size < ENGINE) note(s); }

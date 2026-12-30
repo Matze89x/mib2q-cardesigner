@@ -112,7 +112,13 @@ public final class OwnPages implements HMIBundle {
     public Screen getScreen(int n, int t) {
         Screen s = (Screen) ready(mmi.getScreen(n, t), String.valueOf(n));
         if (n == SETTINGS && s != null) try { OwnThemeItem.add(menu((AbstractWidget) s)); OwnTheme.say("entry in the settings"); } catch (Throwable x) { OwnTheme.say("no entry in the settings: " + x); x.printStackTrace(); }
+        if (s instanceof AbstractWidgetController) try { MainWizardController w = wizard((AbstractWidget) s); if (w != null) { OwnGaugeItem.add((AbstractWidgetController) s, w); OwnTheme.say("gauges in the main menu"); } } catch (Throwable x) { OwnTheme.say("no gauges in the main menu: " + x); x.printStackTrace(); }
         return s;
+    }
+    private static MainWizardController wizard(AbstractWidget w) {
+        if (w instanceof MainWizardController) return (MainWizardController) w;
+        List l = w.getChildren(); if (l != null) for (Iterator i = l.iterator(); i.hasNext();) { MainWizardController m = wizard((AbstractWidget) i.next()); if (m != null) return m; }
+        return null;
     }
     private static MenuController menu(AbstractWidget w) {
         if (w instanceof MenuController) return (MenuController) w;

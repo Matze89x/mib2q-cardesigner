@@ -4,20 +4,53 @@ import org.dsi.ifc.base.*;
 import org.dsi.ifc.carkombi.*;
 import org.dsi.ifc.carvehiclestates.*;
 import org.dsi.ifc.global.*;
-/** Test versions only: which of the engine's values (boost, power, torque, g-forces, temperatures) a car gives the MMI, for a page of gauges. Only listens; writes from .. to
- *  within five seconds into the lamps' record, and shows nothing. The speed is left out on purpose: nobody needs to pass that on. */
-final class OwnGauges {
+/** The engine's values (boost, power, torque, g-forces) as the MMI hears of them, for the page of gauges (OwnGaugePage). Only listens, from the first time that page is opened on:
+ *  so the highest values and the curve go on while another page is on the screen.
+ *  Test versions listen from the start and write from .. to within five seconds into the lamps' record. The speed is left out on purpose: nobody needs to pass that on. */
+public final class OwnGauges {
     private static final String[] NAMES = { "rpm", "boost%", "boostabs", "power", "torque", "along", "across", "pedal", "powermeter", "gear", "gearboxoil", "oil", "coolant" };
     private static final int GEAR = 9, GEARBOX = 10, OIL = 11, WATER = 12, EVERY = 5000;
     private static final float[] lo = new float[NAMES.length], hi = new float[NAMES.length], now = new float[NAMES.length]; private static final boolean[] has = new boolean[NAMES.length];
+    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, VALUES = 10;
+    /** the curve: a value every EACH ms, the last KEEP of them */ public static final int EACH = 500, KEEP = 62; private static final float G = 9.81f;
+    private static final float[] value = new float[VALUES], most = new float[VALUES]; private static final float[][] curve = new float[VALUES][KEEP]; private static int kept; private static long last, came; private static boolean boost; private static float fullBoost, fullPower;
     private static int n, state; private static long next; private static String before = "";
     private OwnGauges() { }
 
+    /** from now on the values are wanted */
+    public static void open() { OwnLights.gauges(); }
+    public static synchronized float now(int i) { return value[i]; }
+    /** the highest one since the MMI's start or since forget() */
+    public static synchronized float most(int i) { return most[i]; }
+    public static synchronized void forget() { for (int i = 0; i < VALUES; i++) most[i] = i == FORCE ? 0f : value[i]; }
+    /** does this car tell its boost? Many send 0 all the time, also for power and torque */
+    public static synchronized boolean boost() { return boost; }
+    /** what the engine can do at most, in bar over the air outside and in kW; 0: not told */
+    public static synchronized float fullBoost() { return fullBoost; } public static synchronized float fullPower() { return fullPower; }
+    /** how many values the curve has had so far; the i-th of them, which must be one of the last KEEP */
+    public static synchronized int kept() { return kept; } public static synchronized float curve(int what, int i) { return curve[what][i % KEEP]; }
+    /** how much of EACH has gone by since the last value of the curve, 0..1; stands still while the car says nothing */
+    public static synchronized float since() { return kept == 0 ? 0f : Math.max(0f, Math.min(1f, (Math.min(System.currentTimeMillis(), came + 300L) - last) / (float) EACH)); }
+    /** test versions note how fast the MMI draws the page: which one, pictures, and how long making them took, every ten seconds */
+    private static int drawn, page = -1; private static long spent, slow, since;
+    public static synchronized void pace(int which, long took) {
+        if (!OwnLights.RECORD) return; long t = System.currentTimeMillis(); if (which != page || t - since > 10000L || t < since) { if (drawn > 20) OwnLights.engine("gauges page " + page + ": " + drawn + " pictures in " + (t - since) + " ms, each " + spent * 100L / drawn / 100f + " ms, most " + slow); drawn = 0; spent = slow = 0L; since = t; page = which; }
+        drawn++; spent += took; slow = Math.max(slow, took);
+    }
+    private static void set(int i, float x) { value[i] = x; if (x > most[i]) most[i] = x; }
+    private static void keep(DynamicVehicleInfoHighFrequent v) {
+        set(RPM, v.engineSpeed); set(POWER, v.currentOutputPower); set(TORQUE, v.currentTorque); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
+        if (v.absChargingAirPressure > .05f) boost = true; set(BOOST, Math.max(0f, v.absChargingAirPressure - 1f)); // comes as absolute pressure
+        came = System.currentTimeMillis(); if (kept > 0 && came - last < EACH && came >= last) return; last = kept > 0 && came - last < 2 * EACH && came > last ? last + EACH : came;
+        for (int i = 0; i < VALUES; i++) curve[i][kept % KEEP] = value[i]; kept++;
+    }
+
     static synchronized void high(DynamicVehicleInfoHighFrequent v, int ok) {
+        if (v != null && ok == 1) keep(v); if (!OwnLights.RECORD) return;
         n++; state = ok; if (v != null) { float[] a = { v.engineSpeed, v.relChargingAirPressure, v.absChargingAirPressure, v.currentOutputPower, v.currentTorque, v.longitudinalAcceleration, v.lateralAcceleration, v.acceleratorPosition, v.powermeter }; for (int i = 0; i < a.length; i++) put(i, a[i]); }
         line();
     }
-    static synchronized void mid(DynamicVehicleInfoMidFrequent v) { put(GEAR, v.currentGear); put(GEARBOX, v.gearboxOilTemperature); }
+    static synchronized void mid(DynamicVehicleInfoMidFrequent v) { value[IN_GEAR] = v.currentGear; set(GEARBOX_OIL, v.gearboxOilTemperature); put(GEAR, v.currentGear); put(GEARBOX, v.gearboxOilTemperature); }
     private static void put(int i, float x) { if (!has[i]) { has[i] = true; lo[i] = hi[i] = x; } now[i] = x; lo[i] = Math.min(lo[i], x); hi[i] = Math.max(hi[i], x); }
     private static void line() {
         long t = System.currentTimeMillis(); if (t < next && next - t <= EVERY) return; next = t + EVERY;
@@ -27,7 +60,7 @@ final class OwnGauges {
     private static String text(float x) { return x == (int) x ? "" + (int) x : "" + Math.round(x * 100f) / 100f; }
 
     static void can(DynamicVehicleInfoHighFrequentViewOptions v) { OwnLights.engine("engine can rpm " + s(v.engineSpeed) + " boost% " + s(v.relChargingAirPressure) + " boostabs " + s(v.absChargingAirPressure) + " power " + s(v.currentOutputPower) + " torque " + s(v.currentTorque) + " along " + s(v.longitudinalAcceleration) + " across " + s(v.lateralAcceleration) + " pedal " + s(v.acceleratorPosition) + " powermeter " + s(v.powermeter)); }
-    static void most(SemiStaticVehicleData v, int ok) { OwnLights.engine("engine most " + ok + (v == null ? " none" : " boost " + v.maxChargingAirPressure + " power " + v.maxOutputPower + " torque " + v.maxTorque + " size " + v.engineDisplacement)); }
+    static void most(SemiStaticVehicleData v, int ok) { if (v != null && ok == 1) synchronized (OwnGauges.class) { fullBoost = Math.max(0f, v.maxChargingAirPressure - 1f); fullPower = v.maxOutputPower; if (fullBoost > 0f) boost = true; } OwnLights.engine("engine most " + ok + (v == null ? " none" : " boost " + v.maxChargingAirPressure + " power " + v.maxOutputPower + " torque " + v.maxTorque + " size " + v.engineDisplacement)); }
     private static String s(CarViewOption o) { return o == null ? "-" : o.state + "/" + o.reason; }
 
     /** the instruments' temperatures. Their listener has more than a hundred methods, two of them matter */

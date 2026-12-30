@@ -3,10 +3,10 @@ import de.esolutions.hmi.widgets.audi.base.*;
 import de.esolutions.hmi.widgets.audi.base.eal.*;
 import de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController;
 import de.esolutions.hmi.widgets.audi.evo.high.RedrawContextHigh;
-import de.esolutions.hmi.widgets.audi.evo.widgets.MainWizardController;
+import de.esolutions.hmi.widgets.audi.evo.widgets.*;
 /** Own main menu. The knob, the choice and what a press does stay with the MMI, only the drawing is new. In the MMI's own design the car's lamps come on top. */
 public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
-    private final MainWizardController menu; private OwnList list; private OwnLamps lamps;
+    private final MainWizardController menu; private OwnList list; private OwnLamps lamps; private OwnGaugePage gauges;
     public OwnMainWizardRendererHigh(MainWizardController c) { super(c); menu = c; }
     public void render(RedrawContext rc) {
         OwnLights.start();
@@ -40,11 +40,11 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
     }
     public void disconnect() { try { drop(); overDrop(); } catch (Throwable t) { OwnTheme.fail("clearing", t); } super.disconnect(); }
     private void fail(Throwable t) { OwnTheme.fail("main menu", t); try { drop(); } catch (Throwable x) { OwnTheme.say("while clearing: " + x); } }
-    private void drop() { if (lamps != null) lamps.drop(); lamps = null; OwnList l = list; list = null; if (l != null) l.drop(); }
+    private void drop() { OwnGaugePage g = gauges; gauges = null; if (g != null) g.drop(); if (lamps != null) lamps.drop(); lamps = null; OwnList l = list; list = null; if (l != null) l.drop(); }
     private void fade() {
         if (list == null) return;
         float f = menu.getInOutPosition(); list.root.setVisible(f > 0f && menu.shouldRender()); list.open(f);
-        list.root.setOpacity(f * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening()));
+        list.root.setOpacity(f * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening()) * (gauges == null ? 1f : 1f - gauges.seen()));
     }
     private void draw(RedrawContextHigh rc) {
         if (!menu.shouldRender()) { fade(); return; }
@@ -69,6 +69,13 @@ public class OwnMainWizardRendererHigh extends MainWizardRendererHigh {
             OwnTheme.say("main menu");
         }
         if (lamps != null && menu.getInOutPosition() > 0f) lamps.show();
-        fade(); list.draw(getInheritedFont(), menu.getSlots(), menu.getFocusCursor(), menu.isBouncing() ? menu.getBounceOffset() : 0f, rc, menu.isLockingActive());
+        fade(); list.draw(getInheritedFont(), menu.getSlots(), menu.getFocusCursor(), menu.isBouncing() ? menu.getBounceOffset() : 0f, rc, menu.isLockingActive()); gauges(rc);
+    }
+    /** the page of gauges over the menu, from the press on its entry until it has gone again */
+    private void gauges(RedrawContextHigh rc) {
+        OwnGaugeItem g = OwnGaugeItem.of(menu); if (g == null || gauges == null && !g.open()) return;
+        if (gauges == null) gauges = new OwnGaugePage(getEALManager(), rc.parentNode, rc.getCalculatedNodeIndex(menu.getDepth()) + 1, getInheritedFont(), menu, g);
+        if (gauges.gone()) { OwnGaugePage p = gauges; gauges = null; p.drop(); } else gauges.draw(OwnList.color(rc, menu.getFocusCursor().getTargetItemEntry()), menu.getInOutPosition() * menu.getRenderOpacity() * (1f - menu.getMainWizardDarkening()));
+        fade();
     }
 }
