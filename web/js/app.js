@@ -625,7 +625,7 @@ function syncControls() {
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
   $('menusHint').textContent = !ready ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Twelve designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
-      + (opts.menus === 'off' ? '' : (model.screen ? ' Only for the firmware MHI2_ER_AU37x_P5089 (MU1326). They have been tried in a real S3 Sportback.' : ' They have been tried in a real A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
+      + (opts.menus === 'off' ? '' : (model.screen ? ' Only for the firmwares MHI2_ER_AU37x_P5089 (MU1326) and MHI2_US_AU37X_K5512 (MU1484). They have been tried in a real S3 Sportback with MU1326.' : ' They have been tried in a real A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
   const ground = lowest(model, opts.bumpers).max;
   if (car) opts.lowerCm = Math.min(ground, opts.lowerCm);
   $('lowerCm').max = ground;

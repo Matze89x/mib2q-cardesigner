@@ -18,8 +18,8 @@ driver's seat.
 **[Which cars](#which-cars)** ·
 **[Undo it](#undo)**
 
-> **For two firmwares only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7, or with
-> `MHI2_ER_AU37x_P5089_MU1326`, in an A3 or S3 (8V). You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
+> **For three firmwares only:** MIB2 High with `MHI2Q_ER_AUG22_P5092_MU1329`, in an A4, A5, Q2, Q5 or Q7, or with
+> `MHI2_ER_AU37x_P5089_MU1326` (Europe) or `MHI2_US_AU37X_K5512_MU1484` (US), in an A3, S3 or RS3 (8V). You need an SD card with M.I.B. ("More Incredible Bash"). Not sure? [Before you start](#before-you-start) tells you what you need.
 
 ## This is what it looks like in the car
 
@@ -68,8 +68,8 @@ everything, an A4 no boost, power or torque, so it gets the g-forces with engine
 lights, in the own menus, in Audi's main menu and on the 3D car in drive select and in the car menu. Not every car reports all of them. An A4
 does not say which headlights are on: there the low beams follow the MMI's night display.
 
-The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or `MHI2_ER_AU37x_P5089` (MU1326) in an A3 or S3, whose smaller screen they are laid
-out for. They have run in two real cars, an A4 Avant and an S3 Sportback; in the other cars only in Audi's own MMI software on a computer. Make
+The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or in an A3, S3 or RS3, whose smaller screen they are laid out for,
+`MHI2_ER_AU37x_P5089` (MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in two real cars, an A4 Avant and an S3 Sportback; in the other cars only in Audi's own MMI software on a computer. Make
 the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do not remove them.
 
 ![Twelve main menus with a black A4 Avant in them: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)

@@ -72,6 +72,12 @@ f=$T/a3/mod/custom.sh; sed -e "s/6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef
 use "$T/a3"; check "A3: install rc" "$(run install)" 0; check "A3: twelve designs" "$(ls "$PICS" | grep -c '^[a-l]_menu\.png$')" 12
 check "A3: jar, design, screen" "$([ -f "$J" ] && echo jar) $(cat "$PICS/own.txt") $(grep screen "$PICS/lamps.txt")" "jar theme=1 screen=800"; check "A3: says where to choose" "$(said 'settings, Design')" "yes"
 check "A3: restore rc" "$(run restore)" 0; check "A3: restore: gone" "$(gone)" yes
+# the same A3 with the US program (MU1484): installed too, a third program is not
+echo "us program" > "$T/lsd.jxe"; ok3 "a program nobody knows"
+sed "s/ab836c3413e0045a0ec738e8364ff43698f0bcffa0014587e602905ae633d457/$(sum "$T/lsd.jxe")/" "$f" > "$f.new" && mv "$f.new" "$f"
+use "$T/a3"; check "A3, US: install rc" "$(run install)" 0; check "A3, US: installed" "$([ -f "$J" ] && echo jar) $(ls "$PICS" | grep -c '^[a-l]_menu\.png$')" "jar 12"
+echo program > "$T/lsd.jxe"; check "A3, Europe with the same package" "$(run install) $([ -f "$J" ] && echo jar)" "0 jar"
+rm "$T/lsd.jxe"; ok3 "no program found"; echo other > "$T/lsd/lsd.sh"; echo "us program" > "$T/lsd.jxe"; ok3 "another start script"
 
 echo "own menus ($SH): $pass passed, $failn failed"
 [ "$failn" = 0 ]

@@ -8,8 +8,8 @@
 #   mod/a4carmenu/MODE = backup   -> only copy the unit's original files to the card (changes nothing on the
 #                                    unit; for the customizer, works without any .kzb on the card)
 #
-# For MHI2Q_ER_AUG22_P5092 (MU1329) and, for the A3 / S3 (8V), MHI2_ER_AU37x_P5089 (MU1326; its car files are in the folder
-# HMISystemEvoHighScale, found by itself): every file on the unit must be exactly the original
+# For MHI2Q_ER_AUG22_P5092 (MU1329) and, for the A3 / S3 (8V), MHI2_ER_AU37x_P5089 (MU1326) or MHI2_US_AU37X_K5512 (MU1484; their
+# car files are the same, in the folder HMISystemEvoHighScale, found by itself): every file on the unit must be exactly the original
 # or exactly one of our modified ones (SHA-256), otherwise nothing is changed.
 # Before the first install the unit's own files are saved to <card>/a4carmenu_backup/.
 # Writes go to a temporary name, are checked, and only then replace the real file.
@@ -79,10 +79,11 @@ MENUO=549eb36026521ab6aaf5de27d7e9a6d6bfe27812e10e9e8bb288b614ae243dee
 MENUSHA=
 # The own menus (Front, Silhouette, Horizon and the others): only installed if the package has them (own_menus.pack; OWNSHA is its SHA-256, filled in
 # by the customizer). One program file more in a folder from which Audi's start script loads every .jar, and a folder of pictures: no
-# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed; FWA3: the A3's.
+# file of Audi's is changed, and without own_menus.jar the menus are Audi's. FWS: the program it was made for, else it is not installed; FWA3: the A3's,
+# of MU1326 (Europe) or MU1484 (US), whose lsd.sh is the same.
 LSD=${A4_LSD:-/mnt/app/eso/hmi/lsd}; OWNKEEP=${A4_OWNKEEP:-/mnt/persist/var}
 FWS="${A4_JXE:-/ifs/lsd.jxe}:8cd5994945fca9d983b268baa05c6ecad597fd2f99feaa2e83e831533e16fb48 $LSD/lsd.sh:48e3e5f15deec90bf2dffeb671acc1562b4a337d4a3c00403ba3849857d439b2"
-FWA3="${A4_JXE:-/ifs/lsd.jxe}:6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423 $LSD/lsd.sh:d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3"
+FWA3="${A4_JXE:-/ifs/lsd.jxe}:6aae98bbbcdd68b03fef4499d31a90205dcf9954459f3ef9a3df02ee937b4423|ab836c3413e0045a0ec738e8364ff43698f0bcffa0014587e602905ae633d457 $LSD/lsd.sh:d4527c054aad325587553269f2d93da70f9f3df7cc00b331921b37533dc9d0b3"
 OWNSHA=
 LOOK=              # folder of a look that came from the phone (MODE wifi)
 # info NAME: sets OSHA (original), MSHA (modified), OLD (earlier modified versions that may be installed)
@@ -727,9 +728,9 @@ own_on() {
     pack=${LOOK:-$PKG}/own_menus.pack
     [ "$(sha "$pack")" = "$OWNSHA" ] || { ERR="own_menus.pack on the card is damaged or missing"; return 1; }
     say "own menus: looking at the MMI's program, this takes a moment"
-    fw="$FWS" fwn="MHI2Q_ER_AUG22_P5092 MU1329"; case $CAR in AU37?) fw=$FWA3 fwn="MHI2_ER_AU37x_P5089 MU1326" ;; esac
+    fw="$FWS" fwn="MHI2Q_ER_AUG22_P5092 MU1329"; case $CAR in AU37?) fw=$FWA3 fwn="MHI2_ER_AU37x_P5089 MU1326 or MHI2_US_AU37X_K5512 MU1484" ;; esac
     for f in $fw; do
-        [ "$(sha "${f%%:*}")" = "${f#*:}" ] || { ERR="${f%%:*} is not the one of $fwn, they are only for that firmware"; return 1; }
+        case "|${f#*:}|" in *"|$(sha "${f%%:*}")|"*) ;; *) false ;; esac || { own_off; ERR="${f%%:*} is not the one of $fwn, they are only for that firmware"; return 1; }
     done
     own_off || return 1
     mkdir -p "$OWNPICS" 2>/dev/null
