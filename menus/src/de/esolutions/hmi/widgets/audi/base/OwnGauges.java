@@ -22,7 +22,7 @@ public final class OwnGauges {
     public static synchronized float now(int i) { return value[i]; }
     /** the highest one since the MMI's start or since forget() */
     public static synchronized float most(int i) { return most[i]; }
-    public static synchronized void forget() { for (int i = 0; i < VALUES; i++) most[i] = i == FORCE ? 0f : value[i]; }
+    public static synchronized void forget() { for (int i = 0; i < VALUES; i++) most[i] = i == FORCE ? 0f : i == BOOST ? Math.max(0f, value[i]) : value[i]; }
     /** does this car tell its boost? Many send 0 all the time, also for power and torque */
     public static synchronized boolean boost() { return boost; }
     /** what the engine can do at most, in bar over the air outside and in kW; 0: not told */
@@ -40,7 +40,7 @@ public final class OwnGauges {
     private static void set(int i, float x) { value[i] = x; if (x > most[i]) most[i] = x; }
     private static void keep(DynamicVehicleInfoHighFrequent v) {
         set(RPM, v.engineSpeed); set(POWER, v.currentOutputPower); set(TORQUE, v.currentTorque); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
-        if (v.absChargingAirPressure > .05f) boost = true; set(BOOST, Math.max(0f, v.absChargingAirPressure - 1f)); // comes as absolute pressure
+        if (v.absChargingAirPressure > .05f) boost = true; set(BOOST, v.absChargingAirPressure > .05f ? v.absChargingAirPressure - 1f : 0f); // comes as absolute pressure, 0 while the engine is off. Below 0 most of the time: the engine draws its air in
         came = System.currentTimeMillis(); if (kept > 0 && came - last < EACH && came >= last) return; last = kept > 0 && came - last < 2 * EACH && came > last ? last + EACH : came;
         for (int i = 0; i < VALUES; i++) curve[i][kept % KEEP] = value[i]; kept++;
     }

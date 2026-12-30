@@ -4,8 +4,8 @@ import { placedFor, lettering } from './menus.js';
 export const GAUGE_PAGES = ['Boost', 'At a glance', 'G-forces', 'The last 30 seconds'], WITH_CAR = 2;        // the page with the car from above, which the design Above has
 const WHITE = '#e9ebee', GREY = '#8b9098', DIM = '#6d727a', RED = '#f50537', SWEEP = 130, rad = (a) => (a * Math.PI) / 180;
 
-/** the curve: seconds and boost, of 2 bar */
-const RUN = [[0, 0], [2.5, 0], [4.6, 0.34], [7.4, 0.33], [8.1, 0], [12, 0], [14.4, 0.66], [18.6, 0.705], [19.1, 0.24], [21.2, 0.58], [30, 0.62]];
+/** the curve: seconds and boost in bar */
+const RUN = [[0, -0.55], [2.5, -0.5], [4.6, 0.62], [7.4, 0.6], [8.1, -0.75], [12, -0.6], [14.4, 1.3], [18.6, 1.41], [19.1, 0.3], [21.2, 1.16], [30, 1.24]];
 let pictures = null;
 /** the small pictures (menus/gauges.py) from the package that goes to the MMI */
 export async function gaugePictures(files) {
@@ -39,13 +39,13 @@ export function drawGauges(g, which, wide, letter, shine, car = null) {
     word(`max ${most} ${unit}`, x, y + 84, 17, side, GREY);
   };
   const gear = (x, y, side) => { word('Gear', x, y, 18, side, GREY); number('4', x, y + 88, 96, side); };
-  const ring = (cx, cy, radius, part, most, now, places, full, name, unit) => {
+  const ring = (cx, cy, radius, part, most, now, places, full, name, unit, both = false) => {          // both: 0 at the top, -1 bar at the left end; the lit part begins there
     const large = radius > 120, k = radius / 172, h = 220 * k, put = (img, x = -h, y = -h, s = k) => g.drawImage(img, x, y, img.width * s, img.height * s), a = -SWEEP + 2 * SWEEP * part;
     shine(g, cx, cy, radius * 1.3, radius * 1.3, [245, 5, 55], 0.28); g.save(); g.translate(cx, cy); put(pictures.dial);
-    for (const [x, turn] of [[-h, Math.min(0, a)], [0, a]]) { if (x === 0 && a <= 0) continue; g.save(); g.beginPath(); g.rect(x, -h, h, 2 * h); g.clip(); g.rotate(rad(turn)); put(tinted('arc')); g.restore(); }
+    for (const [x, turn] of [[-h, Math.min(0, a)], [0, a]]) { if (x === 0 ? a <= 0 : both) continue; g.save(); g.beginPath(); g.rect(x, -h, h, 2 * h); g.clip(); g.rotate(rad(turn)); put(tinted('arc')); g.restore(); }
     put(tinted('gap', '#000')); const q = large ? 1 : 0.7; g.rotate(rad(-SWEEP + 2 * SWEEP * most)); put(pictures.most, -12 * q, -radius - 12 * q, q); g.restore();
     number(now, cx, cy + (large ? 24 : 17), large ? 88 : 40, 0); word(unit, cx, cy + (large ? 54 : 36), large ? 21 : 17, 0, GREY); word(name, cx, cy + radius * (large ? 0.8 : 0.84), large ? 21 : 17, 0, WHITE);
-    for (let i = 0; i < 5; i++) { const b = rad(-SWEEP + (i * SWEEP) / 2 - 90), d = radius - (large ? 44 : i === 2 ? 27 : i % 4 === 0 ? 29 : 33); word(((full * i) / 4).toFixed(places), cx + d * Math.cos(b), cy + d * Math.sin(b) + (large ? 5 : i % 4 === 0 ? 3 : 4), large ? 15 : 13, 0, GREY); }
+    for (let i = 0; i < 5; i++) { const b = rad(-SWEEP + (i * SWEEP) / 2 - 90), d = radius - (large ? 44 : i === 2 ? 27 : i % 4 === 0 ? 29 : 33); word(both ? ['-1.0', '-0.5', '0', (full / 2).toFixed(1), full.toFixed(1)][i] : ((full * i) / 4).toFixed(places), cx + d * Math.cos(b), cy + d * Math.sin(b) + (large ? 5 : i % 4 === 0 ? 3 : 4), large ? 15 : 13, 0, GREY); }
   };
   const forces = (cx, cy, r, x, y, withCar) => {
     const k = r / 185, ball = (img, px, py, q) => g.drawImage(img, px - 12 * q, py - 12 * q, 24 * q, 24 * q); shine(g, cx, cy, r * 1.25, r * 1.25, [245, 5, 55], 0.28);
@@ -57,14 +57,14 @@ export function drawGauges(g, which, wide, letter, shine, car = null) {
   };
   const power = (x, y) => value('Power', '236', 'hp', 236 / 400, '281', x, y, -1), torque = (x, y) => value('Torque', '385', 'Nm', 385 / 500, '412', x, y, -1);
 
-  if (which === 0) { ring(mid, 205, 172, 1.24 / 2, 1.41 / 2, '1.24', 1, 2, 'Boost', 'bar'); power(left, 52); torque(left, 212); value('Engine speed', '4310', 'rpm', 4310 / 6000, '5520', right, 52, 1); gear(right, 212, 1); }
-  else if (which === 1) { const x = f(300, 236), y = wide - x; ring(x, 112, 92, 0.62, 0.705, '1.24', 1, 2, 'Boost', 'bar'); ring(y, 112, 92, 0.59, 0.703, '236', 0, 400, 'Power', 'hp'); ring(x, 318, 92, 0.77, 0.824, '385', 0, 500, 'Torque', 'Nm'); forces(y, 318, 78, 0.24, 0.38, false); }
+  if (which === 0) { ring(mid, 205, 172, 0.5 + 1.24 / 4, 0.5 + 1.41 / 4, '1.24', 1, 2, 'Boost', 'bar', true); power(left, 52); torque(left, 212); value('Engine speed', '4310', 'rpm', 4310 / 6000, '5520', right, 52, 1); gear(right, 212, 1); }
+  else if (which === 1) { const x = f(300, 236), y = wide - x; ring(x, 112, 92, 0.5 + 1.24 / 4, 0.5 + 1.41 / 4, '1.24', 1, 2, 'Boost', 'bar', true); ring(y, 112, 92, 0.59, 0.703, '236', 0, 400, 'Power', 'hp'); ring(x, 318, 92, 0.77, 0.824, '385', 0, 500, 'Torque', 'Nm'); forces(y, 318, 78, 0.24, 0.38, false); }
   else if (which === WITH_CAR) { forces(mid, 212, 168, 0.24, 0.38, true); value('G-force', '0.45', 'g', null, '0.71', right, 52, 1); gear(right, 212, 1); value('Boost', '1.24', 'bar', 0.62, '1.41', left, 52, -1); power(left, 212); }
   else {
-    const x = f(810, 604), w = f(690, 505), h = 262, y = 132, at = (s) => { const i = RUN.findIndex(([t]) => t >= s) || 1, [t0, a] = RUN[i - 1], [t1, b] = RUN[i], k = (s - t0) / (t1 - t0); return a + (b - a) * k * k * (3 - 2 * k); };
-    g.font = `62px 'Own menus', Archivo, sans-serif`; const wide62 = g.measureText(lettering('0.00', letter, false)).width; g.font = `24px 'Own menus', Archivo, sans-serif`; const two = left + Math.max(f(270, 218), wide62 + g.measureText(lettering('bar', letter, true)).width + 31);
+    const x = f(810, 604), w = f(690, 505), h = 262, y = 132, at = (s) => { const i = RUN.findIndex(([t]) => t >= s) || 1, [t0, a] = RUN[i - 1], [t1, b] = RUN[i], k = (s - t0) / (t1 - t0); return (a + (b - a) * k * k * (3 - 2 * k) + 1) / 4; };
+    g.font = `62px 'Own menus', Archivo, sans-serif`; const wide62 = g.measureText(lettering('-0.00', letter, false)).width; g.font = `24px 'Own menus', Archivo, sans-serif`; const two = left + Math.max(f(270, 218), wide62 + g.measureText(lettering('bar', letter, true)).width + 31);
     word('Boost', left, 42, 18, -1, RED); word('Torque', two, 42, 18, -1, '#c3c8ce'); number('1.24', left, 98, 62, -1, 'bar'); number('385', two, 98, 62, -1, 'Nm');
-    for (let i = 0; i < 5; i++) { g.fillStyle = '#1c1f24'; g.fillRect(left, y + (h * i) / 4, w, 1); word((2 - i / 2).toFixed(1), left + w + 9, y + (h * i) / 4 + 5, 15, -1, DIM); }
+    for (let i = 0; i < 5; i++) { g.fillStyle = i === 3 ? '#50555d' : '#1c1f24'; g.fillRect(left, y + (h * i) / 4, w, 1); word(i === 3 ? '0' : (3 - i).toFixed(1), left + w + 9, y + (h * i) / 4 + 5, 15, -1, DIM); }
     const line = (much, off) => { g.beginPath(); for (let i = 0; i <= 120; i++) g.lineTo(left + (w * i) / 120, y + h * (1 - (off + much * at((30 * i) / 120)))); };
     line(1, 0); g.lineTo(left + w, y + h); g.lineTo(left, y + h); const fade = g.createLinearGradient(0, y, 0, y + h); fade.addColorStop(0, 'rgba(245,5,55,.5)'); fade.addColorStop(1, 'rgba(245,5,55,0)'); g.fillStyle = fade; g.fill();
     g.lineJoin = 'round'; line(1.12, 0.08); g.strokeStyle = 'rgba(170,176,184,.7)'; g.lineWidth = 1.5; g.stroke(); line(1, 0); g.strokeStyle = RED; g.lineWidth = 3; g.stroke(); const end = y + h * (1 - at(30)); g.drawImage(pictures.ball, left + w - 7.2, end - 7.2, 14.4, 14.4);
