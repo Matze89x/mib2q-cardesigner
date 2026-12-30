@@ -24,7 +24,7 @@ async function task({ car, opts, name }) {
   return buildFile(originals, model, wheels, opts, name, log);
 }
 
-/** looks from a test version, wherever it runs: the MMI keeps and shows what the car says about its lamps (OwnLights) */
+/** looks from a test version, wherever it runs: the MMI keeps what the car says about its lamps, for the log on the card (OwnLights) */
 const TEST = { 'record.txt': new TextEncoder().encode('1\n') };
 /** the finished parts of the own menus as one file */
 const pack = ({ parts, design, screen, test }) => menusPack(parts, design, { ...unpackFiles(fixed), ...(test ? TEST : {}) }, screen);

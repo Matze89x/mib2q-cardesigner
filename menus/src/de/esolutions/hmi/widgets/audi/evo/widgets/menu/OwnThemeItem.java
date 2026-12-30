@@ -27,8 +27,6 @@ public class OwnThemeItem extends MenuItemController {
         m.addWithPosition(x, at); int[] all = OwnTheme.all();
         for (int i = 0; i < all.length; i++) { OwnThemeItem d = new OwnThemeItem(all[i], x); d.setVisibleOnCurrentStage(false); x.designs.add(d); m.addWithPosition(d, at + 1 + i); }
     }
-    /** the line that opens the list, not one of the designs */
-    boolean opens() { return design < 0; }
     protected void autoSetup() {
         super.autoSetup(); label = null;
         for (Iterator i = getChildren().iterator(); i.hasNext() && label == null;) { Object o = i.next(); if (o instanceof LabelController) label = (LabelController) o; }

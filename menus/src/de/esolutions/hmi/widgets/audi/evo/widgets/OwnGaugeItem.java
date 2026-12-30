@@ -55,8 +55,9 @@ public final class OwnGaugeItem extends MenuItemController implements Placeholde
     public boolean isSelected() { return false; }
     public void keyPressed(KeyEvent e) { if (e.getKeyCode() == PRESS) { if (!open) open(true); keys = PRESS; e.consume(); } }
     public void keyReleased(KeyEvent e) { } public void keyTurned(WheelButtonEvent e) { } public void keyMoved(JoystickEvent e) { }
-    /** the main menu was left with the page open */
-    public void disconnecting() { open = false; keys = 0; super.disconnecting(); }
+    /** the main menu was left with the page open: it is open again after the reverse gear's camera or parking aid, not after a page that somebody went to */
+    public void disconnecting() { if (open) OwnLights.left(); open = false; keys = 0; super.disconnecting(); }
+    protected void afterConnected() { super.afterConnected(); if (OwnLights.covered() && OwnTheme.on()) open(true); }
 
     /** the key whose press was ours: its release is, too */
     private int keys;
