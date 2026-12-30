@@ -134,7 +134,8 @@ Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
-screenshots from the Tools page and an update over the phone. The other rims and the other cars have not been in a car yet,
+screenshots from the Tools page, an update over the phone, and with v1.9's test versions the own menus, their list and the turning
+rim. The other rims and the other cars have not been in a car yet,
 except for an S3 Sportback with v1.8.3 and v1.9's test versions: installed over the phone, with the S3 model, the own menus and
 their list, the lamps and the turning rim.
 
