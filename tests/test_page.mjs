@@ -87,6 +87,7 @@ async function page() {
   await p.slide('rimSize', 23); await changed('23 inch');
   for (const v of ['sline', 's', 'rs4']) { await p.tap(`#bumpers [data-v=${v}]`); await changed(v); }
   await p.evaluate(() => { window.a4.preview.orbit.yaw = 60; }); was = await p.seen(); await p.tap('#reflectors'); await changed('no rear reflectors', [2]);
+  await p.evaluate(() => { window.a4.preview.orbit.pitch = 40; }); was = await p.seen(); await p.tap('#glassRoof'); await changed('panoramic roof', [2]);
   await p.slide('lowerCm', 30); check('down to the ground, and no further', await p.text('lowerOut') === '17 cm, on the ground', await p.text('lowerOut')); await changed('lowered');
   await p.slide('windowTint', 0.95); await changed('tint', [0]);
   await p.$eval('#compare', (e) => e.dispatchEvent(new PointerEvent('pointerdown'))); await wait(1500);
@@ -118,7 +119,7 @@ async function page() {
   const built = () => p.waitForFunction(() => !document.getElementById('done').hidden || document.getElementById('logBox').open);
   await p.click('#build'); await p.select('#model', 'AU736'); await built();
   let info = await p.text('zipInfo');
-  check('package', /a4carmenu-avant-1f4f9a.*: A4 Avant, .*chrome trim, mirror caps #8a0f12, Q7 rims, 23 inch, RS4 bumpers, no rear reflectors, 17 cm lower/.test(info), info || await p.text('log'));
+  check('package', /a4carmenu-avant-1f4f9a.*: A4 Avant, .*chrome trim, mirror caps #8a0f12, Q7 rims, 23 inch, RS4 bumpers, no rear reflectors, panoramic roof, 17 cm lower/.test(info), info || await p.text('log'));
   await p.ready();
 
   // the own menus: drawn with this car in it, and in the package; the picture goes with the switch

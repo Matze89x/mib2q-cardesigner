@@ -109,6 +109,10 @@
       <span><span class="label"><span>Black optic</span></span>
       <span class="hint">Rings, badges, window trim, roof rails and grille frame in gloss black</span></span></label>
 
+    <label class="field toggle" id="glassRoofField"><input type="checkbox" id="glassRoof">
+      <span><span class="label"><span>Panoramic roof</span></span>
+      <span class="hint">Glass in the roof you can look through, as dark as the window tint</span></span></label>
+
     <div class="field"><div class="label"><span>Mirror caps</span><output id="mirrorHex"></output></div>
       <div class="seg two" id="mirrors">
         <button data-v="body">Body colour</button><button data-v="alu">Aluminium</button>
@@ -203,7 +207,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'gaugepage', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'reflectors', 'render', 'rims', 'sha256', 'sport', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'gaugepage', 'glassroof', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'reflectors', 'render', 'rims', 'sha256', 'sport', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/menus.pack', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

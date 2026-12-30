@@ -8,7 +8,7 @@ import { bootFrames, readAnimation } from '../web/js/boot.js';
 import { BUMPERS, bumperName } from '../web/js/bumpers.js';
 import { cleanBody } from '../web/js/clean.js';
 import { carPicture, flat } from '../web/js/carpics.js';
-import { CarFile, HALF, MAT, P } from '../web/js/kzb.js';
+import { CarFile, HALF, isGlass, MAT, P } from '../web/js/kzb.js';
 import { MODELS } from '../web/js/models.js';
 import { carPages, driveModes, retouchPictures } from '../web/js/pages.js';
 import { colourHeader, decodePng, encodePng, encodePngExact } from '../web/js/png.js';
@@ -20,6 +20,7 @@ import { choose, isBeta, newer } from '../web/js/versions.js';
 import { guideOf } from '../web/js/guides.js';
 import { menuPictures, PAGES } from '../web/js/menus.js';
 import { makeParts, Pace, workers } from '../web/js/pool.js';
+import { glassRoofOf } from '../web/js/glassroof.js';
 import { RIMS } from '../web/js/rims.js';
 import { camber, lowest, DONOR, OWN, ownWheels, resize, rimSize, SIZES, swapWheels, toHalf, withRoundDiscs } from '../web/js/wheels.js';
 
@@ -1053,6 +1054,48 @@ if (part('basics')) for (const m of Object.values(MODELS)) {
       if (!none && !v.every((p) => p[0] > 2 && p[1] < 1.3)) l.push(mat + ':' + v.map((p) => p.map((q) => q.toFixed(4)).join()).join(' ')); } return l.sort(); };
     const [x, y] = [elsewhere(a), elsewhere(b)]; check(`${m.label}, ${bumpers}: the car is the same but for its rear bumper`, x.length > 5000 && x.length === y.length && x.every((v, k) => v === y[k]), [x.length, y.length]);
   }
+}
+
+// the panoramic roof: a hole in the roof of every car but the convertibles, with a pane of the windows' glass in it, the same on both sides, no headlining under it; the windscreen stays
+// closed, nothing else changes, and the file is as long as before
+if (part('basics')) for (const m of Object.values(MODELS)) {
+  const file = root + `files/CARMENU_${m.id}.orig.kzb`;
+  if (!existsSync(file)) continue;
+  const o = optionsFor(m, { ...DEFAULTS, wheels: 'a4', paint: '#ff0000', glassRoof: true });
+  check(`${m.label}: panoramic roof only where there is one`, o.glassRoof === !m.softTop, o.glassRoof);
+  if (!o.glassRoof) continue;
+  const bytes = new Uint8Array(readFileSync(file));
+  for (const [bumpers, reflectors] of [['a4', true], ['a4', false], ...(m.bumpers ? [['sline', true], ['rs4', false]] : [])]) {
+    const look = { ...o, bumpers, reflectors }, off = baseCar(bytes, m, { ...look, glassRoof: false }, null, wheels), on = baseCar(bytes, m, look, null, wheels), px = (b) => atlas(b.car, b.atlas || b.car.image('ATLAS').img, look), a = px(off), b = px(on), S = on.car.widthOf('ATLAS');
+    // what is over a point of the roof: the height of the highest triangle of a mesh there, or 0
+    const over = (mesh, x, z, only = () => true) => { let top = 0; const P = mesh.positions; for (const { mat, indices: I } of mesh.subs) if (only(mat)) for (let t = 0; t < I.length; t += 3) {
+      const [a, b, c] = [I[t], I[t + 1], I[t + 2]].map((i) => [P[3 * i], P[3 * i + 2], P[3 * i + 1]]), side = (p, q) => (q[0] - p[0]) * (z - p[1]) - (x - p[0]) * (q[1] - p[1]), w = [side(b, c), side(c, a), side(a, b)], all = w[0] + w[1] + w[2];
+      if (Math.abs(all) > 1e-9 && w.every((n) => n / all >= -1e-6)) top = Math.max(top, (w[0] * a[2] + w[1] * b[2] + w[2] * c[2]) / all);
+    } return top; };
+    const E = on.car.mesh('Exterior'), G = on.car.mesh('Glas'), inside = on.car.mesh('Interior'), was = off.car.mesh('Exterior'), wrong = [];
+    const roof = glassRoofOf(m), long = roof.to - roof.from, bar = roof.gap ?? roof.strip ?? 9;
+    for (const x of [0.12, 0.33, 0.52, 0.8].map((k) => roof.from + k * long).filter((x) => x < bar - 0.12 || x > bar + 0.03)) for (const z of [0.05, 0.3, 0.52]) for (const side of [1, -1]) {
+      const pane = over(G, x, z * side), metal = over(E, x, z * side), before = over(was, x, z * side);
+      if (metal > roof.top - 0.38 || Math.abs(pane - before) > 0.03 || over(inside, x, z * side) > roof.top - 0.23) wrong.push([x, z * side, pane, metal, before].map((n) => n.toFixed(2)).join(' '));
+    }
+    for (const [x, z] of [[roof.from - 0.1, 0.2], [0.3, roof.half + 0.06], [roof.to + 0.12, 0.3]]) for (const side of [1, -1]) if (Math.abs(over(E, x, z * side) - over(was, x, z * side)) > 0.01) wrong.push(`metal ${x} ${z * side}`);
+    check(`${m.label}, ${bumpers}${reflectors ? '' : ' without reflectors'}: a pane of glass where the roof was, on both sides, and metal around it`, !wrong.length && on.bytes.length === off.bytes.length, wrong.join(' | '));
+    // the windows: every open edge is Audi's (a hole would add some), but for the pane's own
+    const rim = (mesh, all) => { const P = mesh.positions, n = new Map(), key = (i) => [0, 1, 2].map((k) => Math.round(P[3 * i + k] * 500)).join(); for (const { mat, indices: I } of mesh.subs) if (isGlass(mat)) for (let t = 0; t < I.length; t += 3) { const v = [I[t], I[t + 1], I[t + 2]], k = v.map(key); if (new Set(k).size < 3) continue;
+      if (!all && v.every((i) => P[3 * i + 1] > roof.top - 0.23 && P[3 * i] > roof.from - 0.06 && P[3 * i] < roof.to + 0.15 && Math.abs(P[3 * i + 2]) < roof.half + 0.06)) continue; k.forEach((q, j) => { const e = [q, k[(j + 1) % 3]].sort().join('|'); n.set(e, (n.get(e) || 0) + 1); }); } return [...n].filter(([, c]) => c === 1).map(([e]) => e).sort(); };
+    const left = rim(G), had = rim(off.car.mesh('Glas'), true), holes = left.filter((e) => !had.includes(e)).length, lost = had.filter((e) => !left.includes(e)).length;
+    check(`${m.label}, ${bumpers}${reflectors ? '' : ' without reflectors'}: the windows have no holes`, !holes && !lost, [holes, lost]);
+    // the texture: only the roof's texels change
+    let moved = 0, else_ = 0;
+    for (const { mat, indices: I } of was.subs) if (mat !== 339) for (let t = 0; t < I.length; t += 3) {          // (339, the rear lights, has another picture)
+      const v = [I[t], I[t + 1], I[t + 2]], at = (n) => v.reduce((s, i) => s + was.positions[3 * i + n], 0) / 3, uv = (n) => v.reduce((s, i) => s + was.uvs[2 * i + n], 0) / 3, U = uv(0) - Math.floor(uv(0)), V = uv(1) - Math.floor(uv(1)), i = Math.floor((1 - V) * S) * S + Math.floor(U * S);
+      if (!(mat === 336 && at(1) > roof.top - 0.38 && at(0) > roof.from - 0.63 && at(0) < roof.to + 1.23 && Math.abs(at(2)) < 1.1) && [0, 1, 2].some((c) => a[3 * i + c] !== b[3 * i + c])) else_++;
+    }
+    for (let i = 0; i < a.length; i += 3) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) moved++;
+    check(`${m.label}, ${bumpers}${reflectors ? '' : ' without reflectors'}: the seal is in the texture, all else stays`, moved > 500 && else_ === 0, [moved, else_]);
+  }
+  const base = baseCar(bytes, m, o, null, wheels), made = await buildCarmenu(bytes, m, o, base), img = new CarFile(made, m).image('ATLAS').img;
+  check(`${m.label}: built with a panoramic roof`, made.length === bytes.length && img.channels === 3, [made.length, bytes.length, img.channels]);
 }
 
 if (!pass) { console.log('nothing was tested'); fail++; }

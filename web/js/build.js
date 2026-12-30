@@ -12,6 +12,7 @@ import { carPages, retouchPictures } from './pages.js';
 import { BUMPERS, bumperName, otherBumpers } from './bumpers.js';
 import { sporty } from './sport.js';
 import { withoutReflectors } from './reflectors.js';
+import { hasGlassRoof, withGlassRoof } from './glassroof.js';
 import { cleanBody } from './clean.js';
 import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
@@ -30,6 +31,7 @@ export const DEFAULTS = {
   rimSize: 20,             // inches, see rimSize in wheels.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4' | 's' | 'rs', see bumpers.js
   reflectors: true,        // the red reflectors in the rear bumper; false: painted over
+  glassRoof: false,        // the panoramic glass roof, for the cars in glassroof.js
   lowerCm: 9,              // from 0 down to the ground, see lowest in wheels.js
   windowTint: 0.82,        // glass opacity, stock 0.6
   light: 'audi',           // (not offered on the page) the light on the horizon, in the car menu and behind the other menus: 'audi' (as it is) | a colour, #rrggbb
@@ -55,6 +57,7 @@ export function optionsFor(model, opts) {
   if (RIMS[o.wheels] && sameRim(model.id, RIMS[o.wheels].car)) o.wheels = 'a4';       // the car's own
   if (o.boot !== 'off' && !model.boot[o.boot]) o.boot = model.boot.quattro ? 'quattro' : 'off';
   if (o.menus !== 'off' && !DESIGNS[o.menus]) o.menus = 'halo';        // (before v1.10 the A3 only had 'lamps')
+  o.glassRoof = !!o.glassRoof && hasGlassRoof(model);
   o.rimSize = rimSize(o, model.rims);
   o.lowerCm = Math.min(lowest(model, o.bumpers).max, o.lowerCm);
   o.windowTint = Math.max(stockTint(model), o.windowTint);
@@ -500,18 +503,19 @@ export function baseCar(audis, model, opts, donor, own) {
   const base = { ...made, bytes: resize(made.bytes, model, opts) };
   const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
   const like = (bytes) => { const car = new CarFile(bytes, model); madeFrom.set(car, audis); return car; };
-  const plain = !BUMPERS[opts.bumpers] || opts.bumpers === 'a4', painted = opts.reflectors === false;
-  if (plain && !painted) { const bytes = low(base.bytes); return { bytes, atlas: base.atlas, car: like(bytes) }; }
+  const plain = !BUMPERS[opts.bumpers] || opts.bumpers === 'a4', painted = opts.reflectors === false, glass = !!opts.glassRoof && hasGlassRoof(model);
+  if (plain && !painted && !glass) { const bytes = low(base.bytes); return { bytes, atlas: base.atlas, car: like(bytes) }; }
   const car = like(base.bytes), img = base.atlas || car.image('ATLAS').img, parts = own[opts.bumpers], sport = own.sport?.[`${model.id}-${opts.bumpers}`];
   if (!plain && !parts && !sport || model.sport?.[opts.bumpers] && !sport) throw new Error(`the ${bumperName(model, opts.bumpers)} parts for the ${model.label} are missing`);
   let now = { bytes: base.bytes, atlas: img, region: atlasMasks(car) };
   if (parts) now = otherBumpers(now.bytes, model, now.atlas, now.region, parts);
   if (sport) now = sporty(now.bytes, model, now.atlas, now.region, sport);              // (the RS4's: only its lettering)
   if (painted) now = { ...now, ...withoutReflectors(now.bytes, model, opts.bumpers, now.atlas, now.region) };
+  if (glass) now = { ...now, ...withGlassRoof(now.bytes, model, now.atlas, now.region) };
   const { bytes: with_, atlas: px, region } = now;
   const bytes = low(with_), changed = new CarFile(bytes, model), regions = withBumpers.get(audis) || {};
   withBumpers.set(audis, regions);
-  masksCache.set(changed, regions[`${opts.bumpers}${painted ? '-' : ''}`] ||= region);                 // always the same one: clean.js keeps what it made of the body by it
+  masksCache.set(changed, regions[`${opts.bumpers}${painted ? '-' : ''}${glass ? '+' : ''}`] ||= region);                 // always the same one: clean.js keeps what it made of the body by it
   return { bytes, atlas: px, car: changed };
 }
 const withBumpers = new WeakMap();              // Audi's file -> what the texels are with other bumpers
@@ -533,6 +537,7 @@ export async function buildCarmenu(orig, model, opts, base, log = () => {}) {
   log(`${OWN[opts.wheels] || RIMS[opts.wheels]?.label || opts.wheels.toUpperCase()} wheels, ${rimSize(opts, model.rims)} inch, in the 3D model`);
   if (opts.bumpers !== 'a4') log(`${bumperName(model, opts.bumpers)} bumpers in the 3D model`);
   if (opts.reflectors === false) log('no reflectors in the rear bumper');
+  if (opts.glassRoof) log('panoramic glass roof');
   const out = Uint8Array.from(base.bytes);
   const car = new CarFile(out, model);
   const src = base.car;

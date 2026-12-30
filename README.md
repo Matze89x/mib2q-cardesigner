@@ -44,6 +44,7 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 |---|---|
 | **Paint** | eight presets or any colour, from satin to high gloss, with weak or strong reflections |
 | **Black optic** | rings, badges, window trim, roof rails and grille frame in gloss black |
+| **Panoramic roof** | a glass roof you can look through, for every car but the convertibles (from v1.10 on) |
 | **Mirror caps** | body colour, aluminium as on the S and RS models, black or any colour (from v1.9 on) |
 | **Rims** | nine designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
 | **Bumpers** | Audi's standard ones or the whole S and RS model: S3, RS3, S4, RS4, S5, RS5, SQ2, SQ5, SQ7 (from v1.9 on); S line for the A4 |

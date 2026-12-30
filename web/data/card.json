@@ -1,5 +1,5 @@
 {
- "version": "v1.10-beta4",
+ "version": "v1.10-beta5",
  "files": [
   [
    "data/wheels.json",
@@ -156,6 +156,10 @@
   [
    "js/gaugepage.js",
    "a4carmenu/web/js/gaugepage.js"
+  ],
+  [
+   "js/glassroof.js",
+   "a4carmenu/web/js/glassroof.js"
   ],
   [
    "js/models.js",
