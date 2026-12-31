@@ -53,14 +53,16 @@ import Observation
         _ = try await own("ATRV"); if let v = values[.voltage], v > 13 { return false }; try? await Task.sleep(for: .seconds(4)); return true
     }
     private func own(_ q: String, _ timeout: TimeInterval = 5) async throws -> String {
-        guard let link, !Task.isCancelled else { throw LinkError.gone }; let a = Elm.clean(try await link.ask(q, timeout: timeout), question: q); read(q, a); return a
+        guard let link, !Task.isCancelled, !mmi else { throw LinkError.gone }; let a = Elm.clean(try await link.ask(q, timeout: timeout), question: q); read(q, a); return a
     }
+    /// the car's list of what it can, from this number on; a broken answer is asked for again
+    private func tells(_ from: Int) async throws -> Bool { for _ in 0..<3 where Elm.bytes(try await own("01" + Elm.hex(from)), pid: from, count: 4) != nil { return true }; return false }
     private func setUp() async throws {
         note("adapter " + (try await own("ATZ"))); for q in ["ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0"] { _ = try await own(q) }
         let first = try await own("0100", 16); guard !mmi else { return }
         guard Elm.bytes(first, pid: 0, count: 4) != nil else { car = .silent; forget(); note("no car: " + first); _ = try await own("ATRV"); try await Task.sleep(for: .seconds(4)); return }
-        let p = try await own("ATDPN"); if p.hasSuffix("6") { _ = try await own("ATSH7E0"); if Elm.bytes(try await own("0100"), pid: 0, count: 4) == nil { _ = try await own("ATSH7DF") } }
-        can = []; for from in stride(from: 0, to: 0xE0, by: 0x20) { guard !mmi, Elm.bytes(try await own("01" + Elm.hex(from)), pid: from, count: 4) != nil, can.contains(from + 0x20) else { break } }
+        let p = try await own("ATDPN"); if p.hasSuffix("6") { _ = try await own("ATSH7E0"); if try await !tells(0) { _ = try await own("ATSH7DF") } }
+        can = []; for from in stride(from: 0, to: 0xE0, by: 0x20) { guard !mmi, try await tells(from), can.contains(from + 0x20) else { break } }
         note("protocol \(p), car can " + can.sorted().map(Elm.hex).joined(separator: " ")); if !mmi { ready = !can.isEmpty }
     }
     @ObservationIgnored private var round = 0

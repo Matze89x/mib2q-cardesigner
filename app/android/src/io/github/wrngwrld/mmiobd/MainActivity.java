@@ -1,0 +1,138 @@
+package io.github.wrngwrld.mmiobd;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public final class MainActivity extends Activity {
+    private static final int GREEN = 0xFF34C759, ORANGE = 0xFFFF9F0A;
+    private final Handler main = new Handler(Looper.getMainLooper()); private SharedPreferences kept; private ObdService service; private FrameLayout root; private boolean begun, shown, wantDemo;
+    private TextView[] steps; private TextView how; private Button settings; private LinearLayout nearby; private Dial dial; private final List<ValueView> values = new ArrayList<>(); private View own; private String listed = "";
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); kept = getSharedPreferences("app", MODE_PRIVATE); begun = kept.getBoolean("begun", false); wantDemo = getIntent().getBooleanExtra("demo", false) || b != null && b.getBoolean("demo"); if (wantDemo) begun = true;
+        ScrollView s = new ScrollView(this); s.setFillViewport(true); s.setBackgroundColor(Color.BLACK); root = new FrameLayout(this); s.addView(root); setContentView(s);
+        s.setOnApplyWindowInsetsListener((v, i) -> { if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets x = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(x.left, x.top, x.right, x.bottom); } else v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom()); return i; });
+        if (begun) values(); else welcome();
+    }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("demo", service != null && service.demo); }
+    private final ServiceConnection line = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName n, IBinder b) { service = ((ObdService.Here) b).service(); service.front(true); if (begun) go(); }
+        @Override public void onServiceDisconnected(ComponentName n) { service = null; }
+    };
+    @Override protected void onStart() { super.onStart(); shown = true; bindService(new Intent(this, ObdService.class), line, BIND_AUTO_CREATE); main.post(draw); }
+    @Override protected void onStop() { super.onStop(); shown = false; main.removeCallbacks(draw); if (service != null) service.front(false); service = null; unbindService(line); }
+
+    // ---- permissions
+
+    private static String[] needed() { return Build.VERSION.SDK_INT >= 31 ? new String[] { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT } : new String[] { Manifest.permission.ACCESS_FINE_LOCATION }; }
+    private boolean may() { for (String p : needed()) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false; return true; }
+    private void ask() { List<String> l = new ArrayList<>(List.of(needed())); if (Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.POST_NOTIFICATIONS); requestPermissions(l.toArray(new String[0]), 1); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { if (begun) go(); }
+    private void begin() { begun = true; kept.edit().putBoolean("begun", true).apply(); values(); if (may()) go(); else ask(); }
+    private void go() { if (service == null || !shown) return; if (wantDemo) { wantDemo = false; service.demo(true); } service.begin(this, may()); }
+
+    // ---- the screens
+
+    private int dp(float x) { return Math.round(x * getResources().getDisplayMetrics().density); }
+    private TextView text(String s, float size, int colour) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(colour); return t; }
+    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(24), dp(16), dp(24), dp(24)); return l; }
+    private static LinearLayout.LayoutParams wide(int top) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p.topMargin = top; return p; }
+    private Button button(String s, Runnable r) {
+        Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(Color.WHITE); b.setStateListAnimator(null); GradientDrawable g = new GradientDrawable(); g.setColor(Dial.ACCENT); g.setCornerRadius(dp(14)); b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), g, null)); b.setPadding(dp(16), dp(14), dp(16), dp(14)); b.setOnClickListener(v -> r.run()); return b;
+    }
+    private void welcome() {
+        LinearLayout l = column(); l.setGravity(Gravity.CENTER_VERTICAL); TextView t = text(Text.of("Motorwerte\nauf dem MMI", "Engine values\non the MMI"), 38, Color.WHITE); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); l.addView(t);
+        String[] all = { Text.of("OBD-Adapter in die Buchse im Fußraum stecken, Zündung an.", "Plug the OBD adapter into the socket in the footwell, ignition on."), Text.of("Handy mit dem WLAN des MMI verbinden. Fragt es wegen fehlendem Internet nach: verbunden bleiben.", "Connect the phone to the MMI's Wi-Fi. If it asks because there is no internet: stay connected."), Text.of("Auf dem MMI „Performance“ öffnen.", "Open “Performance” on the MMI.") };
+        for (int i = 0; i < 3; i++) { LinearLayout r = new LinearLayout(this); r.setBaselineAligned(false); TextView n = text("" + (i + 1), 17, Dial.ACCENT); n.setTypeface(Typeface.DEFAULT_BOLD); r.addView(n, new LinearLayout.LayoutParams(dp(32), ViewGroup.LayoutParams.WRAP_CONTENT)); r.addView(text(all[i], 17, Color.WHITE)); l.addView(r, wide(dp(24))); }
+        l.addView(text(Text.of("Die App liest nur. Fehler löschen oder etwas umstellen kann sie nicht.", "The app only reads. It cannot clear faults or change anything."), 15, Dial.FAINT), wide(dp(28))); l.addView(button(Text.of("Adapter suchen", "Look for the adapter"), this::begin), wide(dp(36))); show(l);
+    }
+    private void show(View v) { root.removeAllViews(); FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels, dp(520)), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL); root.addView(v, p); }
+
+    private void values() {
+        values.clear(); LinearLayout l = column(), top = new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); steps = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            steps[i] = text("", 15, Color.WHITE); steps[i].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.min(steps[i].getTextSize(), dp(19))); steps[i].setSingleLine(); top.addView(steps[i]);
+            if (i < 2) { View v = new View(this); v.setBackgroundColor(Dial.LINE); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(1), 1); p.setMargins(dp(8), 0, dp(8), 0); top.addView(v, p); }
+        }
+        TextView more = text("⋮", 24, Color.WHITE); more.setGravity(Gravity.CENTER); more.setContentDescription(Text.of("Mehr", "More")); more.setOnClickListener(this::menu); top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48))); ((LinearLayout.LayoutParams) more.getLayoutParams()).rightMargin = dp(-16); l.addView(top);
+        how = text("", 15, Dial.FAINT); l.addView(how, wide(dp(2))); settings = button("", this::settings); settings.setVisibility(View.GONE); l.addView(settings, wide(dp(12))); nearby = new LinearLayout(this); nearby.setOrientation(LinearLayout.VERTICAL); l.addView(nearby, wide(dp(8)));
+        dial = new Dial(this); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); p.gravity = Gravity.CENTER_HORIZONTAL; p.topMargin = dp(16); l.addView(dial, p);
+        l.addView(pair(new ValueView(this, Reading.COOLANT, 130), new ValueView(this, Reading.OIL, 150)), wide(dp(20))); l.addView(pair(new ValueView(this, Reading.TIMING, 0), new ValueView(this, Reading.VOLTAGE, 0)), wide(dp(16)));
+        own = pair(new ValueView(this, Reading.BOOST, 3), new ValueView(this, Reading.RPM, 8000)); l.addView(own, wide(dp(12))); show(l);
+    }
+    private View pair(ValueView a, ValueView b) { LinearLayout l = new LinearLayout(this); for (ValueView v : new ValueView[] { a, b }) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); if (v == b) p.leftMargin = dp(24); l.addView(v, p); values.add(v); } return l; }
+
+    private void menu(View at) {
+        if (service == null) return; PopupMenu m = new PopupMenu(this, at); m.getMenu().add(0, 1, 0, Text.of("Höchstwerte zurücksetzen", "Reset highest values")); m.getMenu().add(0, 2, 0, Text.of("Beispielwerte ohne Adapter", "Example values, no adapter")).setCheckable(true).setChecked(service.demo);
+        m.getMenu().add(0, 3, 0, Text.of("Anderen Adapter suchen", "Look for another adapter")); m.getMenu().add(0, 4, 0, Text.of("Protokoll teilen", "Share the log"));
+        m.setOnMenuItemClickListener(i -> {
+            if (service == null) return true;
+            switch (i.getItemId()) {
+                case 1: service.engine.forgetMost(); break;
+                case 2: boolean d = !service.demo; service.demo(d); if (!d) { if (may()) go(); else ask(); } break;
+                case 3: service.demo(false); if (may()) { go(); service.adapter.forget(); } else ask(); break;
+                default: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "MMI OBD").putExtra(Intent.EXTRA_TEXT, "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n" + service.engine.report()), null));
+            } return true;
+        }); m.show();
+    }
+    private void settings() {
+        if (!may()) { boolean again = false; for (String p : needed()) again |= shouldShowRequestPermissionRationale(p); if (again) ask(); else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))); }
+        else startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+    }
+
+    private final Runnable draw = new Runnable() { @Override public void run() { if (!shown) return; if (service != null && dial != null) { try { state(); } finally { main.postDelayed(this, 200); } } else main.postDelayed(this, 200); } };
+    /** the way of the values, one after the other, and what the first that is missing waits for */
+    private void state() {
+        Engine.Now n = service.engine.look(); Adapter a = service.adapter; int[] is = new int[3]; String[] say = new String[3]; boolean open = false;
+        if (service.demo) say[0] = Text.of("Beispielwerte", "Example values"); else if (!may()) { is[0] = 2; say[0] = Text.of("Ohne Bluetooth-Erlaubnis geht es nicht", "It does not work without the Bluetooth permission"); open = true; }
+        else switch (a.state) {
+            case OFF: is[0] = 2; say[0] = Text.of("Bluetooth ist aus", "Bluetooth is off"); open = true; break;
+            case SEARCHING: say[0] = Text.of("Wird gesucht", "Looking for it") + (Build.VERSION.SDK_INT < 31 ? Text.of(". Dafür muss der Standort eingeschaltet sein", ". Location has to be switched on for that") : ""); break;
+            case AGAIN: say[0] = Text.of("Verbindet neu", "Connecting again"); break;
+            case CONNECTING: say[0] = Text.of("Wartet auf ", "Waiting for ") + a.name; break;
+            default: is[0] = 1; say[0] = a.name;
+        }
+        is[1] = n.car == Engine.Car.ANSWERS ? 1 : n.car == Engine.Car.SILENT ? 2 : 0; say[1] = n.car == Engine.Car.SILENT ? Text.of("Auto antwortet nicht. Zündung an?", "The car does not answer. Ignition on?") : Text.of("Auto wird gefragt", "Asking the car"); is[2] = n.mmi ? 1 : 0; say[2] = Text.of("Jetzt auf dem MMI „Performance“ öffnen", "Now open “Performance” on the MMI");
+        String[] what = { "Adapter", Text.of("Auto", "Car"), "MMI" }; String first = Text.of("Das MMI zeigt die Werte an", "The MMI shows the values");
+        for (int i = 2; i >= 0; i--) { set(steps[i], (is[i] == 1 ? "✓ " : is[i] == 2 ? "! " : "○ ") + what[i]); steps[i].setTextColor(is[i] == 1 ? GREEN : is[i] == 2 ? ORANGE : Color.WHITE); if (is[i] != 1) first = say[i]; }
+        set(how, first); settings.setVisibility(open ? View.VISIBLE : View.GONE); if (open) set(settings, may() ? Text.of("Bluetooth einschalten", "Switch Bluetooth on") : Text.of("Bluetooth erlauben", "Allow Bluetooth"));
+        near(!service.demo && a.state == Adapter.State.SEARCHING ? a.found : Map.of()); dial.show(n.values.get(Reading.INTAKE), n.most.get(Reading.INTAKE)); for (ValueView v : values) v.show(n.values.get(v.what), n.most.get(v.what));
+        own.setVisibility(n.mmi ? View.GONE : View.VISIBLE);                       // the MMI hears of these two by itself and does not ask
+    }
+    private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
+    private void near(Map<String, String> found) {
+        String now = found.toString(); if (now.equals(listed)) return; listed = now; nearby.removeAllViews(); if (found.isEmpty()) return; nearby.addView(text(Text.of("Nicht dabei? In der Nähe sind:", "Not found? Nearby are:"), 15, Dial.FAINT)); int n = 0;
+        for (Map.Entry<String, String> e : found.entrySet()) { if (n++ == 12) break; TextView t = text(e.getValue(), 17, Dial.ACCENT); t.setMinHeight(dp(48)); t.setGravity(Gravity.CENTER_VERTICAL); t.setOnClickListener(v -> { if (service != null) service.adapter.choose(e.getKey()); }); nearby.addView(t); }
+    }
+}
