@@ -70,17 +70,19 @@ shot() {
     return $ok
 }
 
+# four digits, without printf, which the MMI does not have
+four() { case $1 in ?) echo "000$1" ;; ??) echo "00$1" ;; ???) echo "0$1" ;; *) echo "$1" ;; esac; }
 # number on from earlier runs
 i=1
-while [ -f "$OUT/$(printf %04d $i).png" ]; do i=$((i + 1)); done
+while [ -f "$OUT/$(four $i).png" ]; do i=$((i + 1)); done
 
 say "=== a4screens $(date 2>/dev/null)"
 "$DMDT" gs > "$OUT/displays.txt" 2>&1
-if ! shot "$OUT/$(printf %04d $i).png"; then
+if ! shot "$OUT/$(four $i).png"; then
     say "FAILED: no picture from the display manager (details: a4screens/dmdt.txt on the card)"
     exit 1
 fi
-say "The first picture is on the card: a4screens/$(printf %04d $i).png"
+say "The first picture is on the card: a4screens/$(four $i).png"
 
 : > "$RUN"
 (
@@ -88,7 +90,7 @@ say "The first picture is on the card: a4screens/$(printf %04d $i).png"
     while [ $k -lt "$SHOTS" ] && [ -f "$RUN" ]; do
         sleep "$PAUSE"
         k=$((k + 1)); i=$((i + 1))
-        shot "$OUT/$(printf %04d $i).png" || { [ -d "$OUT" ] || break; }
+        shot "$OUT/$(four $i).png" || { [ -d "$OUT" ] || break; }
     done
     rm -f "$RUN"
     sync 2>/dev/null

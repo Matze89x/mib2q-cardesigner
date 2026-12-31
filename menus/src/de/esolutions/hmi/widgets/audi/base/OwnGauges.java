@@ -54,8 +54,8 @@ public final class OwnGauges {
         drawn++; spent += took; slow = Math.max(slow, took);
     }
     private static void set(int i, float x) { value[i] = x; if (x > most[i]) most[i] = x; }
-    /** In kW. A tuned S3 (by a dynamometer 282 kW) never tells more than 233, a little over what its engine had when new: from there on it is worked out of torque and speed, which below that give the same as the car tells */
-    private static float power(DynamicVehicleInfoHighFrequent v) { float p = v.currentOutputPower; return fullPower > 0f && p > fullPower ? Math.max(p, v.currentTorque * v.engineSpeed / 9549.3f) : p; }
+    /** In kW, out of torque and speed if the car tells its torque. What it tells as its power is the same in an S3, but ends at 233 there (tuned, by a dynamometer 282), and in one from the US it is 162 all the time, also with the engine idling */
+    private static float power(DynamicVehicleInfoHighFrequent v) { return own[TORQUE] || v.currentTorque != 0 || fullPower > 0f && v.currentOutputPower > 0f ? Math.max(0f, v.currentTorque * v.engineSpeed / 9549.3f) : v.currentOutputPower; }
     private static void keep(DynamicVehicleInfoHighFrequent v) {
         set(RPM, v.engineSpeed); car(POWER, power(v), v.currentOutputPower != 0f); car(TORQUE, v.currentTorque, v.currentTorque != 0); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
         if (v.absChargingAirPressure > .05f) boost = true; car(BOOST, v.absChargingAirPressure > .05f ? v.absChargingAirPressure - 1f : 0f, v.absChargingAirPressure > .05f); // comes as absolute pressure, 0 while the engine is off. Below 0 most of the time: the engine draws its air in
@@ -118,6 +118,19 @@ public final class OwnGauges {
                     if (w.equals("asyncException")) { OwnLights.engine("engine instruments: error " + a[0] + " " + a[1] + " " + a[2]); return null; }
                     int i = w.equals("updateBCOilTemperatureValue") ? OIL : w.equals("updateBCCoolantTemperature") ? WATER : -1;
                     if (i >= 0) { CarBCTemperature t = (CarBCTemperature) a[0]; if (t != null) synchronized (OwnGauges.class) { if (!has[i]) OwnLights.engine("engine " + NAMES[i] + " comes, " + a[1] + " " + t); put(i, t.temperatureValue); } } }
+                catch (Throwable t) { OwnTheme.say("gauges: " + t); } return null;
+            }
+        });
+    }
+
+    /** what the parking aid and the camera show: anything but 0 lies over the screen, whether the reverse gear or their button brought it */
+    static final int[] PARK = { 26 }; static final String PARK_NAME = "org.dsi.ifc.carparkingsystem.DSICarParkingSystem";
+    static DSIListener park() {
+        final Class c = org.dsi.ifc.carparkingsystem.DSICarParkingSystemListener.class;
+        return (DSIListener) Proxy.newProxyInstance(c.getClassLoader(), new Class[] { c }, new InvocationHandler() {
+            public Object invoke(Object me, Method m, Object[] a) {
+                String w = m.getName(); if (w.equals("equals")) return me == a[0] ? Boolean.TRUE : Boolean.FALSE; if (w.equals("hashCode")) return new Integer(System.identityHashCode(me)); if (w.equals("toString")) return "OwnGauges parking";
+                try { if (w.equals("updateParkingPopupContent")) { org.dsi.ifc.carparkingsystem.DisplayContent d = (org.dsi.ifc.carparkingsystem.DisplayContent) a[0]; if (d != null) { OwnLights.engine("engine parking picture " + d.popup + ", " + a[1]); OwnLights.parks(d.popup != 0); } } }
                 catch (Throwable t) { OwnTheme.say("gauges: " + t); } return null;
             }
         });

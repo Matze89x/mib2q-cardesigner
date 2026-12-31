@@ -97,6 +97,10 @@ async function page() {
 
   // faster than the worker: it gets the last choice only, and that is what is seen
   const quick = (...clicks) => p.evaluate((list) => { const from = window.orders; for (const x of list) document.querySelector(x).click(); return from; }, clicks);
+  { const seen = (id) => p.$eval(id, (e) => !e.hidden && e.offsetHeight > 0);
+    check('calipers offered behind an own rim only', await seen('#calipersField') === false); await p.tap('#wheels [data-v=star]'); await p.ready(); check('calipers offered behind the new rim', await seen('#calipersField'));
+    await p.tap('#calipers [data-v=red]'); check('red calipers chosen', await p.evaluate(() => JSON.parse(localStorage.getItem('a4carmenu.opts')).calipers === 'red'));
+    await p.tap('#rimColours [data-v=black]'); check('the switch for the polished faces comes with a rim colour', await seen('#rimPolishField')); await p.tap('#rimColours [data-v=stock]'); check('and goes with it', await seen('#rimPolishField') === false); await p.tap('#calipers [data-v=grey]'); await p.tap('#wheels [data-v=a4]'); await p.ready(); }
   let orders = await quick('#wheels [data-v=fork]', '#wheels [data-v=rotor]', '#wheels [data-v=a4]', '#wheels [data-v=yspoke]'); await p.ready();
   orders = await p.evaluate((n) => window.orders - n, orders); check('four rims at once: the first and the last are made', orders === 2, orders);
   const yspoke = await p.seen();
@@ -191,7 +195,7 @@ async function page() {
 
 async function exact() {
   const { url, close } = await serve();
-  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0, mirrors: 'alu', rimColour: 'bronze' }, { paint: '#1f4f9a', blackOptic: false, mirrors: 'own', mirrorColour: '#ffcc00' }, { paint: '#f6f6f4', gloss: 0.9, reflectors: false }];
+  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0, mirrors: 'alu', rimColour: 'bronze' }, { paint: '#1f4f9a', blackOptic: false, mirrors: 'own', mirrorColour: '#ffcc00', wheels: 'star', calipers: 'red' }, { paint: '#f6f6f4', gloss: 0.9, reflectors: false }];
   const cars = [...readdirSync(ROOT + 'files').flatMap((f) => /^CARMENU_(AU\d+)\.orig\.kzb$/.exec(f)?.[1] || []).entries()].filter(([, id]) => !process.env.CARS || process.env.CARS.includes(id));      // CARS=AU493,AU494: only these
   // three cars at the same time, each with settings of its own
   const some = async () => { const own = await browser.createBrowserContext(), p = await tab({ width: 1300, height: 1000 }, own); while (cars.length) await one(p, ...cars.shift()); await own.close(); };

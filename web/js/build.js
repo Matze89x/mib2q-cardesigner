@@ -18,7 +18,7 @@ import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, rimTexels, swapWheels, toHalf, UNIT, withRoundDiscs } from './wheels.js';
+import { CALIPER, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, rimTexels, swapWheels, toHalf, UNIT, withRoundDiscs } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -30,6 +30,8 @@ export const DEFAULTS = {
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
   rimColour: 'stock',      // the rims' paint: 'stock' (as they are) | a key of RIM_COLOURS | 'own' (rimOwn)
   rimOwn: '#8a6a3a',
+  calipers: 'grey',        // brake calipers behind the own rims (OWN in wheels.js): 'none' | a key of CALIPERS
+  rimPolish: true,         // with a rim colour: the polished faces of the two-tone rims (TWO_TONE) stay bright
   rimSize: 20,             // inches, see rimSize in wheels.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4' | 's' | 'rs', see bumpers.js
   reflectors: true,        // the red reflectors in the rear bumper; false: painted over
@@ -209,14 +211,25 @@ export const RIM_COLOURS = {
   bronze: { label: 'Bronze', colour: '#9a7448', deep: 0.7, cube: 0.1, spec: 0.35 },
 };
 const rimPaint = (opts) => (opts.rimColour === 'own' ? { colour: opts.rimOwn, deep: 0.7, cube: 0.12, spec: 0.4 } : RIM_COLOURS[opts.rimColour]);
+/** the own rims with polished faces; in their pictures these are the only bright ones */
+export const TWO_TONE = ['yspoke', 'rotor', 'blade', 'arm', 'star'];
+/** the brake calipers' colours */
+export const CALIPERS = { grey: { label: 'Grey', colour: '#4a4d51' }, red: { label: 'Red', colour: '#a80b10' }, black: { label: 'Black', colour: '#0e0f10' }, blue: { label: 'Blue', colour: '#143a80' }, yellow: { label: 'Yellow', colour: '#b48a00' } };
+export const hasCalipers = (opts) => !!OWN[opts.wheels] && !!CALIPERS[opts.calipers];
 /** the colours of the rims' texels, as paintTable; null: as they are */
 export function rimTable(opts, step = 1) {
-  const p = rimPaint(opts); if (!p) return null;
-  const c = hexToRgb(p.colour);
-  return Array.from({ length: 256 }, (_, v) => { const t = Math.min(1.12, (Math.floor(v / step) * step) / 190) ** p.deep; return c.map((x) => Math.round(255 * Math.min(1, x * t))); });
+  const p = rimPaint(opts), dye = hasCalipers(opts) ? hexToRgb(CALIPERS[opts.calipers].colour) : null;
+  const brake = dye && ((v) => { const q = Math.min(5, (v - CALIPER) >> 1); return q === 5 ? [150, 152, 155] : dye.map((x) => Math.round(255 * Math.min(1, x * [0.08, 0.42, 0.62, 1, 1.35][q]))); }); if (!p && !brake) return null;
+  if (!p) return Array.from({ length: 256 }, (_, v) => (v >= CALIPER ? brake(v) : Array(3).fill(Math.floor(v / step) * step)));
+  const c = hexToRgb(p.colour), bright = opts.rimPolish && TWO_TONE.includes(opts.wheels);
+  return Array.from({ length: 256 }, (_, v) => {
+    if (brake && v >= CALIPER) return brake(v);
+    const g = Math.floor(v / step) * step, t = Math.min(1.12, g / 190) ** p.deep, q = bright ? Math.max(0, Math.min(1, (g - 128) / 26)) : 0;
+    return c.map((x) => Math.round((1 - q) * 255 * Math.min(1, x * t) + q * Math.min(255, g * 1.08)));
+  });
 }
 const isColour = (hex) => { const c = hexToRgb(hex); return Math.max(...c) - Math.min(...c) > 0.04; };
-const coloured = (opts) => paintModel(opts).rgb || (!!capPaint(opts) && paintModel({ ...opts, paint: capPaint(opts) }).rgb) || (!!rimPaint(opts) && isColour(rimPaint(opts).colour));
+const coloured = (opts) => paintModel(opts).rgb || (!!capPaint(opts) && paintModel({ ...opts, paint: capPaint(opts) }).rgb) || (!!rimPaint(opts) && isColour(rimPaint(opts).colour)) || (hasCalipers(opts) && isColour(CALIPERS[opts.calipers].colour));
 
 const withCaps = new WeakMap();                 // atlasMasks' result -> the same with the mirrors' caps
 /** what the texels are, as atlasMasks, 5: the rims (rimTexels in wheels.js), and 4: the mirrors' caps. They are pieces of the painted mesh of their own: the ones that stand
@@ -262,7 +275,7 @@ export function bodyTexture(car, img = car.image('ATLAS').img) {
 /** the atlas for these options: one byte per texel, or three for a coloured paint.
  *  step: coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
-  const region = (opts.mirrors || 'body') === 'body' && !rimPaint(opts) ? atlasMasks(car) : paintRegions(car), src = bodyTexture(car, img), n = src.length, rgb = coloured(opts), out = new Uint8Array(rgb ? 3 * n : n);
+  const region = (opts.mirrors || 'body') === 'body' && !rimPaint(opts) && !hasCalipers(opts) ? atlasMasks(car) : paintRegions(car), src = bodyTexture(car, img), n = src.length, rgb = coloured(opts), out = new Uint8Array(rgb ? 3 * n : n);
   const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, body = paintTable(opts, bodyStep), caps = capTable(opts, bodyStep), rims = rimTable(opts, step === 1 ? 1 : 2 * restStep);          // rather the rims coarser than the paint
   // the colour for every kind of texel (0 to 5) and brightness of Audi's: one look-up per texel, this may run without a compiler
   const [red, green, blue] = [0, 1, 2].map((c) => Uint8Array.from({ length: 1536 }, (_, k) => {
@@ -526,7 +539,7 @@ export function baseCar(audis, model, opts, donor, own) {
   // donor: the A5's file, or a function that gives a car menu file by its car
   const file = typeof donor === 'function' ? donor : (id) => (id === 'AU493' ? donor : null), other = RIMS[opts.wheels]?.car || (opts.wheels === 'a5' ? 'AU493' : null);
   if (other && !file(other)) throw new Error(`these rims need CARMENU_${other}.kzb (from the backup)`);
-  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
+  const made = isPut(opts.wheels) ? ownWheels(orig, model, own, opts.wheels, other && { bytes: file(other), model: MODELS[other] }, hasCalipers(opts)) : other ? swapWheels(orig, model, file(other)) : { bytes: orig, atlas: null };
   const base = { ...made, bytes: resize(made.bytes, model, opts) };
   const low = (bytes) => lean(bytes, model, opts, -lowerUnits(opts, model));          // last: it measures the wheels against the body
   const like = (bytes) => { const car = new CarFile(bytes, model); madeFrom.set(car, audis); return car; };

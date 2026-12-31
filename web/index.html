@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#17191d">
+<meta name="theme-color" content="#000000">
 <title>MMI car customizer: Audi A3, A4, A5, Q2, Q5, Q7</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='7' width='28' height='18' rx='4' fill='%23202328' stroke='%23c9ccd1' stroke-width='2'/%3E%3Crect x='7' y='17' width='18' height='3' rx='1.5' fill='%23d0202e'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -124,7 +124,7 @@
       <div class="seg two" id="wheels">
         <button data-v="a4">A4 (stock)</button>
         <button data-v="yspoke">5-Y-spoke</button><button data-v="rotor">Rotor</button>
-        <button data-v="blade">5-twin-spoke</button><button data-v="fork">10-Y-spoke</button><button data-v="arm">5-arm</button>
+        <button data-v="blade">5-twin-spoke</button><button data-v="fork">10-Y-spoke</button><button data-v="arm">5-arm</button><button data-v="star">5-double-spoke</button>
       </div>
       <p class="hint sub">Audi's rims from other cars</p>
       <div class="seg two" id="otherRims"></div>
@@ -136,7 +136,12 @@
         <button data-v="anthracite">Anthracite</button><button data-v="black">Gloss black</button>
         <button data-v="bronze">Bronze</button><button data-v="own">Own colour</button>
       </div>
-      <div id="rimOwnBox" class="swatches sub" hidden><label class="swatch custom" title="Colour of the rims"><input type="color" id="rimOwn" aria-label="Colour of the rims"></label></div></div>
+      <div id="rimOwnBox" class="swatches sub" hidden><label class="swatch custom" title="Colour of the rims"><input type="color" id="rimOwn" aria-label="Colour of the rims"></label></div>
+      <label class="toggle" id="rimPolishField" hidden><input type="checkbox" id="rimPolish"><span class="label"><span>Polished faces stay bright</span></span></label></div>
+
+    <div class="field" id="calipersField"><div class="label"><span>Brake calipers</span></div>
+      <div class="seg two" id="calipers"><button data-v="none">None</button><button data-v="grey">Grey</button><button data-v="red">Red</button><button data-v="black">Black</button><button data-v="blue">Blue</button><button data-v="yellow">Yellow</button></div>
+      <p class="hint">Behind the rims made for this project. Audi's model has none.</p></div>
 
     <label class="field"><span class="label"><span>Rim size</span><output id="rimOut"></output></span>
       <input type="range" id="rimSize" min="17" max="23" step="1">

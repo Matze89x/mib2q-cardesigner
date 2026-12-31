@@ -14,4 +14,5 @@ card; run 50 > /dev/null; out=$(run 50); check "second start stops" "$(echo "$ou
 sleep 5; n=$(ls "$T/card/a4screens" | grep -c png); sleep 4; check "stays stopped" "$(ls "$T/card/a4screens" | grep -c png)" "$n"
 printf '#!/bin/sh\necho no\nexit 1\n' > "$T/dmdt"; card; out=$(run 3); check "no picture: says so" "$(echo "$out" | grep -c 'FAILED: no picture')" 1
 check "no picture: nothing runs" "$(ls "$T/tmp" | wc -l | tr -d ' ')" 0
+check "the MMI has no printf: no script on it uses one" "$(cat "$R"/screenshot_card/mod/*.sh "$R"/web/*.sh "$R"/sd_package/mod/*.sh "$R"/rescue_card/mod/*.sh "$R"/wifi_card/mod/*.sh 2>/dev/null | grep -v '^ *#' | sed 's/ # .*//' | grep -c printf)" 0
 echo "$SH: screens $p passed, $f failed"; [ $f = 0 ]

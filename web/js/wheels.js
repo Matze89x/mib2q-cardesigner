@@ -14,7 +14,7 @@ export const DONOR = {
   meshes: { Tires: 'AU493_Wheels' }, images: { ATLAS: 'Car_Tex/AU493_Atlas_BW.png' },
 };
 /** the wheels modelled for this project: key in data/wheels.json -> name */
-export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke', arm: '5-arm' };
+export const OWN = { yspoke: '5-Y-spoke', rotor: 'Rotor', blade: '5-twin-spoke', fork: '10-Y-spoke', arm: '5-arm', star: '5-double-spoke' };
 /** is this a design that is put in place of the car's rim, in this project's form? The four own ones, and Audi's of other cars */
 export const isPut = (key) => !!(OWN[key] || RIMS[key]);
 /** rim sizes in inches: the smallest and the largest, and how large a design is as it comes: Audi's in the model, and the own ones */
@@ -165,9 +165,71 @@ export function withRoundDiscs(mesh) {
   return { ...mesh, positions: join(mesh.positions, all.flatMap((v) => v.p)), normals: join(mesh.normals, all.flatMap((v) => v.n)), uvs: join(mesh.uvs, all.flatMap((v) => v.uv)), count: mesh.count + all.length, subs };
 }
 
+// Brake calipers behind the spokes of the own rims, before the axle as on Audi's cars. Their texels lie in the rim's front view between two spokes, where nothing
+// else is shown; the greys from CALIPER on are theirs alone, so their colour comes with the rims' table (rimTable in build.js)
+export const CALIPER = 244;
+// SPOT: six small squares of one grey each. SHADE: dark (gaps), side, bridge, face, edge in the light, lettering
+const SPOT = { r: 0.5, a: Math.PI / 5, px: 6 }, SHADE = { gap: 0, side: 1, bridge: 2, face: 3, edge: 4, sign: 5 }, spotAt = (front, z, px) => [front.x + Math.sin(SPOT.a) * SPOT.r * px * z, front.y - Math.cos(SPOT.a) * SPOT.r * px * z];
+/** which of the squares a texel is in, -1: none. dx, dy: from their middle, in pixels of the 2048 texture */
+export const square = (dx, dy) => { const c = Math.floor(dx / SPOT.px + 1.5), r = Math.floor(dy / SPOT.px + 1); return c < 0 || c > 2 || r < 0 || r > 1 ? -1 : 3 * r + c; };
+/** one caliper, measured on photos of an S3: {p: [x, y, z] (rim radius 1, z = 0 at the lip), n, s (of SHADE), t}. Towards the lip lies the plate, outside of it the bridge over the disc; a gap,
+ *  a bar beside it, and the carrier's two ends. ahead: of the front wheels, else the smaller one behind. disc: how deep the brake disc lies. sides: with the parts' sides */
+function caliper(ahead, disc, sides) {
+  const top = -Math.max(0.15, disc - 0.08), low = -(disc + 0.02), p = [], n = [], s = [], t = [], MID = 0.05;
+  const at = ([x, y]) => (ahead ? [x, y] : [-0.53 + (x + 0.53) * 0.86, MID + (y - MID) * 0.64]);
+  const face = (pts, h, shade, lean = () => [0, 0]) => {
+    const from = p.length; for (const q of pts) { const [x, y] = at(q), [a, b0] = lean(...q), b = b0 - 0.2, l = Math.hypot(a, b, 1); p.push([x, y, typeof h === 'function' ? h(...q) : h]); n.push([a / l, b / l, 1 / l]); s.push(shade); }
+    for (let i = 1; i + 1 < pts.length; i++) t.push([from, from + i, from + i + 1]);
+  };
+  const side = (pts, h, deep, shade, closed = true) => {
+    if (!sides) return; const mx = pts.reduce((q, [x]) => q + x, 0) / pts.length, my = pts.reduce((q, [, y]) => q + y, 0) / pts.length;
+    for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length]; let nx = b[1] - a[1], ny = a[0] - b[0]; if (nx * ((a[0] + b[0]) / 2 - mx) + ny * ((a[1] + b[1]) / 2 - my) < 0) { nx = -nx; ny = -ny; } const l = Math.hypot(nx, ny), from = p.length;
+      for (const [q, z] of [[a, h], [b, h], [b, deep], [a, deep]]) { p.push([...at(q), typeof z === 'function' ? z(...q) : z]); n.push([(nx / l) * 0.9, (ny / l) * 0.75 - 0.3, 0.4].map((v, _, w) => v / Math.hypot(...w))); s.push(shade); }
+      t.push([from, from + 1, from + 2], [from, from + 2, from + 3]);
+    }
+  };
+  const ys = [0.29, 0.17, 0.05, -0.07, -0.19], outer = [-0.598, -0.645, -0.663, -0.645, -0.598].map((x, i) => [x, ys[i]]), edge = [-0.553, -0.590, -0.604, -0.590, -0.553].map((x, i) => [x, ys[i]]);
+  // the gap's dark ground, under all the rest
+  face([[-0.56, 0.36], [-0.34, 0.36], [-0.34, -0.26], [-0.56, -0.26]], top - 0.045, SHADE.gap);
+  // the bridge falls away to the outside
+  for (let i = 0; i < 4; i++) face([edge[i], outer[i], outer[i + 1], edge[i + 1]], (x) => (x < -0.6 && !edge.some(([q]) => q === x) ? top - 0.035 : outer.some(([q]) => q === x) ? top - 0.035 : top - 0.004), SHADE.bridge, () => [-0.9, 0]);
+  side(outer, top - 0.035, low, SHADE.side, false);
+  // the plate, a little round; a light edge along its outside
+  const plate = [...edge, [-0.475, -0.215], [-0.440, -0.150], [-0.434, 0.05], [-0.440, 0.250], [-0.475, 0.315]];
+  face(plate, (x) => top + 0.012 * Math.max(0, 1 - Math.abs((x + 0.51) / 0.09)), SHADE.face, (x, y) => [(x + 0.5) * 5, (y - MID) * 1.1]);
+  side(plate.slice(4), top, top - 0.045, SHADE.side, false);
+  for (let i = 0; i < 4; i++) face([edge[i], edge[i + 1], [edge[i + 1][0] + 0.010, edge[i + 1][1]], [edge[i][0] + 0.010, edge[i][1]]], top + 0.003, SHADE.edge, () => [-0.4, 0.2]);
+  face([[-0.548, 0.088], [-0.524, 0.088], [-0.524, 0.012], [-0.548, 0.012]], top + 0.016, SHADE.sign);
+  // the bar beside the gap, and the carrier's ends
+  const bar = [[-0.392, 0.35], [-0.318, 0.35], [-0.308, 0.05], [-0.318, -0.25], [-0.392, -0.25], [-0.384, 0.05]];
+  face(bar, top - 0.012, SHADE.face, (x) => [(x + 0.36) * 9, 0]); side(bar.slice(1, 4), top - 0.012, low, SHADE.side, false);
+  const end = [[-0.505, 0.375], [-0.540, 0.420], [-0.515, 0.480], [-0.410, 0.492], [-0.318, 0.425], [-0.306, 0.335], [-0.392, 0.335]];
+  for (const m of [1, -1]) {
+    const e = end.map(([x, y]) => [x, m > 0 ? y : 2 * MID - y]), mid = m > 0 ? 0.41 : 2 * MID - 0.41;
+    face(e, top - 0.006, SHADE.face, (x, y) => [(x + 0.42) * 4, (y - mid) * 6]); side(e, top - 0.006, low, SHADE.side);
+    face([[-0.455, mid + 0.022], [-0.415, mid + 0.022], [-0.415, mid - 0.022], [-0.455, mid - 0.022]], top - 0.002, SHADE.gap);       // the bolt
+  }
+  // seen from outside all go round the same way as the rim's
+  for (const v of t) {
+    const [a, b, c] = v.map((i) => p[i]), u = b.map((q, i) => q - a[i]), w = c.map((q, i) => q - a[i]), g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const want = v.reduce((q, i) => q.map((x, j) => x + n[i][j]), [0, 0, 0]); if (g[0] * want[0] + g[1] * want[1] + g[2] * want[2] < 0) v.reverse();
+  }
+  return { p, n, s, t };
+}
+/** how deep the brake disc lies behind the rim's lip, in rim radii */
+function discDepth({ positions: p }, centre, tris, lip, R) {
+  let deep = Infinity;
+  for (let t = 0; t < tris.length; t += 3) {
+    const v = [tris[t], tris[t + 1], tris[t + 2]], c = centre[`${Math.sign(p[3 * v[0]])}${Math.sign(p[3 * v[0] + 2])}`], d = v.map((i) => (Math.abs(c[2]) + lip - Math.abs(p[3 * i + 2])) / R), far = v.map((i) => Math.hypot(p[3 * i] - c[0], p[3 * i + 1] - c[1]) / R);
+    if (Math.max(...d) - Math.min(...d) < 0.02 && d[0] > 0.18 && d[0] < 0.55 && Math.max(...far) > 0.55 && Math.max(...far) < 0.8) deep = Math.min(deep, d[0]);
+  }
+  return deep === Infinity ? 0.38 : deep;
+}
+
 /** {bytes, atlas} as swapWheels: one of the own wheels (key of OWN) in place of the car's rim, or Audi's rim of another car (key of
- *  RIMS; from: {bytes, model} of that car). set: data/wheels.json */
-export function ownWheels(orig, model, set, key, from) {
+ *  RIMS; from: {bytes, model} of that car). set: data/wheels.json; brakes: with calipers, behind the own ones */
+export function ownWheels(orig, model, set, key, from, brakes = false) {
   const out = Uint8Array.from(orig), dv = new DataView(out.buffer);
   const src = new CarFile(orig, model), L = src.meshLayout(TIRES), m = src.mesh(TIRES);
   const centre = wheelCentres(m, MAT.RUBBER), st = L.stride;
@@ -176,7 +238,7 @@ export function ownWheels(orig, model, set, key, from) {
   const rubber = m.subs.find((s) => s.mat === MAT.RUBBER);
   if (rimSub.width !== 2) throw new Error('wheels: triangles not understood');
   const slots = {};                                             // the A4 rim's vertices, by wheel
-  const kept = OWN[key] && model.front ? discs(m, centre, rim.indices, model, set.px, rimSub.cnt - 4 * set[key].t.length) : [], stays = new Set(kept);
+  const kept = OWN[key] && model.front ? discs(m, centre, rim.indices, model, set.px, rimSub.cnt - 4 * set[key].t.length, src.widthOf(ATLAS)) : [], stays = new Set(kept);
   for (const i of new Set(rim.indices)) if (!stays.has(i)) (slots[at(i)] ||= []).push(i);
   const disc = rubber.indices.some((i) => { const c = centre[at(i)]; return Math.hypot(m.positions[3 * i] - c[0], m.positions[3 * i + 1] - c[1]) < c[1] / 2; });      // some cars have it with the tyre: it stays
   const w = OWN[key] ? set[key] : borrowed(key, from.bytes, from.model, { tris: Math.floor(rimSub.cnt / 12), verts: Math.min(...Object.values(slots).map((s) => s.length)), disc }, set), nv = w.p.length / 3;
@@ -198,8 +260,20 @@ export function ownWheels(orig, model, set, key, from) {
     });
     for (const t of w.t) dv.setUint16(rimSub.off + 2 * n++, ids[t], true);
   }
+  // the calipers, if there is room for them
+  let used2 = nv; const depth = brakes && OWN[key] ? discDepth(m, centre, [...rim.indices, ...rubber.indices], lip, rimR) : 0;
+  const pair = depth ? [true, false].map((q) => [true, false].map((f) => caliper(f, depth, q))).find((c) => 2 * 3 * (c[0].t.length + c[1].t.length) + n + kept.length <= rimSub.cnt && Object.values(slots).every((ids) => ids.length >= nv + c[0].p.length)) : null;
+  if (pair) {
+    const ahead = Math.min(...Object.values(centre).map((c) => c[0])), [sx, sy] = spotAt(front, z, set.px);
+    for (const [key, c] of Object.entries(centre)) {
+      const side = key.endsWith('-1') ? -1 : 1, b = pair[c[0] === ahead || Math.abs(c[0] - ahead) < 0.5 ? 0 : 1], ids = slots[key];
+      b.p.forEach(([x, y, d], j) => [c[0] + x * rimR, c[1] + y * rimR, c[2] + side * (lip + d * rimR), b.n[j][0], b.n[j][1], side * b.n[j][2], (sx + ((b.s[j] % 3) - 1 + ((j % 3) - 1) * 0.12) * SPOT.px * z) / S, 1 - (sy + (Math.floor(b.s[j] / 3) - 0.5 + (((j >> 1) % 3) - 1) * 0.12) * SPOT.px * z) / S].forEach((v, a) => dv.setUint16(L.base + ids[nv + j] * st + 2 * a, toHalf(v), true)));
+      for (const t of b.t) for (const i of side < 0 ? [t[2], t[1], t[0]] : t) dv.setUint16(rimSub.off + 2 * n++, ids[nv + i], true);
+    }
+    used2 += pair[0].p.length;
+  }
   // the disc: with more corners if there is room for them
-  const more = roundDiscs(m, kept, centre), free = Object.fromEntries(Object.entries(slots).map(([k, ids]) => [k, ids.slice(nv)])), ids = more.added.map(({ p }) => free[`${Math.sign(p[0])}${Math.sign(p[2])}`].shift());
+  const more = roundDiscs(m, kept, centre), free = Object.fromEntries(Object.entries(slots).map(([k, ids]) => [k, ids.slice(used2)])), ids = more.added.map(({ p }) => free[`${Math.sign(p[0])}${Math.sign(p[2])}`].shift());
   const round = n + more.tris.length <= rimSub.cnt && ids.every((i) => i !== undefined);
   if (round) more.added.forEach(({ p, n: normal, uv }, j) => [...p, ...normal, uv[0], uv[1]].forEach((v, a) => dv.setUint16(L.base + ids[j] * st + 2 * a, toHalf(v), true)));
   for (const i of round ? more.tris.map((q) => (q < m.count ? q : ids[q - m.count])) : kept) dv.setUint16(rimSub.off + 2 * n++, i, true);
@@ -216,24 +290,25 @@ export function ownWheels(orig, model, set, key, from) {
 
   const data = Uint8Array.from(a4.data);
   const tex = w.pixels ? { data: w.pixels } : decodePng(Uint8Array.from(atob(w.png), (c) => c.charCodeAt(0)));
-  const size = Math.round(set.size * z), x0 = Math.round(front.x - size / 2), y0 = Math.round(front.y - size / 2);
+  const [bx, by] = spotAt(front, z, set.px), size = Math.round(set.size * z), x0 = Math.round(front.x - size / 2), y0 = Math.round(front.y - size / 2);
   for (let y = y0; y < y0 + size; y++) {
     for (let x = x0; x < x0 + size; x++) {
       const dx = x - front.x, dy = y - front.y, r = Math.hypot(dx, dy) / z;
-      if (r < set.px) data[y * S + x] = r < FRONT.cap && !w.pixels ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : tex.data[Math.min(set.size - 1, Math.floor((y - y0) / z)) * set.size + Math.min(set.size - 1, Math.floor((x - x0) / z))];
+      if (r < set.px) data[y * S + x] = r < FRONT.cap && !w.pixels ? Math.min(255, 20 + Math.max(0, a4.data[y * S + x] - 95) * 1.4) : Math.min(brakes ? CALIPER - 4 : 255, tex.data[Math.min(set.size - 1, Math.floor((y - y0) / z)) * set.size + Math.min(set.size - 1, Math.floor((x - x0) / z))]);
+      const q = pair ? square((x - bx) / z, (y - by) / z) : -1; if (q >= 0) data[y * S + x] = CALIPER + 2 * q;
     }
   }
   return { bytes: out, atlas: { ...a4, data } };
 }
 
 /** the triangles of the car's brake discs that belong to its rim's mesh, if there is room for them (corners) and their picture is not in the rim's front view, where the new rim's comes */
-function discs({ positions: p, uvs }, centre, rim, { front }, px, room) {
+function discs({ positions: p, uvs }, centre, rim, { front }, px, room, S) {
   const out = [], side = {}, R = {};
   for (const i of rim) { const k = Math.sign(p[3 * i]) + '' + Math.sign(p[3 * i + 2]), c = centre[k]; side[k] = Math.max(side[k] || 0, Math.abs(p[3 * i + 2])); R[k] = Math.max(R[k] || 0, Math.hypot(p[3 * i] - c[0], p[3 * i + 1] - c[1])); }
   for (let t = 0; t < rim.length; t += 3) {
     const v = [rim[t], rim[t + 1], rim[t + 2]], k = Math.sign(p[3 * v[0]]) + '' + Math.sign(p[3 * v[0] + 2]), c = centre[k];
     const deep = v.map((i) => (side[k] - Math.abs(p[3 * i + 2])) / R[k]);
-    if (Math.max(...deep) - Math.min(...deep) > 0.02 || deep[0] < 0.18 || deep[0] > 0.55 || v.some((i) => Math.hypot(p[3 * i] - c[0], p[3 * i + 1] - c[1]) > 0.75 * R[k] || Math.hypot(uvs[2 * i] * 2048 - front.x, (1 - uvs[2 * i + 1]) * 2048 - front.y) < px)) continue;
+    if (Math.max(...deep) - Math.min(...deep) > 0.02 || deep[0] < 0.18 || deep[0] > 0.55 || v.some((i) => Math.hypot(p[3 * i] - c[0], p[3 * i + 1] - c[1]) > 0.75 * R[k] || Math.hypot(uvs[2 * i] * S - front.x, (1 - uvs[2 * i + 1]) * S - front.y) < (px * S) / 2048)) continue;
     out.push(...v);
   }
   return out.length <= room ? out : [];
@@ -244,12 +319,13 @@ export function rimTexels(car) {
   const S = car.widthOf('ATLAS'), m = car.mesh(TIRES), centre = wheelCentres(m, MAT.RUBBER), front = car.model.front || FRONT, z = S / 2048, P = m.positions, out = [];
   const at = (i) => `${Math.sign(P[3 * i])}${Math.sign(P[3 * i + 2])}`, far = {}, side = {};
   const hub = (i) => { const c = centre[at(i)]; return Math.hypot(P[3 * i] - c[0], P[3 * i + 1] - c[1]); }, rim = m.subs.find((s) => s.mat === MAT.RIM).indices;
-  const texel = (i) => Math.hypot(m.uvs[2 * i] * S - front.x * z, (1 - m.uvs[2 * i + 1]) * S - front.y * z);
+  const texel = (i) => Math.hypot(m.uvs[2 * i] * S - front.x, (1 - m.uvs[2 * i + 1]) * S - front.y);
   for (const i of rim) { const k = at(i); far[k] = Math.max(far[k] || 0, hub(i)); side[k] = Math.max(side[k] || 0, Math.abs(P[3 * i + 2])); }
   let R = Infinity; for (const i of rim) if (hub(i) > 0.97 * far[at(i)] && texel(i) > 30 * z) R = Math.min(R, texel(i));        // the rim's radius in its front view
   const isDisc = (v) => { const k = at(v[0]), d = v.map((i) => (side[k] - Math.abs(P[3 * i + 2])) / far[k]); return Math.max(...d) - Math.min(...d) < 0.02 && d[0] > 0.18 && v.every((i) => hub(i) < 0.75 * far[k]); };
   const mine = uvMask(m, S, (mat, v) => mat === MAT.RIM && !isDisc(v)), mask = maxFilter(mine, S, S, 5), not = uvMask(m, S, (mat) => mat !== MAT.RIM), cap = FRONT.cap / 262;
-  for (let i = 0; i < S * S; i++) if ((mine[i] || (mask[i] && !not[i])) && Math.hypot((i % S) - front.x * z, Math.floor(i / S) - front.y * z) > cap * R) out.push(i);
+  const [bx, by] = spotAt(front, z, 262), used = new Set(rim.map((i) => square((m.uvs[2 * i] * S - bx) / z, ((1 - m.uvs[2 * i + 1]) * S - by) / z))), spot = Object.values(SHADE).every((q) => q === SHADE.side || used.has(q)), own = (i) => spot && square(((i % S) - bx) / z, (Math.floor(i / S) - by) / z) >= 0;      // the calipers'
+  for (let i = 0; i < S * S; i++) if (own(i) || (mine[i] || (mask[i] && !not[i])) && Math.hypot((i % S) - front.x, Math.floor(i / S) - front.y) > cap * R) out.push(i);
   return out;
 }
 

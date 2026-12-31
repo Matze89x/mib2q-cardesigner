@@ -581,9 +581,95 @@ def arm():
     return w, p.picture(3)
 
 
+# ------------------------------------------------------------------ five pairs of polished ribs that meet at the hub, grey between them
+
+def star():
+    """measured on a side view of the S3's 19 inch wheel: each arm's two polished ribs run in parallel from the lip and then meet in a V at the
+    hub; a deep grey blade with a slot lies between them. The bolts sit between the arms"""
+    e = [(.060, .182), (.149, .432), (.181, .955)]           # a rib's outer edge, right
+    p = [(.022, .200), (.110, .452), (.134, .925)]           # its inner edge
+    o = [(.172, .425), (.208, .935)]                         # the foot of its flank
+    slot = [(.040, .530), (.061, .860)]                      # half of the slot
+    apex = polar(.345, D)
+
+    def z(x, y):
+        return float(np.interp(np.hypot(x, y), [0, .2, .45, .7, .95, 1], [-.100, -.092, -.052, -.028, -.008, -.004]))
+
+    def low(x, y):
+        return z(x, y) - float(np.interp(np.hypot(x, y), [.20, .46, .85, .93], [.012, .058, .062, .050]))
+
+    def plate(x, y):
+        return z(x, y) - float(np.interp(np.hypot(x, y), [0, .19, .345, .46], [.020, .022, .060, .055]))
+
+    part = []
+
+    def strip(a, b, group, kind, to=None):
+        for i in range(len(a) - 1):
+            part.append(([a[i], b[i], b[i + 1]], group, kind, to))
+            part.append(([a[i], b[i + 1], a[i + 1]], group, kind, to))
+
+    def flat(poly, group, kind, h):
+        for t in earclip(poly):
+            part.append(([(*poly[i], h(*poly[i])) for i in t], group, kind, None))
+
+    def on(pts, h):
+        return [(*q, h(*q)) for q in pts]
+
+    def mir(pts):
+        return [(-x, y) for x, y in pts]
+
+    for m in (1, -1):
+        g, at = (0 if m > 0 else 30), (lambda pts: pts) if m > 0 else mir
+        flat(at(e + p[::-1]), 0, 'face', z)
+        strip(on(at(e[:2]), z), on(at(e[:2]), plate), 1 + g, 'side', polar(.40, m * D))           # the V's step down to the plate
+        foot = [(*q, z(*q) - (.055 if q[1] < .9 else .030)) for q in at(o)]
+        strip(on(at(e[1:]), z), foot, 2 + g, 'side', polar(.62, m * D))
+        strip(foot, [(x, y, h - (.14 if y < .9 else .06)) for x, y, h in foot], 3 + g, 'wall', polar(.62, m * D))
+        under = on(at([o[0], apex]), plate)
+        strip(under, [(x, y, h - .15) for x, y, h in under], 4 + g, 'wall', polar(.62, m * D))
+        strip(on(at(p), z), on(at([(q[0] - .014, q[1]) for q in p]), low), 5 + g, 'step', (0, .6))
+        side = on(at(slot), low)
+        strip(side, [(x, y, h - .14) for x, y, h in side], 6 + g, 'wall', (0, .7))
+        b = [(q[0] - .014, q[1]) for q in p]
+        flat(at([(0, b[0][1]), b[0], b[1], b[2], (0, b[2][1]), (0, slot[1][1] + .012), slot[1], slot[0], (0, slot[0][1] - .010)]), 7, 'blade', low)
+    outer = [polar(.988, D * i / 6) for i in range(-6, 7)]
+    flat([polar(.962, -D), polar(.962, -.40), mir(e)[-1], mir(p)[-1], p[-1], e[-1], polar(.962, .40), polar(.962, D)] + outer[::-1], 0, 'face', z)
+    strip(on(outer, z), [(*polar(1, D * i / 6), -.022) for i in range(-6, 7)], 8, 'lip')
+    strip(on([mir(p)[-1], p[-1]], z), on([(-(p[2][0] - .014), p[2][1]), (p[2][0] - .014, p[2][1])], low), 9, 'step', (0, .5))
+    flat([(0, 0), polar(.345, -D), mir(o)[0], mir(e)[1], mir(e)[0], mir(p)[0], p[0], e[0], e[1], o[0], apex], 10, 'plate', plate)
+
+    w = Wheel()
+    for s in range(5):
+        a, spot = 2 * D * s, polar(.60, D * (2 * s + 1))
+        for tri, group, kind, to in part:
+            q = [rot(c, a) for c in tri]
+            want = UP
+            if to:
+                c, m = np.mean(q, 0), np.array(rot(to, a))
+                t = m - c[:2]
+                want = (*(t / np.linalg.norm(t)), 0 if kind == 'wall' else .5)
+            w.add(q, group if group in (0, 8, 10) else group + 70 * (s + 1), kind, want, [spot] * 3 if kind == 'wall' else None)
+    w.barrel([(.976, -.03, .945), (.888, -.13, .90), (.862, -.30, .86), (.850, -.88, .80)], pi * 6 / 180, 30)
+    w.cap(.118, -.074, .134, -.100, 'ring', 14)
+    w.bolts(.228, .040, -.118, 8)
+    w.finish('star')
+
+    pt = Paint(lambda r, th: np.interp(r, [0, .70, .80, .84, .90, .94, 1], [10, 10, 26, 40, 58, 66, 70]) * (.86 + .2 * np.cos(th - .5)))
+    order = ['plate', 'side', 'bolt', 'blade', 'step', 'face', 'lip', 'ring', 'cap']
+    base = {'face': .76, 'lip': .80, 'side': .20, 'blade': .155, 'step': .18, 'plate': .145, 'cap': .1, 'ring': .30, 'bolt': .07}
+    pt.faces(w, order, lambda k, n: base[k] * (1 if k in ('face', 'blade', 'plate') else .40 + 1.05 * light(n, -.45, .62, .64)))
+    m = (pt.kind == 6) | (pt.kind == 7)
+    pt.a[m] *= .92 + .13 * np.cos(pt.th[m] + .6) + .10 * np.cos(2 * pt.th[m] - .7)
+    m = pt.kind == 4
+    pt.a[m] *= np.interp(pt.r[m], [.20, .45, .95], [.95, .90, 1.10])
+    pt.lines([(e, 236, 3), (mir(e), 236, 3), (p, 226, 3), (mir(p), 226, 3)])
+    pt.discs(.228, ((.060, 92), (.050, 9), (.034, 58), (.020, 16)))
+    return w, pt.picture(3)
+
+
 def main():
     out = {'size': SIZE, 'px': PX}
-    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm)):
+    for key, make in (('yspoke', y_spoke), ('rotor', rotor), ('blade', blade), ('fork', fork), ('arm', arm), ('star', star)):
         w, im = make()
         f = io.BytesIO()
         im.save(f, 'PNG', optimize=True)

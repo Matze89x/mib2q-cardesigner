@@ -1,5 +1,5 @@
 // The page: load the originals, preview while choosing, build the SD card package.
-import { buildParts, capTable, RIM_COLOURS, rimTable, DEFAULTS, driveShine, floorHere, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
+import { buildParts, capTable, RIM_COLOURS, rimTable, TWO_TONE, CALIPERS, hasCalipers, DEFAULTS, driveShine, floorHere, lamps, MENU, optionsFor, rimsFor, startShine, doorPicture, FRAME, lowerUnits, materials, pageFor, paintTable, pictures, reflections, stockTint, swapGlass } from './build.js';
 import { BOOT, bootFrames, bootLook, readAnimation } from './boot.js';
 import { carPicture, flat, multiplied, viewsFor } from './carpics.js';
 import { APP, cardNews, cardVersion, findUpdate, IN_CAR, install, original, restore, ownCard, pageVersion, update as updateCard, updateFromApp, watchPin } from './car.js';
@@ -82,6 +82,7 @@ function loadOpts() {
     if (!BUMPERS[o.bumpers]) o.bumpers = DEFAULTS.bumpers;
     o.menus = DESIGNS[o.menus] ? DEFAULT_DESIGN : 'off';                      // v1.9-beta1 to 8 let one choose the design here
     if (o.rimColour !== 'own' && !RIM_COLOURS[o.rimColour]) o.rimColour = DEFAULTS.rimColour;
+    if (o.calipers !== 'none' && !CALIPERS[o.calipers]) o.calipers = DEFAULTS.calipers;
     if (!MIRRORS[o.mirrors]) o.mirrors = DEFAULTS.mirrors;
     delete o.track; delete o.rims; delete o.rearLights; delete o.finish;  // options of v1.0, v1.1 and v1.5-beta2
     o.light = DEFAULTS.light; o.lightStrength = DEFAULTS.lightStrength;   // v1.5-beta5 let one choose them; not offered for now (docs/how-it-works.md)
@@ -253,7 +254,7 @@ const cubesFor = (o) => ({ ...(cubes[o ? `${o.gloss} ${o.bumpers}` : 'stock'] ||
 let floor;                         // drive select's
 
 let shape = {}, shown = '', making = '';        // the meshes with the chosen wheels and bumpers; which of them the graphics card has, and which the worker is at
-const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${o.reflectors} ${o.glassRoof} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
+const shapeOf = (o) => `${model.id} ${o.wheels} ${o.rimSize} ${o.bumpers} ${o.reflectors} ${o.glassRoof} ${hasCalipers(o)} ${camber(model, o.lowerCm, o.bumpers) ? o.lowerCm : ''}`;          // how low only matters where the wheels lean
 /** asks the worker for the chosen wheels and bumpers, if the preview does not have them yet. One order at a time: a slider gives dozens of them,
  *  and in the car each takes seconds */
 function askShape() {
@@ -264,7 +265,7 @@ function askShape() {
   const parts = sportParts(model, opts);
   if (parts) { parts.then(askShape, (e) => { $('busy').hidden = true; $('caption').textContent = 'No preview: ' + e.message; }); return; }
   making = want;
-  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, reflectors: opts.reflectors, glassRoof: opts.glassRoof, lowerCm: opts.lowerCm } } });
+  worker.postMessage({ prepare: { car: model.id, opts: { wheels: opts.wheels, rimSize: opts.rimSize, bumpers: opts.bumpers, reflectors: opts.reflectors, glassRoof: opts.glassRoof, calipers: opts.calipers, lowerCm: opts.lowerCm } } });
 }
 /** the worker's answer. What has been chosen since is next */
 function shapeReady({ ready: id, error, tires, exterior, glas, interior, body, region }) {
@@ -591,7 +592,7 @@ function syncControls() {
   markSeg('mirrors', opts.mirrors);
   $('mirrorOwn').hidden = opts.mirrors !== 'own'; $('mirrorColour').value = opts.mirrorColour; $('mirrorHex').textContent = opts.mirrors === 'own' ? opts.mirrorColour.toUpperCase() : '';
   $('mirrorOwn').querySelector('.swatch').style.background = opts.mirrorColour;
-  markSeg('rimColours', opts.rimColour);
+  markSeg('calipers', opts.calipers); $('calipersField').hidden = !OWN[opts.wheels]; markSeg('rimColours', opts.rimColour); $('rimPolish').checked = opts.rimPolish; $('rimPolishField').hidden = opts.rimColour === 'stock' || !TWO_TONE.includes(opts.wheels);
   $('rimOwnBox').hidden = opts.rimColour !== 'own'; $('rimOwn').value = opts.rimOwn; $('rimHex').textContent = opts.rimColour === 'own' ? opts.rimOwn.toUpperCase() : '';
   $('rimOwnBox').querySelector('.swatch').style.background = opts.rimOwn;
   const stock = $('wheels').querySelector('[data-v=a4]'), from = rimFile(opts.wheels), haveDonor = !from || !!originals[from];
@@ -669,6 +670,8 @@ function controls() {
   };
   $('mirrors').onclick = (e) => { if (e.target.dataset.v) { opts.mirrors = e.target.dataset.v; update(); } };
   $('rimColours').onclick = (e) => { if (e.target.dataset.v) { opts.rimColour = e.target.dataset.v; update(); } };
+  $('calipers').onclick = (e) => { if (e.target.dataset.v) { opts.calipers = e.target.dataset.v; update(); } };
+  $('rimPolish').onchange = (e) => { opts.rimPolish = e.target.checked; update(); };
   $('rimOwn').oninput = (e) => { opts.rimOwn = e.target.value; update(); };
   $('mirrorColour').oninput = (e) => { opts.mirrorColour = e.target.value; update(); };
   $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
@@ -756,7 +759,7 @@ async function sharePicture() {
 function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
-    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.rimColour === 'stock' ? [] : [`rim colour ${o.rimColour === 'own' ? o.rimOwn : RIM_COLOURS[o.rimColour].label.toLowerCase()}`]), ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]), ...(o.reflectors ? [] : ['no rear reflectors']), ...(o.glassRoof ? ['panoramic roof'] : []),
+    `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.rimColour === 'stock' ? [] : [`rim colour ${o.rimColour === 'own' ? o.rimOwn : RIM_COLOURS[o.rimColour].label.toLowerCase()}`]), ...(OWN[o.wheels] ? [CALIPERS[o.calipers] ? `${CALIPERS[o.calipers].label.toLowerCase()} calipers` : 'no calipers'] : []), ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]), ...(o.reflectors ? [] : ['no rear reflectors']), ...(o.glassRoof ? ['panoramic roof'] : []),
     `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [(o.obd ? 'own menus with OBD values' : 'own menus') + (o.shift ? `, shift lights ${o.shift} rpm` : '')] : [])].join(', ');
 }
 

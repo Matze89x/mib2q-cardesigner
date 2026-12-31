@@ -34,7 +34,7 @@ for (const n of NAMES) {
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
 // the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
-const PARTS = ['basics', 'rims', 'rimcolours', 'cars', 'others', 'light', 'kept', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id), ...Object.keys(MODELS).filter((id) => MODELS[id].sport).map((id) => 'sport-' + id)], ONLY = process.argv[2];
+const PARTS = ['basics', 'rims', 'rimcolours', ...Object.keys(MODELS).map((id) => 'calipers-' + id), 'cars', 'others', 'light', 'kept', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id), ...Object.keys(MODELS).filter((id) => MODELS[id].sport).map((id) => 'sport-' + id)], ONLY = process.argv[2];
 if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
 if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
 const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
@@ -490,7 +490,7 @@ if (part('rims')) for (const [nr, key] of Object.keys(OWN).entries()) {
   for (let y = 0; y < 2048; y++) for (let x = 0; x < 2048; x++) if (own.atlas.data[y * 2048 + x] !== t4[y * 2048 + x]) { if (Math.hypot(x - 339.8, y - 1446.7) < 262) inside++; else outside++; }
   check(`${key} texture: only the rim`, outside === 0 && inside > 50000, `${inside} ${outside}`);
   for (const paint of [['#000000', '#e9e9e6'][nr % 2]]) {              // one paint each: the paints are tested with the cars
-    const b = await buildAll(orig, model, wheels, { ...DEFAULTS, wheels: key, paint });
+    const b = await buildAll(orig, model, wheels, { ...DEFAULTS, wheels: key, calipers: 'none', paint });
     const car = new CarFile(b.CARMENU_AU492, model);
     check(`${key} build ${paint}`, b.CARMENU_AU492.length === orig.CARMENU_AU492.length && car.image('ATLAS').img.width === 2048
       && car.mesh('Tires').positions.every((v, i) => v === m.positions[i])
@@ -1045,14 +1045,37 @@ if (part('rimcolours')) for (const m of Object.values(MODELS)) {
   if (!existsSync(file)) continue;
   const bytes = new Uint8Array(readFileSync(file));
   for (const w of ['a4', 'rotor', rimsFor(m)[0]]) {
-    const o = optionsFor(m, { ...DEFAULTS, wheels: w, paint: '#0b0b0d' }), base = baseCar(bytes, m, o, donor, wheels), im = base.atlas || base.car.image('ATLAS').img, what = paintRegions(base.car), n = what.reduce((q, v) => q + (v === 5), 0), S = im.width;
+    const o = optionsFor(m, { ...DEFAULTS, wheels: w, paint: '#0b0b0d', calipers: 'none', rimPolish: false }), base = baseCar(bytes, m, o, donor, wheels), im = base.atlas || base.car.image('ATLAS').img, what = paintRegions(base.car), n = what.reduce((q, v) => q + (v === 5), 0), S = im.width;
     const plain = atlas(base.car, im, o), black = atlas(base.car, im, { ...o, rimColour: 'black' }), bronze = atlas(base.car, im, { ...o, rimColour: 'bronze' });
     check(`${m.label}, ${w}: rims found`, n > 40000 * (S / 2048) ** 2 && n < 400000 * (S / 2048) ** 2, n / (S / 2048) ** 2);
     check(`${m.label}, ${w}: black only on the rims`, black.length === plain.length && black.every((v, i) => (what[i] === 5 ? v <= Math.max(plain[i], 20) : v === plain[i])));
+    if (w === 'rotor') { const two = atlas(base.car, im, { ...o, rimColour: 'black', rimPolish: true }); let bright = 0, dark = 0, wrong = 0; two.forEach((v, i) => { if (what[i] !== 5) wrong += v !== plain[i]; else if (plain[i] > 156) bright += v >= plain[i]; else if (plain[i] < 120) dark += v === black[i]; else return; });
+      check(`${m.label}, ${w}: the polished faces stay bright, the rest is black`, !wrong && bright === plain.reduce((q, v, i) => q + (what[i] === 5 && v > 156), 0) && dark === plain.reduce((q, v, i) => q + (what[i] === 5 && v < 120), 0) && bright > 1000 * (S / 2048) ** 2 && dark > 1000 * (S / 2048) ** 2, [wrong, bright, dark]); }
     check(`${m.label}, ${w}: bronze only on the rims`, bronze.length === 3 * plain.length && plain.every((v, i) => (what[i] === 5 ? bronze[3 * i] >= bronze[3 * i + 2] : bronze[3 * i] === v && bronze[3 * i + 2] === v)));
     const made = await buildCarmenu(bytes, m, { ...o, rimColour: 'bronze' }, base), img = new CarFile(made, m).image('ATLAS').img;
     let hit = 0, all = 0; for (let i = 0; i < what.length; i++) if (what[i] === 5 && bronze[3 * i] > bronze[3 * i + 2] + 40) { all++; hit += img.data[3 * i] > img.data[3 * i + 2] + 25; }
     check(`${m.label}, ${w}: built with bronze rims`, made.length === bytes.length && img.channels === 3 && all > 0.2 * n && hit > 0.95 * all, [made.length === bytes.length, img.channels, hit, all, n]);
+  }
+}
+
+// the brake calipers behind the own rims: in every car, before both axles, in their colour and nothing else in it, and the file keeps its length
+for (const m of Object.values(MODELS)) if (part('calipers-' + m.id)) {
+  const file = root + `files/CARMENU_${m.id}.orig.kzb`;
+  if (!existsSync(file)) continue;
+  const bytes = new Uint8Array(readFileSync(file)), last = Object.keys(OWN).at(-1);
+  for (const w of Object.keys(OWN)) {
+    const o = optionsFor(m, { ...DEFAULTS, wheels: w, calipers: 'red', paint: '#0b0b0d' }), base = baseCar(bytes, m, o, null, wheels), bare = baseCar(bytes, m, { ...o, calipers: 'none' }, null, wheels), im = base.atlas, S = im.width, what = paintRegions(base.car), look = atlas(base.car, im, o), t = base.car.mesh('Tires');
+    const red = (x, y) => { const i = y * S + x; return look[3 * i] > look[3 * i + 1] + 40; }, where = {}; let n = 0;
+    for (const { mat, indices } of t.subs) if (mat === MAT.RIM) for (let q = 0; q < indices.length; q += 3) {
+      const v = [...indices.subarray(q, q + 3)]; if (new Set(v).size < 3) continue;
+      if (!v.every((i) => red(Math.floor(t.uvs[2 * i] * S), Math.floor((1 - t.uvs[2 * i + 1]) * S)))) continue;
+      const k = `${Math.sign(t.positions[3 * v[0]])}${Math.sign(t.positions[3 * v[0] + 2])}`; where[k] = (where[k] || 0) + 1;
+    }
+    for (let i = 0; i < S * S; i++) if (look[3 * i] > look[3 * i + 1] + 40 && what[i] === 5) n++;
+    check(`${m.label}, ${w}: a red caliper in each wheel`, Object.keys(where).length === 4 && Object.values(where).every((k) => k >= 20), JSON.stringify(where));
+    check(`${m.label}, ${w}: only they are red`, n >= 60 * (S / 2048) ** 2 && n <= 330 * (S / 2048) ** 2, n);
+    check(`${m.label}, ${w}: none without`, bare.car.bytes?.length === base.car.bytes?.length && !atlas(bare.car, bare.atlas, { ...o, calipers: 'none' }).some((v) => v === undefined) && atlas(bare.car, bare.atlas, { ...o, calipers: 'none' }).length === S * S);
+    if (w === last) { const made = await buildCarmenu(bytes, m, o, base); check(`${m.label}, ${w}: built with red calipers`, made.length === bytes.length && new CarFile(made, m).image('ATLAS').img.channels === 3); }
   }
 }
 

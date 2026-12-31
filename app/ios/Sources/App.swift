@@ -23,8 +23,6 @@ struct Start: View {
     @State private var asking = false
     @State private var trouble: String?
     @FocusState private var typing: Bool
-    @ObservedObject private var web = Web.shared
-    private var busy: Bool { if case .loading = web.state { true } else { false } }          // the page is just being replaced
 
     var body: some View {
         if let place {
@@ -59,13 +57,13 @@ struct Start: View {
                     }.foregroundStyle(Color.faint).tint(.faint)
                     if let trouble { Text(trouble).foregroundStyle(.orange).accessibilityIdentifier("trouble") }
                     Button(action: connect) { HStack { if asking { ProgressView().tint(.white) }; Text(word("Verbinden", "Connect")) }.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }
-                        .buttonStyle(.borderedProminent).disabled(pin.count != 4 || asking || busy)
+                        .buttonStyle(.borderedProminent).disabled(pin.count != 4 || asking)
                 }
                 Rectangle().fill(Color.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: 14) {
                     Text(word("Ohne Auto", "Without the car")).font(.title2.weight(.semibold))
                     Text(word("Zu Hause einen Look mit den Dateien aus dem eigenen Backup bauen. Im Auto dann über die Seite „Tools“ senden.", "Build a look at home with the files from your own backup. In the car, send it from the Tools page.")).foregroundStyle(Color.faint)
-                    Button { place = .home } label: { Text(word("Customizer öffnen", "Open the customizer")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }.buttonStyle(.bordered).tint(.white).disabled(busy)
+                    Button { place = .home } label: { Text(word("Customizer öffnen", "Open the customizer")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }.buttonStyle(.bordered).tint(.white)
                 }
                 Rectangle().fill(Color.line).frame(height: 1)
                 Current()
@@ -90,4 +88,4 @@ extension View {
 }
 
 /// the page's own background
-extension Color { static let ground = Color(red: 23 / 255, green: 25 / 255, blue: 29 / 255) }
+extension Color { static let ground = Color.black }

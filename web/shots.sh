@@ -42,7 +42,9 @@ next() {
         i=${f##*/}; i=${i%.*}
         while :; do case $i in 0?*) i=${i#0} ;; *) break ;; esac; done
     done
-    FILE=$OUT/$(printf %04d $((i + 1))).png
+    i=$((i + 1))        # four digits without printf, which the MMI does not have
+    case $i in ?) i=000$i ;; ??) i=00$i ;; ???) i=0$i ;; esac
+    FILE=$OUT/$i.png
 }
 
 mkdir -p "$OUT" 2>/dev/null

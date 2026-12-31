@@ -43,13 +43,18 @@ import java.io.OutputStream;
 
 /** The first tab. In the car: the PIN that the MMI shows. Anywhere else: the customizer with the files from one's own backup */
 final class Look extends FrameLayout {
-    static final int PICK = 11, SAVE = 12; private static final int GROUND = 0xFF17191D;       // the page's own background
+    static final int PICK = 11, SAVE = 12; private static final int GROUND = Color.BLACK;       // the page's own background
     private final Activity app; private final Wifi wifi; private final Car car; private final Web web; private final Handler main = new Handler(Looper.getMainLooper());
-    private Site site; private WebView page; private LinearLayout frame; private ScrollView start; private EditText pin, address; private TextView trouble, news, newsText, version; private LinearLayout newer; private Button connect, home, update, back; private Switch betas; private boolean asking, quiet;
+    private Site site; private WebView page; private LinearLayout frame; private ScrollView start; private EditText pin, address; private TextView trouble, news, newsText, version; private LinearLayout newer; private Button connect, home, update; private Switch betas; private boolean asking, quiet;
     private ValueCallback<Uri[]> picking; private File toSave;
 
     Look(Activity a) { super(a); app = a; wifi = new Wifi(a); wifi.start(); car = new Car(a, wifi); web = new Web(a); start(); web.look(); main.post(draw); }
-    void end() { main.removeCallbacksAndMessages(null); close(); wifi.stop(); }
+    void end() { main.removeCallbacksAndMessages(null); close(); wifi.stop(); web.end(); }
+    /** the whole app, from GitHub. Android wants to be told once that this app may install one */
+    private void renew() {
+        if (app.getPackageManager().canRequestPackageInstalls()) { web.fetch(); return; }
+        say(l("Android fragt einmal, ob MMI Apps installieren darf. Bitte erlauben, zurückgehen und noch einmal auf „Aktualisieren“ tippen.", "Android asks once whether MMI may install apps. Please allow it, go back and tap Update again."), () -> { try { app.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName()))); } catch (ActivityNotFoundException e) { browse(Uri.parse("https://github.com/" + Web.PROJECT + "/releases/tag/" + web.found)); } });
+    }
     private int dp(float x) { return Ui.dp(app, x); }
     private static String l(String de, String en) { return Text.of(de, en); }
 
@@ -60,7 +65,7 @@ final class Look extends FrameLayout {
         newer = new LinearLayout(app); newer.setOrientation(LinearLayout.VERTICAL); newer.setBackground(Ui.round(app, Ui.PANEL)); newer.setPadding(dp(18), dp(16), dp(18), dp(18)); newer.setVisibility(GONE);
         news = Ui.title(app, "", 20); newer.addView(news); newsText = Ui.text(app, "", 16, Dial.FAINT); newer.addView(newsText, Ui.wide(dp(8)));
         TextView what = Ui.text(app, l("Was ist neu?", "What's new"), 16, Color.WHITE); what.setPaintFlags(what.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG); what.setGravity(Gravity.CENTER_VERTICAL); what.setMinHeight(dp(48)); what.setOnClickListener(v -> browse(Uri.parse("https://github.com/" + Web.PROJECT + "/releases/tag/" + web.found))); newer.addView(what);
-        update = Ui.button(app, "", Dial.ACCENT, () -> { if (web.state == Web.State.NEEDS_APP) browse(Uri.parse("https://github.com/" + Web.PROJECT + "/releases/tag/" + web.found)); else web.fetch(); }); newer.addView(update, Ui.wide(dp(4))); c.addView(newer, Ui.wide(dp(28)));
+        update = Ui.button(app, "", Dial.ACCENT, this::renew); newer.addView(update, Ui.wide(dp(4))); c.addView(newer, Ui.wide(dp(28)));
 
         c.addView(Ui.title(app, l("Im Auto", "In the car"), 22), Ui.wide(dp(28)));
         c.addView(Ui.text(app, l("Das Skript auf dem MMI starten, das Handy mit dem WLAN des Autos verbinden und die PIN eingeben, die das MMI zeigt. Fragt das Handy wegen fehlendem Internet nach: verbunden bleiben.", "Start the script on the MMI, connect the phone to the car's Wi-Fi, and enter the PIN that the MMI shows. If the phone asks because there is no internet: stay connected."), 16, Dial.FAINT), Ui.wide(dp(10)));
@@ -76,19 +81,18 @@ final class Look extends FrameLayout {
 
         c.addView(Ui.rule(app), Ui.ruled(app)); version = Ui.text(app, "", 14, Dial.FAINT); c.addView(version, Ui.wide(dp(20)));
         betas = new Switch(app); betas.setText(l("Testversionen anbieten", "Offer test versions")); betas.setTextSize(14); betas.setTextColor(Dial.FAINT); betas.setMinHeight(dp(48)); betas.setChecked(web.betas()); betas.setOnCheckedChangeListener((v, on) -> { if (!quiet) web.betas(on); }); c.addView(betas, Ui.wide(0));
-        back = Ui.button(app, "", 0xFF333333, () -> { web.back(); web.look(); }); back.setTextSize(14); c.addView(back, Ui.wide(dp(8)));
         FrameLayout f = new FrameLayout(app); f.addView(c, new LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels, dp(520)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)); start = new ScrollView(app); start.addView(f); addView(start);
     }
     private EditText field(String hint, int type, float size) { EditText e = new EditText(app); e.setHint(hint); e.setInputType(type); e.setTextSize(size); e.setTextColor(Color.WHITE); e.setHintTextColor(0xFF808080); e.setBackground(Ui.round(app, Ui.PANEL)); e.setPadding(dp(16), dp(13), dp(16), dp(13)); e.setSingleLine(); return e; }
     private final Runnable draw = new Runnable() { @Override public void run() { if (page == null) state(); main.postDelayed(this, 250); } };
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
     private void state() {
-        Web.State s = web.state; boolean offer = s == Web.State.THERE || s == Web.State.NEEDS_APP || s == Web.State.FAILED, busy = s == Web.State.LOADING; Version v = Version.of(web.found); String test = v != null && v.beta() ? l(", eine Testversion,", ", a test version,") : "";
+        Web.State s = web.state; boolean offer = s == Web.State.THERE || s == Web.State.FAILED, busy = s == Web.State.LOADING || s == Web.State.CONFIRM; Version v = Version.of(web.found); String test = v != null && v.beta() ? l(", eine Testversion,", ", a test version,") : "";
         newer.setVisibility(offer || busy ? VISIBLE : GONE); newer.getChildAt(2).setVisibility(offer ? VISIBLE : GONE); update.setVisibility(offer ? VISIBLE : GONE); set(news, s == Web.State.FAILED ? l("Kein Update", "No update") : l("Update verfügbar", "Update available"));
-        set(newsText, busy ? web.say : s == Web.State.FAILED ? web.say + l(" Es hat sich nichts geändert.", " Nothing has changed.") : s == Web.State.NEEDS_APP ? web.found + l(" braucht eine neuere App. Sie liegt beim Release auf GitHub.", " needs a newer app. It is with the release on GitHub.") : web.found + test + l(" ist da, hier läuft ", " is there, this is ") + web.version() + l(". Etwa 3 MB von GitHub. Einstellungen und Dateien bleiben.", ". About 3 MB from GitHub. Your settings and files stay."));
-        set(update, s == Web.State.FAILED ? l("Noch einmal", "Try again") : s == Web.State.NEEDS_APP ? l("Zum Release", "Open the release") : l("Aktualisieren", "Update"));
-        set(version, "Version " + (web.version().isEmpty() ? "?" : web.version()) + ". " + (s == Web.State.ASKING ? l("Sucht nach Updates …", "Looking for updates …") : s == Web.State.OFFLINE ? l("GitHub war für die Update-Suche nicht erreichbar.", "GitHub was not reached to look for updates.") : s == Web.State.CURRENT ? l("Sie ist aktuell.", "It is up to date.") : ""));
-        quiet = true; betas.setChecked(web.betas()); quiet = false; betas.setEnabled(!busy); back.setVisibility(web.fetched() && !busy ? VISIBLE : GONE); set(back, l("Zurück zur Version aus der App (", "Back to the version that came with the app (") + web.own + ")");
+        set(newsText, s == Web.State.CONFIRM ? l("Android fragt jetzt, ob die App aktualisiert werden soll.", "Android now asks whether to update the app.") : busy ? web.say : s == Web.State.FAILED ? web.say + l(" Es hat sich nichts geändert.", " Nothing has changed.") : web.found + test + l(" ist da, hier läuft ", " is there, this is ") + web.version + l(". Die ganze App mit Customizer, etwa ", ". The whole app with the customizer, about ") + Math.max(1, Math.round(web.size / 1e6)) + l(" MB von GitHub. Einstellungen und Dateien bleiben.", " MB from GitHub. Your settings and files stay."));
+        set(update, s == Web.State.FAILED ? l("Noch einmal", "Try again") : l("Aktualisieren", "Update"));
+        set(version, "Version " + (web.version.isEmpty() ? "?" : web.version) + ". " + (s == Web.State.ASKING ? l("Sucht nach Updates …", "Looking for updates …") : s == Web.State.OFFLINE ? l("GitHub war für die Update-Suche nicht erreichbar.", "GitHub was not reached to look for updates.") : s == Web.State.CURRENT ? l("Sie ist aktuell.", "It is up to date.") : ""));
+        quiet = true; betas.setChecked(web.betas()); quiet = false; betas.setEnabled(!busy);
         boolean go = pin.length() == 4 && !asking && !busy; connect.setEnabled(go); connect.setAlpha(go ? 1 : 0.4f); home.setEnabled(!busy); home.setAlpha(busy ? 0.4f : 1); set(connect, asking ? l("Verbindet …", "Connecting …") : l("Verbinden", "Connect"));
     }
     private void trouble(String s) { trouble.setText(s); trouble.setVisibility(s.isEmpty() ? GONE : VISIBLE); }

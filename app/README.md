@@ -10,8 +10,9 @@ There are no Audi files in it. Started as two apps (the customizer for the iPhon
 
 ## Look
 
-**Updates:** the app asks GitHub for a newer version of the page and gets it with one tap; every file is compared with its checksum. The app itself has to be installed again only when a page needs
-something new of it: `ios/needs.txt` with `Web.app` in `Web.swift`, `android/needs.txt` with `Web.APP` in `Web.java`. A card older than the app is brought up to date along with the next look
+**Updates:** one version for the app and the page in it. The app asks GitHub for a newer release that has its APK or IPA. On Android it loads the APK, compares its checksum and hands it to
+Android, which asks and only takes one signed with the same key. iOS does not let an app replace itself: there the button opens the release. (Up to v1.10-beta11 the page was updated
+alone. `ios/needs.txt` and `android/needs.txt` say 2, so that those apps ask for the new app instead. They have to stay.) A card older than the app is brought up to date along with the next look
 (`web/data/card.json`).
 
 Android's web view does not hand over what a page sends, so there the app has a small server of its own (`Site.java`): only on the phone itself, and only for the app's page, which has a key.

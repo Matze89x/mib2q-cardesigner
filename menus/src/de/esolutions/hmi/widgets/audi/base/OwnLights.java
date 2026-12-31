@@ -30,7 +30,8 @@ public final class OwnLights {
     }
     /** fuel and range from the instruments: once, for the page of gauges */
     private static boolean asked;
-    private static void instruments() { if (asked) return; asked = true; try { new Finder(AbstractWidget.framework.getBundleCxt(), OwnGauges.KOMBI_NAME, OwnGauges.KOMBI, OwnGauges.kombi()); } catch (Throwable t) { note("no instruments: " + t); } }
+    private static void instruments() { if (asked) return; asked = true; try { new Finder(AbstractWidget.framework.getBundleCxt(), OwnGauges.KOMBI_NAME, OwnGauges.KOMBI, OwnGauges.kombi()); } catch (Throwable t) { note("no instruments: " + t); }
+        try { new Finder(AbstractWidget.framework.getBundleCxt(), OwnGauges.PARK_NAME, OwnGauges.PARK, OwnGauges.park()); } catch (Throwable t) { note("no parking aid: " + t); } }
     /** the service can come late and can come again after a break. (addServiceListener with a filter does nothing in this MMI.) */
     private static final class Finder implements ServiceTrackerCustomizer {
         private final BundleContext c; private final String name; private final int[] what; private final DSIListener to;
@@ -79,7 +80,7 @@ public final class OwnLights {
     }
     private static final class General implements DSIGeneralVehicleStatesListener {
         public void updateDimmedHeadlight(boolean on, int ok) { note("dimmed " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { dimmed = on; } wake(); } }
-        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { long t = System.currentTimeMillis(); if (on && !back && left != 0L && Math.abs(t - left) <= 3000L) covered = true; if (!on && back) out = t; back = on; } wake(); } }
+        public void updateReverseGear(boolean on, int ok) { note("reverse " + b(on) + " " + ok); if (ok == VALID) { synchronized (OwnLights.class) { long t = System.currentTimeMillis(); if (on && !back) over(t); if (!on && back) out = t; back = on; } wake(); } }
         public void asyncException(int a, String s, int c) { note("error " + a + " " + s); }
         public void updateAirbagData(AirbagData var1, int var2) { }
         public void updateTankInfo(TankInfo var1, int var2) { }
@@ -129,8 +130,13 @@ public final class OwnLights {
     /** The camera or the parking aid comes over the screen with the reverse gear, a moment before the gear is told or after it, and stays on for a while. A page that is left calls left(), and
      *  asks when it is there again: was it only covered by them? Whoever drives on for longer than STAY has been somewhere else since */
     private static final long STAY = 60000L; private static long left, out; private static boolean covered;
-    public static synchronized void left() { left = System.currentTimeMillis(); covered = back; }
-    public static synchronized boolean covered() { boolean was = covered && (back || Math.abs(System.currentTimeMillis() - out) <= STAY); covered = false; left = 0L; return was; }
+    public static synchronized void left() { left = System.currentTimeMillis(); covered = back || parks; }
+    /** one of them has come just after a page was left: it is what covers it */
+    private static void over(long t) { if (left != 0L && Math.abs(t - left) <= 3000L) covered = true; }
+    /** the parking aid or the camera is on the screen, also with their button and without the reverse gear */
+    private static boolean parks;
+    static synchronized void parks(boolean on) { if (on == parks) return; long t = System.currentTimeMillis(); if (on) over(t); else out = t; parks = on; }
+    public static synchronized boolean covered() { boolean was = covered && (back || parks || Math.abs(System.currentTimeMillis() - out) <= STAY); covered = false; left = 0L; return was; }
     private static synchronized void go() {
         if (driver == null || going || speed() <= 0f) return; EventDispatcher d = AbstractWidget.framework.getHMIService().getEventDispatcher(); if (d == null) return;
         going = true; try { d.postEvent(new RunnableEvent(new Runnable() { public void run() { Driver to; synchronized (OwnLights.class) { going = false; to = driver; } if (to != null) to.drive(); } })); } catch (RuntimeException t) { going = false; throw t; }
