@@ -11,8 +11,6 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,17 +33,31 @@ import java.util.List;
 import java.util.Map;
 
 public final class MainActivity extends Activity {
-    private static final int GREEN = 0xFF34C759, ORANGE = 0xFFFF9F0A;
+    static final int GREEN = 0xFF34C759, ORANGE = 0xFFFF9F0A;
     private final Handler main = new Handler(Looper.getMainLooper()); private SharedPreferences kept; private ObdService service; private FrameLayout root; private boolean begun, shown, wantDemo;
-    private TextView[] steps; private TextView how; private Button settings; private LinearLayout nearby; private Dial dial; private final List<ValueView> values = new ArrayList<>(); private View own; private String listed = "";
+    private TextView[] steps; private TextView how; private Button settings; private LinearLayout nearby; private Dial dial; private final List<ValueView> values = new ArrayList<>(); private View own; private String listed = ""; private Look look; private ScrollView engine; private LinearLayout tabs; private final TextView[] tab = new TextView[2]; private int at;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); kept = getSharedPreferences("app", MODE_PRIVATE); begun = kept.getBoolean("begun", false); wantDemo = getIntent().getBooleanExtra("demo", false) || b != null && b.getBoolean("demo"); if (wantDemo) begun = true;
-        ScrollView s = new ScrollView(this); s.setFillViewport(true); s.setBackgroundColor(Color.BLACK); root = new FrameLayout(this); s.addView(root); setContentView(s);
-        s.setOnApplyWindowInsetsListener((v, i) -> { if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets x = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(x.left, x.top, x.right, x.bottom); } else v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom()); return i; });
+        engine = new ScrollView(this); engine.setFillViewport(true); root = new FrameLayout(this); engine.addView(root); look = new Look(this); FrameLayout both = new FrameLayout(this); both.addView(look); both.addView(engine);
+        LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(Color.BLACK); all.addView(both, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)); all.addView(tabs()); setContentView(all);
+        all.setOnApplyWindowInsetsListener((v, i) -> {
+            if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets x = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(x.left, x.top, x.right, x.bottom); tabs.setVisibility(i.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE); }
+            else v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom()); return i; });
+        turn(b != null ? b.getInt("tab") : wantDemo ? 1 : 0);
         if (begun) values(); else welcome();
     }
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("demo", service != null && service.demo); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("demo", service != null && service.demo); b.putInt("tab", at); }
+    @Override protected void onDestroy() { super.onDestroy(); look.end(); }
+    @Override protected void onActivityResult(int code, int result, Intent i) { look.result(code, result, i); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (at == 0 && look.back()) return; if (at == 1) turn(0); else super.onBackPressed(); }
+
+    private LinearLayout tabs() {
+        tabs = new LinearLayout(this); tabs.setBackgroundColor(0xFF101010); String[] what = { Text.of("Aussehen", "Look"), Text.of("Motorwerte", "Engine values") }; int[] sign = { R.drawable.brush, R.drawable.gauge };
+        for (int i = 0; i < 2; i++) { int n = i; TextView t = text(what[i], 12, Color.WHITE); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(9), 0, dp(9)); t.setCompoundDrawablePadding(dp(3)); t.setCompoundDrawablesWithIntrinsicBounds(0, sign[i], 0, 0); t.setOnClickListener(v -> turn(n)); tabs.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); tab[i] = t; }
+        return tabs;
+    }
+    private void turn(int n) { at = n; look.setVisibility(n == 0 ? View.VISIBLE : View.GONE); engine.setVisibility(n == 1 ? View.VISIBLE : View.GONE); for (int i = 0; i < 2; i++) { int c = i == n ? 0xFFFF3B4E : Dial.FAINT; tab[i].setTextColor(c); tab[i].setCompoundDrawableTintList(ColorStateList.valueOf(c)); tab[i].setSelected(i == n); } }
     private final ServiceConnection line = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName n, IBinder b) { service = ((ObdService.Here) b).service(); service.front(true); if (begun) go(); }
         @Override public void onServiceDisconnected(ComponentName n) { service = null; }
@@ -64,13 +76,11 @@ public final class MainActivity extends Activity {
 
     // ---- the screens
 
-    private int dp(float x) { return Math.round(x * getResources().getDisplayMetrics().density); }
-    private TextView text(String s, float size, int colour) { TextView t = new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(colour); return t; }
-    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(dp(24), dp(16), dp(24), dp(24)); return l; }
-    private static LinearLayout.LayoutParams wide(int top) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p.topMargin = top; return p; }
-    private Button button(String s, Runnable r) {
-        Button b = new Button(this); b.setText(s); b.setAllCaps(false); b.setTextSize(17); b.setTextColor(Color.WHITE); b.setStateListAnimator(null); GradientDrawable g = new GradientDrawable(); g.setColor(Dial.ACCENT); g.setCornerRadius(dp(14)); b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), g, null)); b.setPadding(dp(16), dp(14), dp(16), dp(14)); b.setOnClickListener(v -> r.run()); return b;
-    }
+    private int dp(float x) { return Ui.dp(this, x); }
+    private TextView text(String s, float size, int colour) { return Ui.text(this, s, size, colour); }
+    private LinearLayout column() { return Ui.column(this); }
+    private static LinearLayout.LayoutParams wide(int top) { return Ui.wide(top); }
+    private Button button(String s, Runnable r) { return Ui.button(this, s, Dial.ACCENT, r); }
     private void welcome() {
         LinearLayout l = column(); l.setGravity(Gravity.CENTER_VERTICAL); TextView t = text(Text.of("Motorwerte\nauf dem MMI", "Engine values\non the MMI"), 38, Color.WHITE); t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); l.addView(t);
         String[] all = { Text.of("OBD-Adapter in die Buchse im Fußraum stecken, Zündung an.", "Plug the OBD adapter into the socket in the footwell, ignition on."), Text.of("Handy mit dem WLAN des MMI verbinden. Fragt es wegen fehlendem Internet nach: verbunden bleiben.", "Connect the phone to the MMI's Wi-Fi. If it asks because there is no internet: stay connected."), Text.of("Auf dem MMI „Performance“ öffnen.", "Open “Performance” on the MMI.") };
@@ -102,7 +112,7 @@ public final class MainActivity extends Activity {
                 case 1: service.engine.forgetMost(); break;
                 case 2: boolean d = !service.demo; service.demo(d); if (!d) { if (may()) go(); else ask(); } break;
                 case 3: service.demo(false); if (may()) { go(); service.adapter.forget(); } else ask(); break;
-                default: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "MMI OBD").putExtra(Intent.EXTRA_TEXT, "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n" + service.engine.report()), null));
+                default: startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "MMI").putExtra(Intent.EXTRA_TEXT, "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n" + service.engine.report()), null));
             } return true;
         }); m.show();
     }

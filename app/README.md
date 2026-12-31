@@ -1,19 +1,39 @@
-# MMI OBD, the app for iPhone and Android
+# MMI, the app for iPhone and Android
 
-Engine values that the MMI does not hear of (intake air, coolant, engine oil, ignition timing, voltage), from an OBD adapter with Bluetooth LE
-to the page *Performance* of the own menus. **A draft: tried with made-up values only, with no real adapter and in no car yet.**
+One app with two halves (black, with the gauge as its icon):
 
-    adapter in the car  --Bluetooth LE-->  phone  --the MMI's Wi-Fi-->  Performance
+- **Look** is the customizer, the same page as on the web, inside the app (`web/`). In the car it connects to the Wi-Fi card's script with the PIN; at home it builds a look with the files
+  from one's own backup. Why an app: a browser runs a page that comes from the car (plain http) slowly, on an iPhone without its JavaScript compiler.
+- **Engine values** takes values that the MMI does not hear of (intake air, coolant, engine oil, ignition timing, voltage) from an OBD adapter to the page *Performance* of the own menus.
 
-- It only reads: `Elm.allowed` lets nothing through but standard questions (service 01) and what sets the adapter up.
-- The phone calls the MMI on UDP 49153 to 49162, only in the MMI's own Wi-Fi (10.173.189.x); the MMI then connects to the phone on TCP 35000 and speaks the ELM327's commands.
+There are no Audi files in it. Started as two apps (the customizer for the iPhone, and MMI OBD).
+
+## Look
+
+**Updates:** the app asks GitHub for a newer version of the page and gets it with one tap; every file is compared with its checksum. The app itself has to be installed again only when a page needs
+something new of it: `ios/needs.txt` with `Web.app` in `Web.swift`, `android/needs.txt` with `Web.APP` in `Web.java`. A card older than the app is brought up to date along with the next look
+(`web/data/card.json`).
+
+Android's web view does not hand over what a page sends, so there the app has a small server of its own (`Site.java`): only on the phone itself, and only for the app's page, which has a key.
+
+## Engine values
+
+    adapter in the car  --Bluetooth-->  phone  --the MMI's Wi-Fi-->  Performance
+
+- It only reads: standard questions (service 01) and what sets the adapter up, nothing else.
+- Only the app asks the adapter. The MMI believes it speaks with an ELM327, but is answered by the app (`Engine.pass`). Before, both asked: finding the car can take longer than the MMI waits, and
+  they kept starting each other anew (seen in an A4 B9 with an iCar Pro).
+- Gearbox and engine may both answer. The engine is asked at its own address (11 and 29 bit); if it does not answer there, what everybody says is put together.
+- The phone calls the MMI on UDP 49153 to 49162, only in the MMI's own Wi-Fi (10.173.189.x); the MMI then connects to the phone on TCP 35000.
 - With the car parked and the app in the background nothing is sent to the car, and after ten minutes nothing at all.
+- Adapters with Bluetooth LE, on Android those with classic Bluetooth too. Tried in a car so far: an iCar Pro BLE in an A4 B9 with an iPhone.
 
 The customizer switches the page on: *OBD values in Performance*, below *Install own menus* (from v1.10-beta9). It lays `obd.txt` with `auto` beside the menus.
 
-**iPhone**, build: `xcodegen generate`, open `Obd.xcodeproj`, choose your team and iPhone, run. `Core/` is the part without a screen;
-`swift run obdtry demo 35000 60` runs it on a Mac.
+## Building
 
-**Android** (`android/`, Android 8 or newer): plain Java without libraries, the same behaviour. `android/build.sh` makes `build/MMI-OBD-VERSION.apk` with nothing but Android's SDK and
-a JDK. A service keeps it running while another app is on the screen; it ends by itself after ten minutes with the car parked or without an adapter. `android/test/` has a trial for a computer.
-It also takes adapters with classic Bluetooth (a serial port). Tried in Android's emulator with made-up adapters of both kinds.
+**iPhone** (`ios/`, and `Core/`, the engine values without a screen): `cd app/ios && xcodegen && open MMICustomizer.xcodeproj`, choose your team under *Signing & Capabilities*, run. With a free Apple
+account the app works for seven days. `cd app/Core && swift run obdtry demo 35000 60` tries `Core` on a Mac.
+
+**Android** (`android/`, Android 8 or newer): plain Java without libraries. `android/build.sh` makes `build/MMI-App-VERSION.apk` with nothing but Android's SDK and a JDK. `android/test/` has a trial for
+a computer.

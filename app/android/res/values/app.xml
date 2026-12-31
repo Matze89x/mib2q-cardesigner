@@ -7,5 +7,11 @@
         <item name="android:windowBackground">@color/black</item>
         <item name="android:statusBarColor">@color/black</item>
         <item name="android:navigationBarColor">@color/black</item>
+        <item name="android:alertDialogTheme">@style/Ask</item>
+    </style>
+    <style name="Ask" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFFFFFFF</item>
+        <item name="android:colorBackgroundFloating">#FF1C1C1C</item>
+        <item name="android:windowBackground">@drawable/ask</item>
     </style>
 </resources>

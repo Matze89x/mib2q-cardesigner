@@ -23,16 +23,16 @@ final class Car: NSObject {
     struct Trouble: LocalizedError { let errorDescription: String? }
 
     func enter(pin: String) async throws {
-        guard let url = URL(string: "http://\(address)/") else { throw Trouble(errorDescription: "This is not an address.") }
+        guard let url = URL(string: "http://\(address)/") else { throw Trouble(errorDescription: word("Das ist keine Adresse.", "This is not an address.")) }
         var r = URLRequest(url: url, timeoutInterval: 8); r.httpMethod = "POST"; r.httpBody = Data("pin=\(pin)".utf8)
         r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         let data: Data, answer: URLResponse
         do { (data, answer) = try await session.data(for: r, delegate: NoRedirect()) } catch {
-            throw Trouble(errorDescription: "The MMI does not answer. Is the phone in the car's Wi-Fi, and does the MMI show a PIN? If the phone asked about the local network, the answer has to be yes (Settings, Privacy, Local Network).")
+            throw Trouble(errorDescription: word("Das MMI antwortet nicht. Ist das iPhone im WLAN des Autos, und zeigt das MMI eine PIN? Falls das iPhone nach dem lokalen Netzwerk gefragt hat, muss es erlaubt sein (Einstellungen, Datenschutz, Lokales Netzwerk).", "The MMI does not answer. Is the phone in the car's Wi-Fi, and does the MMI show a PIN? If the phone asked about the local network, the answer has to be yes (Settings, Privacy, Local Network)."))
         }
         let h = answer as? HTTPURLResponse
         if h?.statusCode == 303, let c = h?.value(forHTTPHeaderField: "Set-Cookie"), let first = c.split(separator: ";").first { key = String(first); return }
-        throw Trouble(errorDescription: String(decoding: data, as: UTF8.self).contains("Too many") ? "Too many wrong PINs. Start the script on the MMI again." : "Wrong PIN, please try again.")
+        throw Trouble(errorDescription: String(decoding: data, as: UTF8.self).contains("Too many") ? word("Zu viele falsche PINs. Bitte das Skript auf dem MMI neu starten.", "Too many wrong PINs. Start the script on the MMI again.") : word("Falsche PIN, bitte noch einmal.", "Wrong PIN, please try again."))
     }
 
     /// passes a request of the page on. What comes back goes on in pieces, so that the page can show how far it is

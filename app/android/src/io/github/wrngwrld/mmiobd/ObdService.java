@@ -30,7 +30,7 @@ public final class ObdService extends Service {
     @Override public IBinder onBind(Intent i) { return new Here(); }
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (i != null && "end".equals(i.getAction())) { end(); return START_NOT_STICKY; }
-        Notification n = new Notification.Builder(this, "run").setSmallIcon(R.drawable.note).setContentTitle("MMI OBD").setContentText(Text.of("Liest die Motorwerte", "Reads the engine's values")).setOngoing(true)
+        Notification n = new Notification.Builder(this, "run").setSmallIcon(R.drawable.note).setContentTitle("MMI").setContentText(Text.of("Liest die Motorwerte", "Reads the engine's values")).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
             .addAction(new Notification.Action.Builder(null, Text.of("Beenden", "Stop"), PendingIntent.getService(this, 1, new Intent(this, ObdService.class).setAction("end"), PendingIntent.FLAG_IMMUTABLE)).build()).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); else startForeground(1, n); return START_NOT_STICKY;

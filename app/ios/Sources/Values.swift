@@ -1,6 +1,12 @@
 import ObdCore
 import SwiftUI
 
+/// the second tab: the engine's values
+struct Values: View {
+    @Environment(Model.self) private var model
+    var body: some View { Group { if model.begun { MainView() } else { WelcomeView() } }.background(Color.black.ignoresSafeArea()) }
+}
+
 extension Reading {
     var name: String { switch self { case .intake: word("Ansaugluft", "Intake air"); case .coolant: word("Kühlmittel", "Coolant"); case .oil: word("Motoröl", "Engine oil"); case .timing: word("Zündwinkel", "Ignition timing"); case .boost: word("Saugrohrdruck", "Manifold pressure"); case .rpm: word("Drehzahl", "Engine speed"); case .voltage: word("Bordspannung", "Voltage") } }
     var unit: String { switch self { case .intake, .coolant, .oil: "°C"; case .timing: "°"; case .boost: word("bar abs.", "bar abs."); case .rpm: word("/min", "rpm"); case .voltage: "V" } }
@@ -10,16 +16,16 @@ extension Reading {
 struct WelcomeView: View {
     @Environment(Model.self) private var model
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            Spacer()
+        GeometryReader { g in ScrollView { VStack(alignment: .leading, spacing: 28) {
+            Spacer(minLength: 0)
             Text(word("Motorwerte\nauf dem MMI", "Engine values\non the MMI")).font(.system(size: 40, weight: .semibold)).fontWidth(.expanded).minimumScaleFactor(0.6)
             step("1", word("OBD-Adapter in die Buchse im Fußraum stecken, Zündung an.", "Plug the OBD adapter into the socket in the footwell, ignition on."))
             step("2", word("iPhone mit dem WLAN des MMI verbinden.", "Connect the iPhone to the MMI's Wi-Fi."))
             step("3", word("Auf dem MMI „Performance“ öffnen.", "Open “Performance” on the MMI."))
             Text(word("Die App liest nur. Fehler löschen oder etwas umstellen kann sie nicht.", "The app only reads. It cannot clear faults or change anything.")).font(.subheadline).foregroundStyle(Color.faint)
-            Spacer()
+            Spacer(minLength: 0)
             Button { model.begin() } label: { Text(word("Adapter suchen", "Look for the adapter")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8) }.buttonStyle(.borderedProminent)
-        }.padding(28)
+        }.padding(28).frame(maxWidth: 560, minHeight: g.size.height).frame(maxWidth: .infinity) } }
     }
     private func step(_ n: String, _ s: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 16) { Text(n).font(.title2.weight(.semibold)).monospacedDigit().foregroundStyle(Color.accent); Text(s).fixedSize(horizontal: false, vertical: true) } }
 }
@@ -39,8 +45,8 @@ struct MainView: View {
                         GridRow { ValueView(.timing); ValueView(.voltage) }
                         if !e.mmi { GridRow { ValueView(.boost, to: 3); ValueView(.rpm, to: 8000) } }      // the MMI hears of these two by itself and does not ask
                     }
-                }.padding(.horizontal, 24).padding(.bottom, 24)
-            }
+                }.padding(.horizontal, 24).padding(.bottom, 24).frame(maxWidth: 560).frame(maxWidth: .infinity)
+            }.background(Color.black.ignoresSafeArea())
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Menu {
                 Button(word("Höchstwerte zurücksetzen", "Reset highest values"), systemImage: "arrow.counterclockwise") { e.forgetMost() }
                 Toggle(word("Beispielwerte ohne Adapter", "Example values, no adapter"), systemImage: "waveform.path.ecg", isOn: Bindable(model).demo)
@@ -70,7 +76,7 @@ struct MainView: View {
         }
     }
     private var carRow: Row {
-        switch model.engine.car { case .unknown: return Row("Auto".word("Car"), "–", .waiting); case .silent: return Row("Auto".word("Car"), word("Antwortet nicht. Zündung an?", "No answer. Ignition on?"), .no); case .answers: return Row("Auto".word("Car"), word("Liefert \(model.engine.can.count) Werte", "Tells \(model.engine.can.count) values"), .yes) }
+        switch model.engine.car { case .unknown: return Row(word("Auto", "Car"), "–", .waiting); case .silent: return Row(word("Auto", "Car"), word("Antwortet nicht. Zündung an?", "No answer. Ignition on?"), .no); case .answers: return Row(word("Auto", "Car"), word("Liefert \(model.engine.can.count) Werte", "Tells \(model.engine.can.count) values"), .yes) }
     }
     private var mmiRow: Row { return model.engine.mmi ? Row("MMI", word("Zeigt die Werte an", "Shows the values"), .yes) : Row("MMI", word("Jetzt auf dem MMI „Performance“ öffnen", "Now open “Performance” on the MMI"), .waiting) }
     private var nearby: some View {
@@ -80,7 +86,6 @@ struct MainView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-private extension String { func word(_ en: String) -> String { Obd.word(self, en) } }
 
 struct Row: View {
     enum Is { case yes, no, waiting }

@@ -9,8 +9,17 @@ import { strFromU8, unzipSync } from '../vendor/fflate.js';
 /** opened from the MMI? */
 export const IN_CAR = typeof location !== 'undefined' && new URLSearchParams(location.search).has('car');
 
-/** the page inside the iPhone app: it has all of itself on the phone, and what else belongs on a card (data/card.json). ?app: for tests */
-export const APP = typeof location !== 'undefined' && (location.protocol === 'mmi:' || new URLSearchParams(location.search).has('app'));
+/** the page inside the Android app (app/android): it says so in the browser's name */
+const ANDROID = typeof document !== 'undefined' && / MMI-App$/.test(navigator.userAgent);
+/** the page inside one of the apps: it has all of itself on the phone, and what else belongs on a card (data/card.json). ?app: for tests */
+export const APP = typeof location !== 'undefined' && (location.protocol === 'mmi:' || ANDROID || new URLSearchParams(location.search).has('app'));
+
+// an Android app gets no downloads out of a page's memory: it is given the file, and asks where to put it
+if (ANDROID) document.addEventListener('click', async (e) => {
+  const a = e.target.closest?.('a[download]'); if (!a?.href.startsWith('blob:')) return;
+  e.preventDefault();
+  await fetch('/app/save/' + encodeURIComponent(a.download), { method: 'POST', body: await (await fetch(a.href)).blob() });
+}, true);
 
 /** started again on the MMI, the script has a new PIN and does not know this page any more: back to where the PIN is entered.
  *  Asks every few seconds while the page is to be seen, and at once when one comes back to it */

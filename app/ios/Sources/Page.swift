@@ -115,7 +115,7 @@ final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDeleg
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping (Bool) -> Void) {
         guard let top else { return done(false) }
         let a = UIAlertController(title: nil, message: m, preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in done(false) }); a.addAction(UIAlertAction(title: "OK", style: .default) { _ in done(true) })
+        a.addAction(UIAlertAction(title: word("Abbrechen", "Cancel"), style: .cancel) { _ in done(false) }); a.addAction(UIAlertAction(title: "OK", style: .default) { _ in done(true) })
         top.present(a, animated: true)
     }
     private func say(_ m: String, _ done: @escaping () -> Void) {

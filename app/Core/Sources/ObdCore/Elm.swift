@@ -28,13 +28,16 @@ public enum Elm {
         return s.split(separator: "\r").joined(separator: "\r")
     }
     /// so many bytes of the first answer to this question
-    public static func bytes(_ answer: String, pid: Int, count: Int) -> [Int]? {
+    public static func bytes(_ answer: String, pid: Int, count: Int) -> [Int]? { every(answer, pid: pid, count: count).first }
+    /// and of every one: engine and gearbox may both answer
+    static func every(_ answer: String, pid: Int, count: Int) -> [[Int]] {
+        var all: [[Int]] = []
         for var line in answer.split(separator: "\r") {
             if line.hasPrefix("SEARCHING...") { line = line.dropFirst(12) }
             guard line.hasPrefix("41" + hex(pid)), line.count >= 4 + 2 * count else { continue }
-            let d = Array(line.dropFirst(4)), b = (0..<count).compactMap { Int(String(d[2 * $0...2 * $0 + 1]), radix: 16) }; if b.count == count { return b }
+            let d = Array(line.dropFirst(4)), b = (0..<count).compactMap { Int(String(d[2 * $0...2 * $0 + 1]), radix: 16) }; if b.count == count { all.append(b) }
         }
-        return nil
+        return all
     }
 }
 

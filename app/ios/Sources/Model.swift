@@ -1,6 +1,7 @@
 import ObdCore
 import SwiftUI
 
+/// The engine's values: from the OBD adapter to the page Performance of the own menus. Starts nothing before the person has asked for it once
 @MainActor @Observable final class Model {
     let engine = Engine(), adapter: Adapter
     @ObservationIgnored private(set) var bridge: Bridge!
@@ -11,12 +12,6 @@ import SwiftUI
     private func go() { adapter.start(); bridge.start() }
 }
 
-@main struct ObdApp: App {
-    @State private var model = Model()
-    @Environment(\.scenePhase) private var phase
-    var body: some Scene { WindowGroup { Group { if model.begun { MainView() } else { WelcomeView() } }.environment(model).preferredColorScheme(.dark).tint(.accent).onChange(of: phase, initial: true) { model.engine.front = phase != .background } } }
-}
-
-extension Color { static let accent = Color(red: 0.96, green: 0, blue: 0.13), faint = Color(white: 0.55), line = Color(white: 0.16) }
+extension Color { static let accent = Color(red: 0.96, green: 0, blue: 0.13), faint = Color(white: 0.6), line = Color(white: 0.24) }
 /// German or English, as the MMI's menus
 func word(_ de: String, _ en: String) -> String { Locale.preferredLanguages.first?.hasPrefix("de") == true ? de : en }

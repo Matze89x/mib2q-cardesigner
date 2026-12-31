@@ -7,16 +7,16 @@ import java.util.EnumMap;
 import java.util.Locale;
 import java.util.TreeSet;
 
-/** Between the adapter and the MMI. As long as the MMI asks, its questions go through and the answers are read along; else the app asks by itself. */
+/** Between the adapter and the MMI. Only the app asks the adapter; the MMI, which thinks it speaks with an ELM327, is told what the app knows. So the two never get in each other's way: finding
+ *  the car can take longer than the MMI waits for an answer (seen in an A4 with v1.10-beta9). */
 final class Engine {
     enum Car { UNKNOWN, SILENT, ANSWERS }
     /** what the screen shows, as it is just now */
     static final class Now { Car car; boolean mmi; int can; final EnumMap<Reading, Double> values = new EnumMap<>(Reading.class), most = new EnumMap<>(Reading.class); }
-    private static final class MmiAsks extends IOException { }
     private static long now() { return System.nanoTime() / 1000000L; }
 
     private Car car = Car.UNKNOWN; private boolean mmi, ready; private volatile boolean front = true; private Link link; private Thread work;
-    private final EnumMap<Reading, Double> values = new EnumMap<>(Reading.class), most = new EnumMap<>(Reading.class); private final EnumMap<Reading, Long> heard = new EnumMap<>(Reading.class);
+    private final EnumMap<Reading, Double> values = new EnumMap<>(Reading.class), most = new EnumMap<>(Reading.class); private final EnumMap<Reading, Long> heard = new EnumMap<>(Reading.class); private final EnumMap<Reading, String> raw = new EnumMap<>(Reading.class);
     private final TreeSet<Integer> can = new TreeSet<>(); private final ArrayDeque<String> log = new ArrayDeque<>(); private final long start = now(); private long silentSince = -1; private int round, quiet;
 
     synchronized void note(String s) { log.add(String.format(Locale.ROOT, "%7.1f  %s", (now() - start) / 1000.0, s)); while (log.size() > 600) log.remove(); }
@@ -27,37 +27,45 @@ final class Engine {
     synchronized void end() { if (work != null) work.interrupt(); work = null; if (link != null) note("adapter gone"); link = null; ready = false; silentSince = -1; car = Car.UNKNOWN; forget(); }
     private synchronized boolean mine() { return work == Thread.currentThread(); }
     synchronized void forgetMost() { most.clear(); most.putAll(values); }
-    private void forget() { values.clear(); heard.clear(); }
+    private void forget() { values.clear(); heard.clear(); raw.clear(); }
     /** is the app on the screen? If not, a parked car is left in peace: see rest() */
     void front(boolean f) { front = f; }
-    synchronized void mmi(boolean there) { if (there == mmi) return; mmi = there; ready = false; note(there ? "MMI connected" : "MMI gone"); }
+    synchronized void mmi(boolean there) { if (there == mmi) return; mmi = there; note(there ? "MMI connected" : "MMI gone"); }
     synchronized Now look() { old(); Now n = new Now(); n.car = car; n.mmi = mmi; n.can = can.size(); n.values.putAll(values); n.most.putAll(most); return n; }
 
-    /** a question of the MMI's: the answer as the adapter gave it */
+    /** a question of the MMI's: answered as the adapter would, from what the app knows. Nothing of it goes to the car */
     String pass(String q) throws IOException, InterruptedException {
         if (!Elm.allowed(q)) { note("refused: " + q.substring(0, Math.min(20, q.length()))); return "?\r"; }
-        Link l; synchronized (this) { l = link; } if (l == null) throw new Link.Gone();
-        String a = l.ask(q, q.equals("0100") ? 16000 : 5000); read(q, Elm.clean(a, q)); return a;
+        synchronized (this) {
+            if (link == null) throw new Link.Gone();
+            switch (q) { case "ATZ": case "ATI": return "ELM327 v1.5\r"; case "ATDPN": return "A6\r"; case "ATRV": { Double v = values.get(Reading.VOLTAGE); return v == null ? "?\r" : String.format(Locale.ROOT, "%.1fV\r", v); } default: if (q.startsWith("AT")) return "OK\r"; }
+        }
+        int p = Integer.parseInt(q.substring(2), 16);
+        if (p % 0x20 != 0) synchronized (this) { old(); for (Reading r : Reading.values()) if (r.pid == p && raw.containsKey(r)) return "41" + Elm.hex(p) + raw.get(r) + "\r"; return "NO DATA\r"; }
+        for (long until = now() + 12000L; now() < until; Thread.sleep(100)) synchronized (this) { if (ready || car == Car.SILENT || link == null) break; }          // the MMI waits 15 seconds for the first list; meanwhile the app may still be looking for the car
+        synchronized (this) {
+            if (!ready) return p == 0 ? "UNABLE TO CONNECT\r" : "NO DATA\r"; int[] b = new int[4]; boolean any = p == 0;
+            for (Reading r : Reading.values()) { int x = r.pid - p - 1; if (r.pid < 0 || x < 0 || !can.contains(r.pid)) continue; any = true; if (x >= 32) b[3] |= 1; else b[x / 8] |= 0x80 >> x % 8; }
+            return any ? "41" + Elm.hex(p) + Elm.hex(b[0]) + Elm.hex(b[1]) + Elm.hex(b[2]) + Elm.hex(b[3]) + "\r" : "NO DATA\r";
+        }
     }
 
     private void turn() throws InterruptedException {
-        boolean m, r; synchronized (this) { old(); m = mmi; r = ready; }
-        if (m) { Thread.sleep(500); return; }
+        boolean r; synchronized (this) { old(); r = ready; }
         try { if (r) { silentSince = -1; ask(); } else if (!rest()) setUp(); }
-        catch (MmiAsks e) { /* its turn */ }
         catch (Link.Gone e) { Thread.sleep(1000); }
         catch (IOException e) { synchronized (this) { ready = false; } note("no answer"); Thread.sleep(2000); }
     }
     /** The car does not answer and nobody looks: then only the adapter is asked for the voltage, nothing goes to the car, so that it can sleep. Over 13 V its engine runs. After ten minutes not even that */
     private boolean rest() throws IOException, InterruptedException {
-        synchronized (this) { if (car != Car.SILENT || front) { silentSince = -1; return false; } if (silentSince < 0) { silentSince = now(); note("resting"); } }
+        synchronized (this) { if (car != Car.SILENT || front || mmi) { silentSince = -1; return false; } if (silentSince < 0) { silentSince = now(); note("resting"); } }
         if (rested()) { Thread.sleep(5000); return true; }
         own("ATRV", 5000); synchronized (this) { Double v = values.get(Reading.VOLTAGE); if (v != null && v > 13) return false; } Thread.sleep(4000); return true;
     }
     /** parked for ten minutes, and nobody looks: the app can end its service */
     synchronized boolean rested() { return silentSince >= 0 && now() - silentSince > 600000L; }
     private String own(String q, long timeout) throws IOException, InterruptedException {
-        Link l; synchronized (this) { if (mmi) throw new MmiAsks(); if (link == null || !mine()) throw new Link.Gone(); l = link; }
+        Link l; synchronized (this) { if (link == null || !mine()) throw new Link.Gone(); l = link; }
         String a = Elm.clean(l.ask(q, timeout), q); read(q, a); return a;
     }
     private String own(String q) throws IOException, InterruptedException { return own(q, 5000); }
@@ -65,30 +73,32 @@ final class Engine {
     private boolean tells(int from) throws IOException, InterruptedException { for (int i = 0; i < 3; i++) if (Elm.bytes(own("01" + Elm.hex(from)), from, 4) != null) return true; return false; }
     private void setUp() throws IOException, InterruptedException {
         note("adapter " + own("ATZ")); for (String q : new String[] { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }) own(q);
-        String first = own("0100", 16000);
-        if (Elm.bytes(first, 0, 4) == null) { synchronized (this) { car = Car.SILENT; forget(); } note("no car: " + first); own("ATRV"); Thread.sleep(4000); return; }
-        String p = own("ATDPN"); if (p.endsWith("6")) { own("ATSH7E0"); if (!tells(0)) own("ATSH7DF"); }
-        synchronized (this) { can.clear(); }
+        own("ATRV"); synchronized (this) { can.clear(); } String first = own("0100", 20000);
+        if (Elm.bytes(first, 0, 4) == null) { synchronized (this) { car = Car.SILENT; forget(); } note("no car: " + first); Thread.sleep(4000); return; }
+        // Only the engine is asked, else the gearbox answers too, and maybe first. If the engine does not answer to its own address, everybody is asked, and everything they can counts
+        String p = own("ATDPN"); note("protocol " + p + ": " + first.replace("\r", " | ")); TreeSet<Integer> everybody; synchronized (this) { everybody = new TreeSet<>(can); can.clear(); }
+        String[] to = p.endsWith("6") ? new String[] { "7E0", "7DF" } : p.endsWith("7") ? new String[] { "DA10F1", "DB33F1" } : null;
+        if (to != null) { own("ATSH" + to[0]); if (!tells(0)) { note("the engine does not answer to " + to[0]); own("ATSH" + to[1]); synchronized (this) { can.addAll(everybody); } } }
         for (int from = 0; from < 0xE0; from += 0x20) { if (!tells(from)) break; synchronized (this) { if (!can.contains(from + 0x20)) break; } }
-        synchronized (this) { note("protocol " + p + ", car can " + list()); if (!mmi) ready = !can.isEmpty(); }
+        synchronized (this) { note("car can " + list()); ready = !can.isEmpty(); }
     }
     private void ask() throws IOException, InterruptedException {
-        Reading r; synchronized (this) { Reading[] all = Arrays.stream(Reading.values()).filter(x -> x.pid < 0 || can.contains(x.pid)).toArray(Reading[]::new); r = all[++round % all.length]; }
+        // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
+        Reading r; synchronized (this) { boolean t = can.contains(Reading.TIMING.pid); Reading[] all = Arrays.stream(Reading.values()).filter(x -> x != Reading.TIMING && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM))).toArray(Reading[]::new); round++; r = t && round % 2 == 0 ? Reading.TIMING : all[round / (t ? 2 : 1) % all.length]; }
         String a = own(r.question());
         if (r.pid >= 0) { if (Elm.bytes(a, r.pid, r.length) != null) quiet = 0; else if (++quiet >= 12) { quiet = 0; synchronized (this) { ready = false; car = Car.SILENT; forget(); } note("car silent: " + a); } }
         Thread.sleep(30);
     }
-    /** what an answer says, whoever asked */
+    /** what an answer says */
     private synchronized void read(String q, String a) {
         if (q.equals("ATRV")) { try { set(Reading.VOLTAGE, Double.parseDouble(a.replaceAll("V$", ""))); } catch (NumberFormatException e) { /* not a number */ } return; }
         if (!q.startsWith("01")) return; int p = Integer.parseInt(q.substring(2), 16);
-        if (p % 0x20 == 0) { int[] b = Elm.bytes(a, p, 4); if (b != null) { car = Car.ANSWERS; for (int i = 0; i < 32; i++) if ((b[i / 8] & 0x80 >> i % 8) != 0) can.add(p + i + 1); return; } }
-        for (Reading r : Reading.values()) if (r.pid == p) { int[] b = Elm.bytes(a, p, r.length); if (b != null) { car = Car.ANSWERS; set(r, r.number(b)); return; } }
-        if (mmi && a.contains("UNABLE")) car = Car.SILENT;
+        if (p % 0x20 == 0) { for (int[] b : Elm.every(a, p, 4)) { car = Car.ANSWERS; for (int i = 0; i < 32; i++) if ((b[i / 8] & 0x80 >> i % 8) != 0) can.add(p + i + 1); } return; }
+        for (Reading r : Reading.values()) if (r.pid == p) { int[] b = Elm.bytes(a, p, r.length); if (b != null) { car = Car.ANSWERS; StringBuilder s = new StringBuilder(); for (int x : b) s.append(Elm.hex(x)); raw.put(r, s.toString()); set(r, r.number(b)); return; } }
     }
     private void set(Reading r, double v) { values.put(r, v); heard.put(r, now()); Double m = most.get(r); most.put(r, m == null ? v : Math.max(m, v)); }
     /** nothing old stays on the screen */
-    private void old() { long t = now(); heard.entrySet().removeIf(e -> { if (t - e.getValue() <= 6000L) return false; values.remove(e.getKey()); return true; }); }
+    private void old() { long t = now(); heard.entrySet().removeIf(e -> { if (t - e.getValue() <= 6000L) return false; values.remove(e.getKey()); raw.remove(e.getKey()); return true; }); }
     private String list() { StringBuilder s = new StringBuilder(); for (int i : can) s.append(s.length() > 0 ? " " : "").append(Elm.hex(i)); return s.toString(); }
     synchronized String report() {
         StringBuilder s = new StringBuilder("MMI OBD\ncan: ").append(list()).append('\n');

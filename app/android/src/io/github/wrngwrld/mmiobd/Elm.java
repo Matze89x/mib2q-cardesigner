@@ -18,12 +18,15 @@ final class Elm {
         return s.replaceAll("\r+", "\r").replaceAll("^\r|\r$", "");
     }
     /** so many bytes of the first answer to this question, or null */
-    static int[] bytes(String answer, int pid, int count) {
+    static int[] bytes(String answer, int pid, int count) { java.util.List<int[]> l = every(answer, pid, count); return l.isEmpty() ? null : l.get(0); }
+    /** and of every one: engine and gearbox may both answer */
+    static java.util.List<int[]> every(String answer, int pid, int count) {
+        java.util.List<int[]> all = new java.util.ArrayList<>();
         for (String line : answer.split("\r")) {
             if (line.startsWith("SEARCHING...")) line = line.substring(12);
             if (!line.matches("41" + hex(pid) + "[0-9A-Fa-f]{" + 2 * count + "}.*")) continue;
-            int[] b = new int[count]; for (int i = 0; i < count; i++) b[i] = Integer.parseInt(line.substring(4 + 2 * i, 6 + 2 * i), 16); return b;
+            int[] b = new int[count]; for (int i = 0; i < count; i++) b[i] = Integer.parseInt(line.substring(4 + 2 * i, 6 + 2 * i), 16); all.add(b);
         }
-        return null;
+        return all;
     }
 }
