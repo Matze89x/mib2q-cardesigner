@@ -10,6 +10,11 @@ There are no Audi files in it. Started as two apps (the customizer for the iPhon
 
 ## Look
 
+**The customizer on the iPhone** has the phone's own controls (`ios/Sources/Look.swift`). The page of `web/` still draws the car and builds the files, but only its canvas is seen: `Shared/native.js` goes into it,
+says as JSON which settings there are and how far it is, and takes the choices back. A new setting of the page has to be added there; `tests/test_native.mjs` says so. The pictures of the rims in `Shared/rims/` are made
+by `tools/make_rim_pictures.mjs`. By touch in the simulator: `ios/UITests/Touch.swift`, `xcodebuild test` with `TEST_RUNNER_FILES` (Audi's files, commas between them) or `TEST_RUNNER_PIN` and `TEST_RUNNER_ADDRESS` of a running
+`wifi_card/server.py`.
+
 **Updates:** one version for the app and the page in it. The app asks GitHub for a newer release that has its APK or IPA. On Android it loads the APK, compares its checksum and hands it to
 Android, which asks and only takes one signed with the same key. iOS does not let an app replace itself: there the button opens the release. (Up to v1.10-beta11 the page was updated
 alone. `ios/needs.txt` and `android/needs.txt` say 2, so that those apps ask for the new app instead. They have to stay.) A card older than the app is brought up to date along with the next look

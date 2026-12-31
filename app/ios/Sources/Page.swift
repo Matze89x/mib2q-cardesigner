@@ -11,11 +11,14 @@ final class Files: NSObject, WKURLSchemeHandler {
     private let root: URL                                    // of the version that was there when the page was opened
     private let disk = DispatchQueue(label: "files", attributes: .concurrent)
     init(root: URL) { self.root = root }
+    /// what the page may read besides: files chosen in the app
+    var given: [String: Data] = [:]
     private var open: [ObjectIdentifier: URLSessionTask?] = [:]           // a task that was stopped must not be answered
 
     func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
         let id = ObjectIdentifier(task), url = task.request.url!; open[id] = .some(nil)
         guard let r = url.path.range(of: "/web/") else { return toCar(task, id) }
+        if let d = given[String(url.path[r.upperBound...])] { open.removeValue(forKey: id); return answer(task, url, 200, "application/octet-stream", d) }
         let file = root.appendingPathComponent(String(url.path[r.upperBound...])).standardizedFileURL
         disk.async { [self] in
             let data = file.path.hasPrefix(root.path + "/") ? try? Data(contentsOf: file) : nil
@@ -47,20 +50,25 @@ final class Files: NSObject, WKURLSchemeHandler {
 
 struct Page: UIViewRepresentable {
     let inCar: Bool
+    var address = "index.html?car"
     let leave: () -> Void                                    // the car wants the PIN again
     // the folder's name as on the page of the test versions: worker.js then has the MMI show what the car says about its lamps
     static func start(_ inCar: Bool) -> URL { URL(string: "mmi://app/develop/web/index.html" + (inCar ? "?car" : ""))! }
 
-    func makeCoordinator() -> Guide { Guide(leave: leave) }
+    /// the page's own link back to the customizer, where that is not a page any more
+    var back: (() -> Void)?
+
+    func makeCoordinator() -> Guide { let g = Guide(leave: leave); g.back = back; return g }
     func makeUIView(context: Context) -> WKWebView {
-        let c = WKWebViewConfiguration(); c.setURLSchemeHandler(context.coordinator.files, forURLScheme: "mmi"); c.allowsInlineMediaPlayback = true
-        let w = WKWebView(frame: .zero, configuration: c)
-        w.navigationDelegate = context.coordinator; w.uiDelegate = context.coordinator; w.allowsBackForwardNavigationGestures = true
+        let w = Page.view(Page.settings(context.coordinator), context.coordinator); w.load(URLRequest(url: URL(string: "mmi://app/develop/web/" + address)!)); return w
+    }
+    static func settings(_ g: Guide) -> WKWebViewConfiguration { let c = WKWebViewConfiguration(); c.setURLSchemeHandler(g.files, forURLScheme: "mmi"); c.allowsInlineMediaPlayback = true; return c }
+    static func view(_ c: WKWebViewConfiguration, _ g: Guide) -> WKWebView {
+        let w = WKWebView(frame: .zero, configuration: c); w.navigationDelegate = g; w.uiDelegate = g; w.allowsBackForwardNavigationGestures = true
         w.isOpaque = false; w.backgroundColor = UIColor(Color.ground); w.scrollView.backgroundColor = UIColor(Color.ground)
         #if DEBUG
         w.isInspectable = true
         #endif
-        w.load(URLRequest(url: Page.start(inCar)))
         return w
     }
     func updateUIView(_ w: WKWebView, context: Context) {}
@@ -69,12 +77,14 @@ struct Page: UIViewRepresentable {
 final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let files = Files(root: MainActor.assumeIsolated { Web.shared.folder }), leave: () -> Void
     private var saved: [ObjectIdentifier: URL] = [:]
+    var back: (() -> Void)?
     init(leave: @escaping () -> Void) { self.leave = leave }
 
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler go: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = a.request.url else { return go(.cancel) }
         if a.shouldPerformDownload { return go(.download) }
         if url.scheme == "mmi", url.path == "/" || url.path.isEmpty { go(.cancel); return leave() }
+        if let back, url.path.hasSuffix("/index.html") { go(.cancel); return back() }
         if url.scheme == "http" || url.scheme == "https" { go(.cancel); UIApplication.shared.open(url); return }
         go(.allow)
     }

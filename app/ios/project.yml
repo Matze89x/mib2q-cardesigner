@@ -13,6 +13,7 @@ targets:
       - Sources
       - Assets.xcassets
       - { path: ../../web, type: folder, buildPhase: resources }
+      - { path: ../Shared, type: folder, buildPhase: resources, createIntermediateGroups: false }
     dependencies: [{ package: ObdCore }]
     postBuildScripts:
       # which version of the page is in the app: Web.swift compares it with the ones on GitHub. WEB_VERSION=... on xcodebuild's command line says it instead
@@ -45,3 +46,12 @@ targets:
         # the MMI's script speaks plain http, at an address in the car's Wi-Fi
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         NSPhotoLibraryAddUsageDescription: To save a picture of your car.
+    scheme: { testTargets: [MMITouch] }
+  # by touch in the simulator; not part of the app
+  MMITouch:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [UITests]
+    dependencies: [{ target: MMICustomizer }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: io.github.mmicarcustomizer.touch, TEST_TARGET_NAME: MMICustomizer } }

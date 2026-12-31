@@ -26,12 +26,7 @@ struct Start: View {
 
     var body: some View {
         if let place {
-            Page(inCar: place == .car) { trouble = word("Das Skript auf dem MMI wurde neu gestartet: Bitte die neue PIN eingeben.", "The script on the MMI was started again: enter the new PIN."); self.place = nil }
-                .ignoresSafeArea(edges: .bottom).background(Color.ground.ignoresSafeArea())
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    HStack { Button { self.place = nil } label: { Label(place == .car ? word("Mit dem Auto verbunden", "Connected to the car") : word("Ohne Auto", "Without the car"), systemImage: "chevron.left") }.font(.subheadline).tint(.white); Spacer() }
-                        .padding(.horizontal, 16).padding(.vertical, 8).background(Color.ground)
-                }
+            Customizer(inCar: place == .car) { lost in if lost { trouble = word("Das Skript auf dem MMI wurde neu gestartet: Bitte die neue PIN eingeben.", "The script on the MMI was started again: enter the new PIN.") }; self.place = nil }
                 // a phone that goes to sleep while it builds or sends would break it off
                 .onAppear { UIApplication.shared.isIdleTimerDisabled = true }.onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         } else {

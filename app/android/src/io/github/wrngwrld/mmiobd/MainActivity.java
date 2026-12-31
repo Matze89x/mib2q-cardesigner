@@ -11,6 +11,8 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -40,6 +42,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); kept = getSharedPreferences("app", MODE_PRIVATE); begun = kept.getBoolean("begun", false); wantDemo = getIntent().getBooleanExtra("demo", false) || b != null && b.getBoolean("demo"); if (wantDemo) begun = true;
         engine = new ScrollView(this); engine.setFillViewport(true); root = new FrameLayout(this); engine.addView(root); look = new Look(this); FrameLayout both = new FrameLayout(this); both.addView(look); both.addView(engine);
+        View fade = new View(this); fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[] { Color.BLACK, 0 })); both.addView(fade, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24), Gravity.BOTTOM));       // what scrolls ends softly above the tabs
         LinearLayout all = new LinearLayout(this); all.setOrientation(LinearLayout.VERTICAL); all.setBackgroundColor(Color.BLACK); all.addView(both, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1)); all.addView(tabs()); setContentView(all);
         all.setOnApplyWindowInsetsListener((v, i) -> {
             if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets x = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime()); v.setPadding(x.left, x.top, x.right, x.bottom); tabs.setVisibility(i.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE); }
@@ -52,12 +55,20 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent i) { look.result(code, result, i); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (at == 0 && look.back()) return; if (at == 1) turn(0); else super.onBackPressed(); }
 
-    private LinearLayout tabs() {
-        tabs = new LinearLayout(this); tabs.setBackgroundColor(0xFF101010); String[] what = { Text.of("Aussehen", "Look"), Text.of("Motorwerte", "Engine values") }; int[] sign = { R.drawable.brush, R.drawable.gauge };
-        for (int i = 0; i < 2; i++) { int n = i; TextView t = text(what[i], 12, Color.WHITE); t.setGravity(Gravity.CENTER); t.setPadding(0, dp(9), 0, dp(9)); t.setCompoundDrawablePadding(dp(3)); t.setCompoundDrawablesWithIntrinsicBounds(0, sign[i], 0, 0); t.setOnClickListener(v -> turn(n)); tabs.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)); tab[i] = t; }
-        return tabs;
+    /** a capsule in the middle, as in the iPhone app; no bar across the screen */
+    private View tabs() {
+        LinearLayout pill = new LinearLayout(this); pill.setBackground(capsule(0xFF1C1C1E)); pill.setPadding(dp(4), dp(4), dp(4), dp(4)); String[] what = { Text.of("Aussehen", "Look"), Text.of("Motorwerte", "Engine values") }; int[] sign = { R.drawable.brush, R.drawable.gauge };
+        for (int i = 0; i < 2; i++) {
+            int n = i; TextView t = Ui.title(this, what[i], 14); t.setSingleLine(); t.setGravity(Gravity.CENTER); t.setMinHeight(dp(48)); t.setPadding(dp(18), 0, dp(20), 0); t.setCompoundDrawablePadding(dp(8)); android.graphics.drawable.Drawable d = getDrawable(sign[i]).mutate(); d.setBounds(0, 0, dp(20), dp(20)); t.setCompoundDrawablesRelative(d, null, null, null);
+            t.setOnClickListener(v -> turn(n)); pill.addView(t); tab[i] = t;
+        }
+        tabs = new LinearLayout(this); tabs.setGravity(Gravity.CENTER); tabs.setPadding(dp(16), dp(6), dp(16), dp(10)); tabs.addView(pill); return tabs;
     }
-    private void turn(int n) { at = n; look.setVisibility(n == 0 ? View.VISIBLE : View.GONE); engine.setVisibility(n == 1 ? View.VISIBLE : View.GONE); for (int i = 0; i < 2; i++) { int c = i == n ? 0xFFFF3B4E : Dial.FAINT; tab[i].setTextColor(c); tab[i].setCompoundDrawableTintList(ColorStateList.valueOf(c)); tab[i].setSelected(i == n); } }
+    private GradientDrawable capsule(int colour) { GradientDrawable g = new GradientDrawable(); g.setColor(colour); g.setCornerRadius(dp(28)); return g; }
+    private void turn(int n) {
+        at = n; look.setVisibility(n == 0 ? View.VISIBLE : View.GONE); engine.setVisibility(n == 1 ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < 2; i++) { boolean on = i == n; tab[i].setTextColor(on ? Color.WHITE : 0xFFA0A0A5); tab[i].setCompoundDrawableTintList(ColorStateList.valueOf(on ? 0xFFFF3B4E : 0xFFA0A0A5)); tab[i].setBackground(new RippleDrawable(ColorStateList.valueOf(0x30FFFFFF), capsule(on ? 0xFF3A3A3D : 0), capsule(Color.WHITE))); tab[i].setSelected(on); }
+    }
     private final ServiceConnection line = new ServiceConnection() {
         @Override public void onServiceConnected(ComponentName n, IBinder b) { service = ((ObdService.Here) b).service(); service.front(true); if (begun) go(); }
         @Override public void onServiceDisconnected(ComponentName n) { service = null; }

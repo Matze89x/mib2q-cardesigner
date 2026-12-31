@@ -10,7 +10,7 @@ for p in $parts; do go node tests/test_web_build.mjs "$p"; done
 go sh tests/test_custom_sh.sh ksh; go sh tests/test_custom_sh.sh dash
 go sh tests/test_own_menus.sh /bin/ksh; go sh tests/test_own_menus.sh /bin/dash
 for t in web_package release rescue_block boot menu screens; do go sh "tests/test_$t.sh"; done
-go python3 tests/test_wifi.py
+go python3 tests/test_wifi.py; go node tests/test_native.mjs
 wait
 i=0; bad=0
 while [ $i -lt $n ]; do
