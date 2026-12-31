@@ -48,7 +48,7 @@ public class OwnRows {
             for (int k = Math.max(0, focus - ROUND - n); k < parts && n + k <= focus + ROUND; k++) {
                 Integer at = new Integer(n + k); AbstractWidgetController x = (AbstractWidgetController) (!list ? (k == 0 ? w : null) : seen.get(at));
                 String s = x == null ? null : name(x); if (s == null && list) s = cell(w, k, seen);
-                if (s != null) text.put(at, s); if (x != null && !(x instanceof TouchController)) { CheckboxController b = box(x); if (b != null) checks.put(at, new Integer(b.getCheckMarkState() > .5f ? 1 : 0)); } if (x != null && !x.isEnabled()) off.put(at, at);
+                if (s != null) text.put(at, s); if (x != null && !(x instanceof TouchController)) { CheckboxController b = box(x); if (b != null) checks.put(at, new Integer(on(b))); } if (x != null && !x.isEnabled()) off.put(at, at);
             }
             n += parts;
         }
@@ -130,6 +130,11 @@ public class OwnRows {
         }
         return best;
     }
+    /** 1 is on; off is 0 or 2: the MMI's tick fades out from 1 to 2 and in from 0 to 1. Where it fades to: the picture after a press comes before it has got there */
+    private static int on(CheckboxController b) {
+        float to = b.getCheckMarkState(); try { to = OwnHook.field(CheckboxController.class, "targetCheckMarkState").getFloat(b); } catch (Exception e) { }
+        return Math.abs(to - 1f) < .5f ? 1 : 0;
+    }
     private static CheckboxController box(AbstractWidgetController w) {
         if (w instanceof CheckboxController) return (CheckboxController) w; if (w instanceof ComboBoxController) return null;
         for (Iterator i = w.getChildren().iterator(); i.hasNext();) { Object o = i.next(); CheckboxController b = o instanceof AbstractWidgetController ? box((AbstractWidgetController) o) : null; if (b != null) return b; }
@@ -139,7 +144,7 @@ public class OwnRows {
     private boolean value(AbstractWidgetController w) {
         if (w instanceof ComboBoxController) { ComboBoxController b = (ComboBoxController) w; if (b.isOpen() || b.isAnimating()) return false; if (b.getLabel() != null) more = b.getLabel().getText(); return true; }
         if (w instanceof RotaryController) { RotaryController r = (RotaryController) w; int a = r.getMinPosition(), b = r.getMaxPosition(); if (b > a) slider = Math.max(0f, Math.min(1f, (r.getValue() - a) / (float) (b - a))); return true; }
-        if (w instanceof CheckboxController) { check = ((CheckboxController) w).getCheckMarkState() > .5f ? 1 : 0; return true; }
+        if (w instanceof CheckboxController) { check = on((CheckboxController) w); return true; }
         if (w instanceof LabelController && w.isVisible()) { String s = ((LabelController) w).getText(); if (s != null && s.trim().length() > 0) { if (!s.equals(first) && more == null) more = first instanceof String && s.startsWith(first + ":") ? s.substring(((String) first).length() + 1).trim() : s; } return true; }
         for (Iterator i = w.getChildren().iterator(); i.hasNext();) { Object o = i.next(); if (o instanceof AbstractWidgetController && !value((AbstractWidgetController) o)) return false; }
         return true;
