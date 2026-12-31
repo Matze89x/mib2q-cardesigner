@@ -26,8 +26,10 @@ async function task({ car, opts, name }) {
 
 /** looks from a test version, wherever it runs: the MMI keeps what the car says about its lamps, for the log on the card (OwnLights) */
 const TEST = { 'record.txt': new TextEncoder().encode('1\n') };
+/** values from an OBD adapter: the menus wait for the app on a phone (OwnObd) */
+const OBD = { 'obd.txt': new TextEncoder().encode('auto\n') };
 /** the finished parts of the own menus as one file */
-const pack = ({ parts, design, screen, test }) => menusPack(parts, design, { ...unpackFiles(fixed), ...(test ? TEST : {}) }, screen);
+const pack = ({ parts, design, screen, test, obd }) => menusPack(parts, design, { ...unpackFiles(fixed), ...(test ? TEST : {}), ...(obd ? OBD : {}) }, screen);
 
 self.onmessage = async ({ data: m }) => {
   try {

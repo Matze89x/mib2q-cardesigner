@@ -627,6 +627,7 @@ function syncControls() {
   const ready = floorHere(originals, model);
   if (car && !ready && !loading) opts.menus = 'off';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
+  $('obd').checked = !!opts.obd; $('obdField').hidden = opts.menus === 'off';
   $('menusHint').textContent = !ready ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Twelve designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
       + (opts.menus === 'off' ? '' : (model.screen ? ' Only for the firmwares MHI2_ER_AU37x_P5089 (MU1326) and MHI2_US_AU37X_K5512 (MU1484). They have been tried in a real S3 Sportback with MU1326.' : ' They have been tried in a real A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
@@ -670,6 +671,7 @@ function controls() {
   $('bumpers').onclick = (e) => { if (e.target.dataset.v) { opts.bumpers = e.target.dataset.v; update(); } };
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('menus').onchange = (e) => { opts.menus = e.target.checked ? DEFAULT_DESIGN : 'off'; saveOpts(); syncControls(); showMenus(); };
+  $('obd').onchange = (e) => { opts.obd = e.target.checked; saveOpts(); syncControls(); };
   $('menusGauges').onclick = () => { gauge = gauge < 0 ? 0 : -1; showMenus(); };
   $('menusPage').onclick = () => { gauge = (gauge + 1) % GAUGE_PAGES.length; showMenus(); };
   $('menusNext').onclick = () => { const all = Object.keys(DESIGNS); design = all[(all.indexOf(design) + 1) % all.length]; showMenus(); };
@@ -750,7 +752,7 @@ function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.rimColour === 'stock' ? [] : [`rim colour ${o.rimColour === 'own' ? o.rimOwn : RIM_COLOURS[o.rimColour].label.toLowerCase()}`]), ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]), ...(o.reflectors ? [] : ['no rear reflectors']), ...(o.glassRoof ? ['panoramic roof'] : []),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? ['own menus'] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [o.obd ? 'own menus with OBD values' : 'own menus'] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -833,7 +835,7 @@ async function build() {
     const got = await makeParts({ files: screens, designs, first: worker, more: () => helper(m, o), count, kept, order: (name) => ({ task: { car: m.id, opts: o, name } }),
       news({ log: text, began, ended }) { if (text) say('  ' + text); if (began) pace.began(began); if (ended) pace.finished(ended); } });
     const built = Object.fromEntries(Object.entries(m.fileOf).filter(([f]) => got[f]).map(([f, n]) => [n, got[f]])), boot = got.boot || null, menu = got.background || null;
-    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w, test: isBeta(await pageVersion()) }) : null, sum = async (b) => (b ? checksum(b) : '');
+    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w, test: isBeta(await pageVersion()), obd: o.obd }) : null, sum = async (b) => (b ? checksum(b) : '');
     const shas = {};
     for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
     const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);
