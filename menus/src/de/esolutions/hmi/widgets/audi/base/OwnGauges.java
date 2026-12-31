@@ -54,7 +54,7 @@ public final class OwnGauges {
     static synchronized void high(DynamicVehicleInfoHighFrequent v, int ok) {
         if (v != null && ok == 1) keep(v); if (!OwnLights.RECORD) return;
         n++; state = ok; if (v != null) { float[] a = { v.engineSpeed, v.relChargingAirPressure, v.absChargingAirPressure, v.currentOutputPower, v.currentTorque, v.longitudinalAcceleration, v.lateralAcceleration, v.acceleratorPosition, v.powermeter }; for (int i = 0; i < a.length; i++) put(i, a[i]); }
-        if (v != null && v.acceleratorPosition >= 90) full(v); line();
+        if (v != null && v.acceleratorPosition >= 75) full(v); line();
     }
     /** test versions: full throttle in single values, not from .. to, twice a second; has room of its own in the record */
     private static int fulls; private static long nextFull;

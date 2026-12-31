@@ -9,5 +9,7 @@ to the page *Performance* of the own menus. **A draft: tried with made-up values
 - The phone calls the MMI on UDP 49153 to 49162, only in the MMI's own Wi-Fi (10.173.189.x); the MMI then connects to the phone on TCP 35000 and speaks the ELM327's commands.
 - With the car parked and the app in the background nothing is sent to the car, and after ten minutes nothing at all.
 
+The customizer switches the page on: *OBD values in Performance*, below *Install own menus* (from v1.10-beta9). It lays `obd.txt` with `auto` beside the menus.
+
 Build: `xcodegen generate`, open `Obd.xcodeproj`, choose your team and iPhone, run. `Core/` is the part without a screen;
 `swift run obdtry demo 35000 60` runs it on a Mac.
