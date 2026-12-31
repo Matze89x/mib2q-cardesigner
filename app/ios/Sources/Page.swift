@@ -48,20 +48,15 @@ final class Files: NSObject, WKURLSchemeHandler {
     }
 }
 
-struct Page: UIViewRepresentable {
-    let inCar: Bool
-    var address = "index.html?car"
-    let leave: () -> Void                                    // the car wants the PIN again
+@MainActor enum Page {
     // the folder's name as on the page of the test versions: worker.js then has the MMI show what the car says about its lamps
     static func start(_ inCar: Bool) -> URL { URL(string: "mmi://app/develop/web/index.html" + (inCar ? "?car" : ""))! }
-
-    /// the page's own link back to the customizer, where that is not a page any more
-    var back: (() -> Void)?
-
-    func makeCoordinator() -> Guide { let g = Guide(leave: leave); g.back = back; return g }
-    func makeUIView(context: Context) -> WKWebView {
-        let w = Page.view(Page.settings(context.coordinator), context.coordinator); w.load(URLRequest(url: URL(string: "mmi://app/develop/web/" + address)!)); return w
+    /// one of ../Shared's scripts goes into the page and tells what it knows
+    static func put(_ script: String, into c: WKWebViewConfiguration, heard: @escaping (String) -> Void) {
+        let code = (try? String(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("Shared/\(script).js"), encoding: .utf8)) ?? ""
+        c.userContentController.addUserScript(WKUserScript(source: "window.nativeLang = '\(word("de", "en"))';\n" + code, injectionTime: .atDocumentEnd, forMainFrameOnly: true)); c.userContentController.add(Ear(heard), name: "look")
     }
+    private final class Ear: NSObject, WKScriptMessageHandler { let heard: (String) -> Void; init(_ heard: @escaping (String) -> Void) { self.heard = heard }; func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { if let s = m.body as? String { heard(s) } } }
     static func settings(_ g: Guide) -> WKWebViewConfiguration { let c = WKWebViewConfiguration(); c.setURLSchemeHandler(g.files, forURLScheme: "mmi"); c.allowsInlineMediaPlayback = true; return c }
     static func view(_ c: WKWebViewConfiguration, _ g: Guide) -> WKWebView {
         let w = WKWebView(frame: .zero, configuration: c); w.navigationDelegate = g; w.uiDelegate = g; w.allowsBackForwardNavigationGestures = true
@@ -71,20 +66,17 @@ struct Page: UIViewRepresentable {
         #endif
         return w
     }
-    func updateUIView(_ w: WKWebView, context: Context) {}
 }
 
 final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let files = Files(root: MainActor.assumeIsolated { Web.shared.folder }), leave: () -> Void
     private var saved: [ObjectIdentifier: URL] = [:]
-    var back: (() -> Void)?
     init(leave: @escaping () -> Void) { self.leave = leave }
 
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler go: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = a.request.url else { return go(.cancel) }
         if a.shouldPerformDownload { return go(.download) }
         if url.scheme == "mmi", url.path == "/" || url.path.isEmpty { go(.cancel); return leave() }
-        if let back, url.path.hasSuffix("/index.html") { go(.cancel); return back() }
         if url.scheme == "http" || url.scheme == "https" { go(.cancel); UIApplication.shared.open(url); return }
         go(.allow)
     }

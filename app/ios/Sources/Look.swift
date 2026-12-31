@@ -20,25 +20,19 @@ struct Look: Decodable, Equatable {
 }
 
 /// The page, which draws the car and builds the files. Only its canvas is seen
-@MainActor @Observable final class Studio: NSObject, WKScriptMessageHandler {
+@MainActor @Observable final class Studio {
     private(set) var look: Look?
     let inCar: Bool
     @ObservationIgnored let web: WKWebView
     @ObservationIgnored private let guide: Guide
     init(inCar: Bool, leave: @escaping () -> Void) {
         self.inCar = inCar; guide = Guide(leave: leave)
-        let c = Page.settings(guide), shared = Bundle.main.resourceURL!.appendingPathComponent("Shared/native.js"), code = (try? String(contentsOf: shared, encoding: .utf8)) ?? ""
-        c.userContentController.addUserScript(WKUserScript(source: "window.nativeLang = '\(word("de", "en"))';\n" + code, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        web = Page.view(c, guide); super.init()
-        c.userContentController.add(Ear(self), name: "look")
+        let c = Page.settings(guide); web = Page.view(c, guide)
+        Page.put("native", into: c) { [weak self] s in
+            do { let new = try JSONDecoder().decode(Look.self, from: Data(s.utf8)); if new != self?.look { self?.look = new } } catch { print("look:", error) }
+        }
         web.scrollView.contentInsetAdjustmentBehavior = .never; web.scrollView.bounces = false; web.allowsBackForwardNavigationGestures = false
         web.load(URLRequest(url: Page.start(inCar)))
-    }
-    /// the web view keeps its listeners for good: not the page itself
-    private final class Ear: NSObject, WKScriptMessageHandler { weak var to: Studio?; init(_ to: Studio) { self.to = to }; func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) { to?.userContentController(u, didReceive: m) } }
-    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard let s = m.body as? String else { return }
-        do { let new = try JSONDecoder().decode(Look.self, from: Data(s.utf8)); if new != look { look = new } } catch { print("look:", error) }
     }
     private func call(_ js: String, _ with: [String: Any] = [:]) { web.callAsyncJavaScript(js, arguments: with, in: nil, in: .page) { if case .failure(let e) = $0 { print("page:", e) } } }
     func reload() { look = nil; web.reload() }
@@ -65,10 +59,10 @@ struct Customizer: View {
     /// true: the car wants its PIN again
     let leave: (Bool) -> Void
     @State private var studio: Studio?
-    var body: some View { if let studio { Bench(studio: studio, leave: leave) } else { Color.black.ignoresSafeArea().onAppear { studio = Studio(inCar: inCar) { leave(true) } } } }
+    var body: some View { if let studio { Table(studio: studio, leave: leave) } else { Color.black.ignoresSafeArea().onAppear { studio = Studio(inCar: inCar) { leave(true) } } } }
 }
 /// the car stays on top, below it one group of settings at a time
-private struct Bench: View {
+private struct Table: View {
     let studio: Studio, leave: (Bool) -> Void
     @State private var group = "paint"
     @State private var sending = false
@@ -82,7 +76,7 @@ private struct Bench: View {
                 .background(Color.black.ignoresSafeArea()).navigationBarTitleDisplayMode(.inline).toolbar { bar }
         }
         .sheet(isPresented: $sending) { Sending(studio: studio) }
-        .sheet(isPresented: $tools) { NavigationStack { Page(inCar: true, address: "tools.html?car", leave: { tools = false; leave(true) }, back: { tools = false }).ignoresSafeArea(edges: .bottom).navigationTitle("Tools").navigationBarTitleDisplayMode(.inline).toolbar { Button(word("Fertig", "Done")) { tools = false } } } }
+        .sheet(isPresented: $tools) { Tools(waits: look?.ready != true) { tools = false; leave(true) } }
         .fileImporter(isPresented: $choosing, allowedContentTypes: [.item], allowsMultipleSelection: true) { if case .success(let all) = $0 { studio.add(all) } }
         .confirmationDialog(word("Alles auf Anfang?", "Start over?"), isPresented: $resetting, titleVisibility: .visible) { Button(word("Zurücksetzen", "Reset"), role: .destructive) { studio.go("reset") } }
         #if DEBUG

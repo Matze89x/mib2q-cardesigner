@@ -11,7 +11,7 @@ There are no Audi files in it. Started as two apps (the customizer for the iPhon
 ## Look
 
 **The customizer on the iPhone** has the phone's own controls (`ios/Sources/Look.swift`). The page of `web/` still draws the car and builds the files, but only its canvas is seen: `Shared/native.js` goes into it,
-says as JSON which settings there are and how far it is, and takes the choices back. A new setting of the page has to be added there; `tests/test_native.mjs` says so. The pictures of the rims in `Shared/rims/` are made
+says as JSON which settings there are and how far it is, and takes the choices back. A new setting of the page has to be added there; `tests/test_native.mjs` says so. `Shared/tools.js` is the same for the Tools page (`ios/Sources/Tools.swift`). The pictures of the rims in `Shared/rims/` are made
 by `tools/make_rim_pictures.mjs`. By touch in the simulator: `ios/UITests/Touch.swift`, `xcodebuild test` with `TEST_RUNNER_FILES` (Audi's files, commas between them) or `TEST_RUNNER_PIN` and `TEST_RUNNER_ADDRESS` of a running
 `wifi_card/server.py`.
 

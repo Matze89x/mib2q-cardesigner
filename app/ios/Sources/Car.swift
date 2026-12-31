@@ -35,6 +35,14 @@ final class Car: NSObject {
         throw Trouble(errorDescription: String(decoding: data, as: UTF8.self).contains("Too many") ? word("Zu viele falsche PINs. Bitte das Skript auf dem MMI neu starten.", "Too many wrong PINs. Start the script on the MMI again.") : word("Falsche PIN, bitte noch einmal.", "Wrong PIN, please try again."))
     }
 
+    /// a file of the MMI's, whole
+    func get(_ path: String) async -> Data? {
+        await withCheckedContinuation { done in
+            var all = Data(), ok = false
+            _ = ask(URLRequest(url: URL(string: "mmi://app" + path)!), head: { ok = $0.statusCode == 200 }, data: { all.append($0) }, end: { done.resume(returning: $0 == nil && ok ? all : nil) })
+        }
+    }
+
     /// passes a request of the page on. What comes back goes on in pieces, so that the page can show how far it is
     func ask(_ request: URLRequest, head: @escaping (HTTPURLResponse) -> Void, data: @escaping (Data) -> Void, end: @escaping (Error?) -> Void) -> URLSessionTask? {
         guard let from = request.url, let to = URL(string: "http://\(address)\(from.path)") else { end(URLError(.badURL)); return nil }

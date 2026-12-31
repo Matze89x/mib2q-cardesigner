@@ -11,4 +11,9 @@ check('settings found', ids.length >= 20, ids.length);
 for (const id of ids.filter((i) => !['rimOwnBox', 'mirrorOwn'].includes(i))) check(`the apps have the setting ${id}`, app.includes(`'${id}'`));
 for (const id of [...app.matchAll(/\$\('(\w+)'\)/g)].map((m) => m[1])) check(`the page has ${id}`, page.includes(`id="${id}"`));
 for (const k of [...Object.keys(OWN), ...Object.keys(RIMS), 'a5', ...Object.keys(MODELS)]) check(`a picture of the rim ${k}`, existsSync(root + `app/Shared/rims/${k}.jpg`));
+// the Tools page behind the apps' own (app/Shared/tools.js)
+const shelves = read('web/tools.html'), hand = read('app/Shared/tools.js'), works = read('web/js/tools.js');
+for (const id of new Set([...hand.matchAll(/(?:\$|busy)\('(\w+)'\)/g), ...hand.matchAll(/task\('(\w+)', '(\w+)', '(\w+)'\)/g)].flatMap((m) => m.slice(1)))) check(`the Tools page has ${id}`, shelves.includes(`id="${id}"`));
+for (const b of [...shelves.matchAll(/<(?:button|input)[^>]* id="(\w+)"/g)].map((m) => m[1]).filter((i) => !['more', 'close', 'del'].includes(i))) check(`the apps have the Tools page's ${b}`, hand.includes(`'${b}'`));
+check('the Tools page gives what the apps read', /export let now\b/.test(works) && /export async function refresh\b/.test(works));
 console.log(`native: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

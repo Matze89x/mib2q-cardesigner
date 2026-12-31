@@ -55,7 +55,26 @@ final class Touch: XCTestCase {
         app.launchEnvironment = ["PIN": pin, "ADDRESS": address, "SET": "model=AU426"]; app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]; app.launch()
         XCTAssert(app.buttons["swatches.#8a0f12"].waitForExistence(timeout: 60)); XCTAssert(app.staticTexts["Q5"].waitForExistence(timeout: 40), "the car was changed")
         XCTAssert(app.buttons["swatches.#8a0f12"].waitForExistence(timeout: 40)); sleep(2); picture("q5")
-        app.buttons["Mehr"].firstMatch.tap(); app.buttons["Tools"].tap(); XCTAssert(app.webViews.staticTexts.firstMatch.waitForExistence(timeout: 10)); sleep(1); picture("tools")
-        app.webViews.links["Back to the customizer"].tap(); XCTAssert(app.buttons["send"].firstMatch.waitForExistence(timeout: 5)); app.buttons["Zurück"].firstMatch.tap(); sleep(1); picture("left")
+        app.buttons["Zurück"].firstMatch.tap()
+    }
+
+    /// the same server, with pictures 0001 to 0004 on its card, an A3 that wears a look, and LOOKZIP: a finished look for that A3
+    func testTools() throws {
+        let e = ProcessInfo.processInfo.environment; guard let pin = e["PIN"], let address = e["ADDRESS"], let zip = e["LOOKZIP"] else { throw XCTSkip("no server: PIN, ADDRESS, LOOKZIP") }
+        continueAfterFailure = false
+        app.launchEnvironment = ["PIN": pin, "ADDRESS": address, "LOOKZIP": zip]; app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]; app.launch()
+        XCTAssert(app.buttons["Mehr"].firstMatch.waitForExistence(timeout: 20)); app.buttons["Mehr"].firstMatch.tap(); app.buttons["Tools"].tap()
+        XCTAssert(text("Dein Look ist installiert: A3 Sportback.", 40), "what is installed"); let last = app.buttons["shot.0004.png"]; XCTAssert(last.waitForExistence(timeout: 10)); sleep(2); picture("tools1")
+        last.tap(); XCTAssert(text("Bild 4")); app.swipeLeft(); XCTAssert(text("Bild 3"), "the one before"); picture("shot")
+        app.buttons["Löschen"].firstMatch.tap(); sleep(1); app.sheets.buttons["Löschen"].exists ? app.sheets.buttons["Löschen"].tap() : app.buttons.matching(identifier: "Löschen").allElementsBoundByIndex.last!.tap()
+        XCTAssert(text("Bild 2"), "gone, the next one is there"); app.buttons["Fertig"].firstMatch.tap(); XCTAssert(last.waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["shot.0003.png"].waitForExistence(timeout: 2))
+        app.buttons["Ein Bild aufnehmen"].tap(); sleep(2)
+        app.swipeUp(); picture("tools2"); let log = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Installation")).firstMatch; for _ in 0..<3 where !log.isHittable { app.swipeUp() }; log.tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "[60] checked")).firstMatch.waitForExistence(timeout: 8), "the log"); picture("log"); app.navigationBars.buttons.firstMatch.tap()
+        let report = app.buttons["Bericht teilen"]; for _ in 0..<3 where !(report.exists && report.isHittable) { app.swipeUp() }; report.tap(); sleep(4); picture("report")
+        XCTAssert(app.otherElements["ActivityListView"].waitForExistence(timeout: 8) || app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "a4mmi-report")).firstMatch.exists, "the report can be shared")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap(); sleep(1); app.swipeUp(); picture("tools3")
+        let put = app.buttons["put.look"]; for _ in 0..<5 where !(put.exists && put.isHittable) { app.swipeDown(velocity: .slow) }; app.swipeDown(velocity: .slow); picture("look"); put.tap()
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Dein Look ist unterwegs")).firstMatch.waitForExistence(timeout: 20), "the look is sent"); picture("sent")
     }
 }
