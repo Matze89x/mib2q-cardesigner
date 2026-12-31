@@ -34,7 +34,7 @@ for (const n of NAMES) {
   py[n] = new Uint8Array(readFileSync(`${root}files/${n}.mod.kzb`));
 }
 // the parts can run side by side: node tests/test_web_build.mjs PART (tests/all.sh does); without a name, all of them
-const PARTS = ['basics', 'rims', 'cars', 'others', 'light', 'kept', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id), ...Object.keys(MODELS).filter((id) => MODELS[id].sport).map((id) => 'sport-' + id)], ONLY = process.argv[2];
+const PARTS = ['basics', 'rims', 'rimcolours', 'cars', 'others', 'light', 'kept', ...Object.keys(MODELS).filter((id) => MODELS[id].bumpers).flatMap((id) => ['pictures-', 'sline-', 'rs4-'].map((k) => k + id)), ...Object.keys(MODELS).filter((id) => !MODELS[id].bumpers).map((id) => 'car-' + id), ...Object.keys(MODELS).filter((id) => MODELS[id].sport).map((id) => 'sport-' + id)], ONLY = process.argv[2];
 if (ONLY === 'parts') { console.log(PARTS.join('\n')); process.exit(0); }
 if (ONLY && !PARTS.includes(ONLY)) { console.log('no such part, there are: ' + PARTS.join(', ')); process.exit(1); }
 const part = (name) => { if (!PARTS.includes(name)) throw new Error('unknown part ' + name); return !ONLY || ONLY === name; };
@@ -1030,13 +1030,30 @@ if (part('basics')) for (const m of Object.values(MODELS)) {
   const file = root + `files/CARMENU_${m.id}.orig.kzb`;
   if (!existsSync(file)) continue;
   const bytes = new Uint8Array(readFileSync(file)), car = new CarFile(bytes, m), im = car.image('ATLAS').img, was = atlasMasks(car), caps = paintRegions(car), n = caps.reduce((q, v) => q + (v === 4), 0);
-  check(`${m.label}: mirror caps found`, n > 3000 * (im.width / 2048) ** 2 && n < 30000 && caps.every((v, i) => (v === 4 ? was[i] === 1 : v === was[i])), n);
+  check(`${m.label}: mirror caps found`, n > 3000 * (im.width / 2048) ** 2 && n < 30000 && caps.every((v, i) => (v === 4 ? was[i] === 1 : v === 5 ? was[i] === 0 : v === was[i])), n);
   const o = optionsFor(m, { ...DEFAULTS, wheels: 'a4' }), plain = atlas(car, im, o), alu = atlas(car, im, { ...o, mirrors: 'alu' }), red = atlas(car, im, { ...o, mirrors: 'own', mirrorColour: '#ff0000' });
   check(`${m.label}: aluminium only on the caps`, alu.length === plain.length && alu.every((v, i) => (caps[i] === 4 ? v >= plain[i] : v === plain[i])));
   check(`${m.label}: an own colour only on the caps`, red.length === 3 * plain.length && plain.every((v, i) => (caps[i] === 4 ? red[3 * i] >= red[3 * i + 1] : red[3 * i] === v && red[3 * i + 2] === v)));
   const made = await buildCarmenu(bytes, m, { ...o, mirrors: 'own', mirrorColour: '#ff0000' }, baseCar(bytes, m, { ...o, mirrors: 'own', mirrorColour: '#ff0000' }, null, wheels)), img = new CarFile(made, m).image('ATLAS').img;
   const isRed = (d, i) => caps[i] === 4 && d[3 * i] > d[3 * i + 1] + 40; let hit = 0, all = 0; for (let i = 0; i < caps.length; i++) if (isRed(red, i)) { all++; hit += isRed(img.data, i); }      // all: some of the caps' texels are black in Audi's picture
   check(`${m.label}: built with red caps`, made.length === bytes.length && img.channels === 3 && all > 0.3 * n && hit > 0.9 * all, [img.channels, hit, all, n]);
+}
+
+// the rims' paint: found in every car with Audi's, an own and another car's rim, nothing else changes with it, and in colour it still fits into the file
+if (part('rimcolours')) for (const m of Object.values(MODELS)) {
+  const file = root + `files/CARMENU_${m.id}.orig.kzb`, donor = (id) => new Uint8Array(readFileSync(root + `files/CARMENU_${id}.orig.kzb`));
+  if (!existsSync(file)) continue;
+  const bytes = new Uint8Array(readFileSync(file));
+  for (const w of ['a4', 'rotor', rimsFor(m)[0]]) {
+    const o = optionsFor(m, { ...DEFAULTS, wheels: w, paint: '#0b0b0d' }), base = baseCar(bytes, m, o, donor, wheels), im = base.atlas || base.car.image('ATLAS').img, what = paintRegions(base.car), n = what.reduce((q, v) => q + (v === 5), 0), S = im.width;
+    const plain = atlas(base.car, im, o), black = atlas(base.car, im, { ...o, rimColour: 'black' }), bronze = atlas(base.car, im, { ...o, rimColour: 'bronze' });
+    check(`${m.label}, ${w}: rims found`, n > 40000 * (S / 2048) ** 2 && n < 400000 * (S / 2048) ** 2, n / (S / 2048) ** 2);
+    check(`${m.label}, ${w}: black only on the rims`, black.length === plain.length && black.every((v, i) => (what[i] === 5 ? v <= Math.max(plain[i], 20) : v === plain[i])));
+    check(`${m.label}, ${w}: bronze only on the rims`, bronze.length === 3 * plain.length && plain.every((v, i) => (what[i] === 5 ? bronze[3 * i] >= bronze[3 * i + 2] : bronze[3 * i] === v && bronze[3 * i + 2] === v)));
+    const made = await buildCarmenu(bytes, m, { ...o, rimColour: 'bronze' }, base), img = new CarFile(made, m).image('ATLAS').img;
+    let hit = 0, all = 0; for (let i = 0; i < what.length; i++) if (what[i] === 5 && bronze[3 * i] > bronze[3 * i + 2] + 40) { all++; hit += img.data[3 * i] > img.data[3 * i + 2] + 25; }
+    check(`${m.label}, ${w}: built with bronze rims`, made.length === bytes.length && img.channels === 3 && all > 0.2 * n && hit > 0.95 * all, [made.length === bytes.length, img.channels, hit, all, n]);
+  }
 }
 
 // the rear reflectors: two in every car with every bumper; without them the bumper is smooth, all else stays and the file is as long as before

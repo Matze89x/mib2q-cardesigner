@@ -38,8 +38,10 @@ public final class OwnGauges {
         drawn++; spent += took; slow = Math.max(slow, took);
     }
     private static void set(int i, float x) { value[i] = x; if (x > most[i]) most[i] = x; }
+    /** In kW. A tuned S3 (by a dynamometer 282 kW) never tells more than 233, a little over what its engine had when new: from there on it is worked out of torque and speed, which below that give the same as the car tells */
+    private static float power(DynamicVehicleInfoHighFrequent v) { float p = v.currentOutputPower; return fullPower > 0f && p > fullPower ? Math.max(p, v.currentTorque * v.engineSpeed / 9549.3f) : p; }
     private static void keep(DynamicVehicleInfoHighFrequent v) {
-        set(RPM, v.engineSpeed); set(POWER, v.currentOutputPower); set(TORQUE, v.currentTorque); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
+        set(RPM, v.engineSpeed); set(POWER, power(v)); set(TORQUE, v.currentTorque); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
         if (v.absChargingAirPressure > .05f) boost = true; set(BOOST, v.absChargingAirPressure > .05f ? v.absChargingAirPressure - 1f : 0f); // comes as absolute pressure, 0 while the engine is off. Below 0 most of the time: the engine draws its air in
         came = System.currentTimeMillis(); if (kept > 0 && came - last < EACH && came >= last) return; last = kept > 0 && came - last < 2 * EACH && came > last ? last + EACH : came;
         for (int i = 0; i < VALUES; i++) curve[i][kept % KEEP] = value[i]; kept++;
@@ -48,7 +50,13 @@ public final class OwnGauges {
     static synchronized void high(DynamicVehicleInfoHighFrequent v, int ok) {
         if (v != null && ok == 1) keep(v); if (!OwnLights.RECORD) return;
         n++; state = ok; if (v != null) { float[] a = { v.engineSpeed, v.relChargingAirPressure, v.absChargingAirPressure, v.currentOutputPower, v.currentTorque, v.longitudinalAcceleration, v.lateralAcceleration, v.acceleratorPosition, v.powermeter }; for (int i = 0; i < a.length; i++) put(i, a[i]); }
-        line();
+        if (v != null && v.acceleratorPosition >= 90) full(v); line();
+    }
+    /** test versions: full throttle in single values, not from .. to, twice a second; has room of its own in the record */
+    private static int fulls; private static long nextFull;
+    private static void full(DynamicVehicleInfoHighFrequent v) {
+        long t = System.currentTimeMillis(); if (fulls >= 120 || t < nextFull && nextFull - t <= 500L) return; nextFull = t + 500L; fulls++;
+        OwnLights.always("full rpm " + v.engineSpeed + " torque " + v.currentTorque + " power " + text(v.currentOutputPower) + " shown " + text(power(v)) + " boost " + text(v.absChargingAirPressure));
     }
     static synchronized void mid(DynamicVehicleInfoMidFrequent v) { value[IN_GEAR] = v.currentGear; set(GEARBOX_OIL, v.gearboxOilTemperature); put(GEAR, v.currentGear); put(GEARBOX, v.gearboxOilTemperature); }
     private static void put(int i, float x) { if (!has[i]) { has[i] = true; lo[i] = hi[i] = x; } now[i] = x; lo[i] = Math.min(lo[i], x); hi[i] = Math.max(hi[i], x); }

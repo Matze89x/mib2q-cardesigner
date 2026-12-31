@@ -18,7 +18,7 @@ import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, swapWheels, toHalf, UNIT, withRoundDiscs } from './wheels.js';
+import { isPut, lean, lowest, OWN, ownWheels, resize, rimSize, rimTexels, swapWheels, toHalf, UNIT, withRoundDiscs } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -28,6 +28,8 @@ export const DEFAULTS = {
   mirrors: 'body',         // the mirrors' caps: 'body' (the paint) | 'alu' | 'black' | 'own' (mirrorColour)
   mirrorColour: '#8a0f12',
   wheels: 'rotor',         // rim design: 'a4' (Audi's for this car) | an own one (OWN in wheels.js) | another car's (RIMS in rims.js; 'a5' in the A4s: with its tyre)
+  rimColour: 'stock',      // the rims' paint: 'stock' (as they are) | a key of RIM_COLOURS | 'own' (rimOwn)
+  rimOwn: '#8a6a3a',
   rimSize: 20,             // inches, see rimSize in wheels.js
   bumpers: 'a4',           // 'a4' (Audi's in the model) | 'sline' | 'rs4' | 's' | 'rs', see bumpers.js
   reflectors: true,        // the red reflectors in the rear bumper; false: painted over
@@ -111,6 +113,7 @@ function materialEdits(opts, model) {
   ];
   // the own rims were drawn for the A4's rim material; the Q models' are brighter
   if (model.unit && isPut(opts.wheels)) e.push([MAT.RIM, P.AMBIENT, [0.39, 0.39, 0.39]], [MAT.RIM, P.DIFFUSE, [1, 1, 1]], [MAT.RIM, P.CUBEMAP, [0.13, 0.13, 0.13]], [MAT.RIM, P.SPECULAR, [0.55, 0.55, 0.55]], [MAT.RIM, P.SPEC_EXP, [30]]);
+  if (rimPaint(opts)) { const { cube, spec } = rimPaint(opts); e.push([MAT.RIM, P.CUBEMAP, [cube, cube, cube]], [MAT.RIM, P.SPECULAR, [spec, spec, spec]], [MAT.RIM, P.SPEC_EXP, [30]]); }
   if (opts.blackOptic) {
     for (const id of model.trims || [MAT.ALU]) e.push([id, P.DIFFUSE, [0.05, 0.05, 0.055]], [id, P.AMBIENT, [0.04, 0.04, 0.045]],
       [id, P.SPECULAR, [0.45, 0.45, 0.45]], [id, P.SPEC_EXP, [40]], [id, P.CUBEMAP, [0.22, 0.22, 0.23]]);
@@ -194,12 +197,34 @@ export function capTable(opts, step = 1) {
   if (opts.mirrors !== 'alu') return paintTable({ ...opts, paint: capPaint(opts) || opts.paint }, step);
   return Array.from({ length: 256 }, (_, v) => Array(3).fill(Math.round(102 * Math.min(1.25, ((Math.floor(v / step) * step) / 255 / 0.34) ** 1.2))));      // brushed aluminium: a light grey, the reflections do the rest
 }
-const coloured = (opts) => paintModel(opts).rgb || (!!capPaint(opts) && paintModel({ ...opts, paint: capPaint(opts) }).rgb);
+
+/** the rims' paints. colour: of what lies in the light; deep: how much darker the pockets between the spokes stay (Audi's and the own rims have them nearly
+ *  black, as on two-tone rims); cube, spec: what the lacquer reflects */
+export const RIM_COLOURS = {
+  silver: { label: 'Silver', colour: '#d4d7da', deep: 0.55, cube: 0.16, spec: 0.55 },
+  anthracite: { label: 'Anthracite', colour: '#4b4e53', deep: 0.7, cube: 0.13, spec: 0.4 },
+  black: { label: 'Gloss black', colour: '#111214', deep: 0.7, cube: 0.2, spec: 0.5 },
+  bronze: { label: 'Bronze', colour: '#9a7448', deep: 0.7, cube: 0.1, spec: 0.35 },
+};
+const rimPaint = (opts) => (opts.rimColour === 'own' ? { colour: opts.rimOwn, deep: 0.7, cube: 0.12, spec: 0.4 } : RIM_COLOURS[opts.rimColour]);
+/** the colours of the rims' texels, as paintTable; null: as they are */
+export function rimTable(opts, step = 1) {
+  const p = rimPaint(opts); if (!p) return null;
+  const c = hexToRgb(p.colour);
+  return Array.from({ length: 256 }, (_, v) => { const t = Math.min(1.12, (Math.floor(v / step) * step) / 190) ** p.deep; return c.map((x) => Math.round(255 * Math.min(1, x * t))); });
+}
+const isColour = (hex) => { const c = hexToRgb(hex); return Math.max(...c) - Math.min(...c) > 0.04; };
+const coloured = (opts) => paintModel(opts).rgb || (!!capPaint(opts) && paintModel({ ...opts, paint: capPaint(opts) }).rgb) || (!!rimPaint(opts) && isColour(rimPaint(opts).colour));
 
 const withCaps = new WeakMap();                 // atlasMasks' result -> the same with the mirrors' caps
-/** what the texels are, as atlasMasks, and 4: the mirrors' caps. They are pieces of the painted mesh of their own: the ones that stand
+/** what the texels are, as atlasMasks, 5: the rims (rimTexels in wheels.js), and 4: the mirrors' caps. They are pieces of the painted mesh of their own: the ones that stand
  *  out the furthest, between the belt line and the roof. The small pieces there are the glass */
 export function paintRegions(car) {
+  if (!withRims.has(car)) { const out = Uint8Array.from(capRegions(car)); for (const i of rimTexels(car)) if (!out[i]) out[i] = 5; withRims.set(car, out); }
+  return withRims.get(car);
+}
+const withRims = new WeakMap();                // by car: with other wheels it is another one
+function capRegions(car) {
   const region = atlasMasks(car);
   if (withCaps.has(region)) return withCaps.get(region);
   const S = car.widthOf('ATLAS'), e = car.mesh('Exterior'), P = e.positions, places = new Map(), of = new Int32Array(e.count).fill(-1), up = [];
@@ -235,12 +260,12 @@ export function bodyTexture(car, img = car.image('ATLAS').img) {
 /** the atlas for these options: one byte per texel, or three for a coloured paint.
  *  step: coarser levels to make it pack smaller, 34 = by 4 on the body, by 3 elsewhere */
 export function atlas(car, img, opts, step = 1) {
-  const region = (opts.mirrors || 'body') === 'body' ? atlasMasks(car) : paintRegions(car), src = bodyTexture(car, img), n = src.length, rgb = coloured(opts), out = new Uint8Array(rgb ? 3 * n : n);
-  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, body = paintTable(opts, bodyStep), caps = capTable(opts, bodyStep);
-  // the colour for every kind of texel (0 to 4) and brightness of Audi's: one look-up per texel, this may run without a compiler
-  const [red, green, blue] = [0, 1, 2].map((c) => Uint8Array.from({ length: 1280 }, (_, k) => {
+  const region = (opts.mirrors || 'body') === 'body' && !rimPaint(opts) ? atlasMasks(car) : paintRegions(car), src = bodyTexture(car, img), n = src.length, rgb = coloured(opts), out = new Uint8Array(rgb ? 3 * n : n);
+  const bodyStep = step % 10 || 1, restStep = Math.floor(step / 10) || 1, body = paintTable(opts, bodyStep), caps = capTable(opts, bodyStep), rims = rimTable(opts, step === 1 ? 1 : 2 * restStep);          // rather the rims coarser than the paint
+  // the colour for every kind of texel (0 to 5) and brightness of Audi's: one look-up per texel, this may run without a compiler
+  const [red, green, blue] = [0, 1, 2].map((c) => Uint8Array.from({ length: 1536 }, (_, k) => {
     const kind = k >> 8, v = k & 255;
-    return kind === 1 ? body[v][c] : kind === 4 ? caps[v][c] : Math.floor(Math.round((v / 255) * (opts.blackOptic ? [1, 1, FRAME, TITAN][kind] : 1) * 255) / restStep) * restStep;
+    return kind === 1 ? body[v][c] : kind === 4 ? caps[v][c] : kind === 5 && rims ? rims[v][c] : Math.floor(Math.round((v / 255) * (opts.blackOptic ? [1, 1, FRAME, TITAN, 1, 1][kind] : 1) * 255) / restStep) * restStep;
   }));
   if (!rgb) for (let i = 0; i < n; i++) out[i] = red[(region[i] << 8) | src[i]];
   else for (let i = 0, o = 0; i < n; i++) { const k = (region[i] << 8) | src[i]; out[o++] = red[k]; out[o++] = green[k]; out[o++] = blue[k]; }
@@ -694,7 +719,7 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   p.setMeshes(meshes);
   p.setLook({ ...reflections(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, dy: dy + car.rideHeight(), lights: lamps(car, opts) });
   p.setBody('look', bodyTexture(car, px || undefined), paintRegions(car));
-  p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts));
+  p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts), rimTable(opts));
   if (guideOf(model.id)) p.setGuide(guideOf(model.id));
   p.look.materials = own;                    // last: nothing is drawn before the paint is there
   return { dy, small: model.small, meshes, paint: opts.paint, materials: own, menu: menuView(car, viewsFor(model, opts.bumpers), dy), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024, free: (...view) => p.free(...view) };

@@ -191,7 +191,7 @@ async function page() {
 
 async function exact() {
   const { url, close } = await serve();
-  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0, mirrors: 'alu' }, { paint: '#1f4f9a', blackOptic: false, mirrors: 'own', mirrorColour: '#ffcc00' }, { paint: '#f6f6f4', gloss: 0.9, reflectors: false }];
+  const LOOKS = [{ paint: '#000000' }, { paint: '#8a0f12', gloss: 0.3, wheels: 'a4', lowerCm: 0, mirrors: 'alu', rimColour: 'bronze' }, { paint: '#1f4f9a', blackOptic: false, mirrors: 'own', mirrorColour: '#ffcc00' }, { paint: '#f6f6f4', gloss: 0.9, reflectors: false }];
   const cars = [...readdirSync(ROOT + 'files').flatMap((f) => /^CARMENU_(AU\d+)\.orig\.kzb$/.exec(f)?.[1] || []).entries()].filter(([, id]) => !process.env.CARS || process.env.CARS.includes(id));      // CARS=AU493,AU494: only these
   // three cars at the same time, each with settings of its own
   const some = async () => { const own = await browser.createBrowserContext(), p = await tab({ width: 1300, height: 1000 }, own); while (cars.length) await one(p, ...cars.shift()); await own.close(); };

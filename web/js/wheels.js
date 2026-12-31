@@ -239,6 +239,20 @@ function discs({ positions: p, uvs }, centre, rim, { front }, px, room) {
   return out.length <= room ? out : [];
 }
 
+/** the body texture's texels that the rims show, for their paint: without the brake discs, the cap in the middle and what the tyre shows. car: with its wheels in it */
+export function rimTexels(car) {
+  const S = car.widthOf('ATLAS'), m = car.mesh(TIRES), centre = wheelCentres(m, MAT.RUBBER), front = car.model.front || FRONT, z = S / 2048, P = m.positions, out = [];
+  const at = (i) => `${Math.sign(P[3 * i])}${Math.sign(P[3 * i + 2])}`, far = {}, side = {};
+  const hub = (i) => { const c = centre[at(i)]; return Math.hypot(P[3 * i] - c[0], P[3 * i + 1] - c[1]); }, rim = m.subs.find((s) => s.mat === MAT.RIM).indices;
+  const texel = (i) => Math.hypot(m.uvs[2 * i] * S - front.x * z, (1 - m.uvs[2 * i + 1]) * S - front.y * z);
+  for (const i of rim) { const k = at(i); far[k] = Math.max(far[k] || 0, hub(i)); side[k] = Math.max(side[k] || 0, Math.abs(P[3 * i + 2])); }
+  let R = Infinity; for (const i of rim) if (hub(i) > 0.97 * far[at(i)] && texel(i) > 30 * z) R = Math.min(R, texel(i));        // the rim's radius in its front view
+  const isDisc = (v) => { const k = at(v[0]), d = v.map((i) => (side[k] - Math.abs(P[3 * i + 2])) / far[k]); return Math.max(...d) - Math.min(...d) < 0.02 && d[0] > 0.18 && v.every((i) => hub(i) < 0.75 * far[k]); };
+  const mine = uvMask(m, S, (mat, v) => mat === MAT.RIM && !isDisc(v)), mask = maxFilter(mine, S, S, 5), not = uvMask(m, S, (mat) => mat !== MAT.RIM), cap = FRONT.cap / 262;
+  for (let i = 0; i < S * S; i++) if ((mine[i] || (mask[i] && !not[i])) && Math.hypot((i % S) - front.x * z, Math.floor(i / S) - front.y * z) > cap * R) out.push(i);
+  return out;
+}
+
 /** the tyre's side wall goes from the new rim's edge to the tyre's outside, which stays */
 function fitTyre(dv, L, m, centre, rim, rubber, to) {
   const place = (i) => { const c = centre[`${Math.sign(m.positions[3 * i])}${Math.sign(m.positions[3 * i + 2])}`], dx = m.positions[3 * i] - c[0], dy = m.positions[3 * i + 1] - c[1]; return [c, dx, dy, Math.hypot(dx, dy)]; };

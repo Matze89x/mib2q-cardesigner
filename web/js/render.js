@@ -194,7 +194,7 @@ precision highp float; uniform sampler2D uGrey, uRegion, uTable; uniform float u
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float g = texelFetch(uGrey, p, 0).r; int r = int(texelFetch(uRegion, p, 0).r * 255.0 + 0.5);
-  o = vec4(r == 1 || r == 4 ? texelFetch(uTable, ivec2(int(g * 255.0 + 0.5), r / 4), 0).rgb : vec3(r == 2 ? g * uFrame : r == 3 && uFrame < 1.0 ? g * 0.09 : g), 1.0);
+  o = vec4(r == 1 || r == 4 || r == 5 ? texelFetch(uTable, ivec2(int(g * 255.0 + 0.5), r == 1 ? 0 : r - 3), 0).rgb : vec3(r == 2 ? g * uFrame : r == 3 && uFrame < 1.0 ? g * 0.09 : g), 1.0);
 }`;
 
 function program(gl, vs, fs) {
@@ -438,8 +438,8 @@ export class Preview {
     }
   }
 
-  /** paints the body texture. table: 256 times [r, g, b], frame: brightness of grille frame and roof rails; caps: the table of the mirrors' caps */
-  paint(name, table, frame, caps = table) {
+  /** paints the body texture. table: 256 times [r, g, b], frame: brightness of grille frame and roof rails; caps, rims: the tables of the mirrors' caps and the rims (null: as they are) */
+  paint(name, table, frame, caps = table, rims = null) {
     const gl = this.gl, S = this.bodySize, P = this.pt;
     if (this.painted && this.paintedSize !== S) { gl.deleteFramebuffer(this.painted); gl.deleteTexture(this.tex.bw); this.painted = null; }
     if (!this.painted) {
@@ -453,7 +453,7 @@ export class Preview {
     }
     const t = this.tex.table ||= gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 256, 2, 0, gl.RGB, gl.UNSIGNED_BYTE, Uint8Array.from([...table, ...caps].flat()));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 256, 3, 0, gl.RGB, gl.UNSIGNED_BYTE, Uint8Array.from([...table, ...caps, ...(rims || Array.from({ length: 256 }, (_, v) => [v, v, v]))].flat()));
     for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.painted);
     gl.viewport(0, 0, S, S);

@@ -130,6 +130,14 @@
       <div class="seg two" id="otherRims"></div>
       <p class="hint" id="wheelsHint"></p><p class="hint" id="otherHint"></p></div>
 
+    <div class="field"><div class="label"><span>Rim colour</span><output id="rimHex"></output></div>
+      <div class="seg two" id="rimColours">
+        <button data-v="stock">As it is</button><button data-v="silver">Silver</button>
+        <button data-v="anthracite">Anthracite</button><button data-v="black">Gloss black</button>
+        <button data-v="bronze">Bronze</button><button data-v="own">Own colour</button>
+      </div>
+      <div id="rimOwnBox" class="swatches sub" hidden><label class="swatch custom" title="Colour of the rims"><input type="color" id="rimOwn" aria-label="Colour of the rims"></label></div></div>
+
     <label class="field"><span class="label"><span>Rim size</span><output id="rimOut"></output></span>
       <input type="range" id="rimSize" min="17" max="23" step="1">
       <span class="hint">The tyre gets flatter or taller, the car keeps its height.</span></label>

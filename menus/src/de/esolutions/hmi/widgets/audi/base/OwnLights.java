@@ -159,6 +159,7 @@ public final class OwnLights {
     private static void note(String s) { if (RECORD) synchronized (heard) { if (heard.length() < 8000) heard.append(System.currentTimeMillis() - T0).append(' ').append(s).append('\n'); } }
     /** the engine's values leave room for the lamps */
     static void engine(String s) { if (size < ENGINE) note(s); }
+    static void always(String s) { note(s); }
     /** at most every ten seconds, only if there is something new, and never more than MOST bytes in all */
     private static void write() {
         String s; synchronized (heard) { if (!RECORD || heard.length() == 0 || size > MOST) return; if (count != noted) { heard.append(System.currentTimeMillis() - T0).append(" messages ").append(count).append('\n'); noted = count; } s = heard.toString(); heard.setLength(0); }
