@@ -405,6 +405,7 @@ if (part('basics')) {
   check('tools: answer read', r.version === 'v1.5' && r.files.length === 2 && r.state === 'running' && r.done === 3 && r.count === 20 && r.shots[0].size === 292352 && r.logs[0].name === 'installer.txt');
   check('tools: originals', /originals are in place/.test(installed([...set('AU492', 'original'), ...set('AU491', 'original')])));
   check('tools: a look', installed([...set('AU492', 'modified'), ...set('AU491', 'original')]) === 'Your look is installed: A4 Avant.');
+  for (const m of Object.values(MODELS)) check(`tools: knows the ${m.label}`, installed(set(m.id, 'modified')) === `Your look is installed: ${m.label}.`, installed(set(m.id, 'modified')));
   check('tools: half a look', /only partly/.test(installed(set('AU492', ['modified', 'original', 'modified']))));
   check('tools: unknown files', /neither/.test(installed(set('AU492', ['unknown', 'original', 'original']))));
 }

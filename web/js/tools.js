@@ -6,8 +6,8 @@ import { newer } from './versions.js';
 
 const $ = (id) => document.getElementById(id);
 const PICTURES = { MAINWIZARD: 'Main menu', CARMENU: 'Car menu and drive select', MEKKA_COMPASS: 'Navigation compass', OPS: 'Parking aid', ARA: 'Trailer assist' };
-const CARS = { AU492: 'A4 Avant', AU491: 'A4 sedan', AU496: 'A4 allroad', AU493: 'A5 Sportback', AU494: 'A5 Coupé', AU495: 'A5 Cabriolet', AU276: 'Q2', AU426: 'Q5', AU736: 'Q7' };
-const LOGS = { 'installer.txt': 'Installer', 'wifi-test.txt': 'Wi-Fi test', 'screenshots.txt': 'Screenshots' };
+const CARS = { AU492: 'A4 Avant', AU491: 'A4 sedan', AU496: 'A4 allroad', AU493: 'A5 Sportback', AU494: 'A5 Coupé', AU495: 'A5 Cabriolet', AU276: 'Q2', AU426: 'Q5', AU736: 'Q7', AU370: 'A3 3-door', AU371: 'A3 sedan', AU373: 'A3 Sportback', AU375: 'A3 Cabriolet' };
+const LOGS = { 'installer.txt': 'Installer', 'wifi-test.txt': 'Wi-Fi test', 'screenshots.txt': 'Screenshots', 'lights.txt': 'Lights' };
 const PAGE = 12;                          // pictures shown at first, the newest: the MMI sends one after the other
 
 const ask = async (method, path, body) => {
@@ -34,7 +34,8 @@ export function installed(files) {
   return ours.map((c) => (c.of.every(([, s]) => s === 'modified') ? `Your look is installed: ${CARS[c.id]}.` : `Your look is only partly installed (${CARS[c.id]}): install it again, or put Audi's originals back.`)).join(' ');
 }
 
-let now = null, shown = PAGE, timer = 0;
+export let now = null;                    // what the MMI said last; the apps' own Tools (app/Shared/tools.js) read it too
+let shown = PAGE, timer = 0;
 
 function row(table, name, state) {
   const tr = table.insertRow(), word = { original: 'Audi\'s', modified: 'yours', unknown: 'unknown', none: 'none' }[state] || state;
@@ -85,7 +86,7 @@ function show() {
   showShots();
 }
 
-async function refresh() {
+export async function refresh() {
   clearTimeout(timer);
   now = read(await ask('GET', '').then((r) => r.text()));
   show();
