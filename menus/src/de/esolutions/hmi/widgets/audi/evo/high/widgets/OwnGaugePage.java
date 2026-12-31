@@ -22,7 +22,7 @@ final class OwnGaugePage {
     private String word(String de, String en) { return german ? de : en; }
     /** a number with so many places behind the comma */
     private String text(float x, int places) {
-        int f = places == 2 ? 100 : places == 1 ? 10 : 1, n = Math.round(Math.abs(x) * f); String s = String.valueOf(n / f); if (places > 0) { String r = String.valueOf(n % f); while (r.length() < places) r = "0" + r; s += (german ? "," : ".") + r; } return x < 0f && n != 0 ? "-" + s : s;
+        if (x != x) return "-"; int f = places == 2 ? 100 : places == 1 ? 10 : 1, n = Math.round(Math.abs(x) * f); String s = String.valueOf(n / f); if (places > 0) { String r = String.valueOf(n % f); while (r.length() < places) r = "0" + r; s += (german ? "," : ".") + r; } return x < 0f && n != 0 ? "-" + s : s;
     }
     private float power() { return german ? PS : HP; }
 
@@ -78,9 +78,9 @@ final class OwnGaugePage {
         private final String unit;
         public void make() { IWrappedNode3DImage back = image(s.in, "white.png", 1, DARK); OwnPage.size(back, run, 4f); back.setPosition(x, y + 60f, 0f); bar = image(s.in, "white.png", 2, color); s.tinted.add(bar); bar.setVisible(false); }
         boolean draw() {
-            float v = OwnGauges.now(what); boolean c = number.set(v * times); float w = full == 0f ? 0f : run * Math.max(0f, Math.min(1f, v * times / (full < 0f ? ring(what) : full)));
+            float v = OwnGauges.now(what); boolean c = number.set(v * times); float w = full == 0f || v != v ? 0f : run * Math.max(0f, Math.min(1f, v * times / (full < 0f ? ring(what) : full)));
             if (bar != null && Math.abs(w - drawn) > .5f) { drawn = w; bar.setVisible(w >= 1f); if (w >= 1f) OwnPage.size(bar, w, 4f); bar.setPosition(x, y + 60f, 0f); c = true; }
-            if (most != null) c |= most.set("max " + text(OwnGauges.most(what) * times, places) + " " + unit); return c;
+            if (most != null) { float p = OwnGauges.most(what); c |= most.set(p != p ? " " : "max " + text(p * times, places) + " " + unit); } return c;
         }
     }
     private final class Gear {
@@ -108,7 +108,7 @@ final class OwnGaugePage {
         private void put(IWrappedNode3DImage n, float x, float y, float k) { n.setScale(k, k, 1f); n.setPosition(x - HALF * k, y - HALF * k, 0f); }
         private IWrappedNode3D turn(Sheet s, IWrappedNode3D in, float x, float y, float k, boolean grey) { IWrappedNode3D n = node(in, 0, 1f, 1f); n.setPosition(x, y, 0f); IWrappedNode3DImage a = image(n, "gauge_arc.png", 0, grey ? 0xffa9afb7 : color); if (!grey) s.tinted.add(a); put(a, 0f, 0f, k); return n; }
         /** where a value is on the ring, 0..1 */
-        private float part(float v) { return Math.max(0f, Math.min(1f, both ? v < 0f ? (v + 1f) / 2f : .5f + v / full / 2f : v / full)); }
+        private float part(float v) { return v != v ? 0f : Math.max(0f, Math.min(1f, both ? v < 0f ? (v + 1f) / 2f : .5f + v / full / 2f : v / full)); }
         /** full: the value at its end */
         boolean draw(float full, float ease) {
             boolean c = false; if (full != this.full) { this.full = full; peak = seen = -1f; c = true; for (int i = 0; i < 5; i++) marks[i].set(both ? i == 2 ? "0" : text(i < 2 ? i / 2f - 1f : full * (i - 2) / 2f, 1) : text(full * i / 4f, full < 10f ? full * 25f % 10f == 0f ? 1 : 2 : 0)); }
@@ -193,7 +193,7 @@ final class OwnGaugePage {
 
     // ---- the pages
     private abstract class Sheet { IWrappedNode3D in; final List tinted = new ArrayList(), todo = new ArrayList(); private float seen = -1f, there; abstract void make(); abstract boolean draw(float ease, float dt); }
-    private float ring(int what) { // the ends of the dials: round numbers above what the engine can do and what was seen
+    private float ring(int what) { if (what >= OwnGauges.INTAKE) return OwnGauges.most(what) > 60f ? 100f : 60f; // the ends of the dials: round numbers above what the engine can do and what was seen
         float v = what == OwnGauges.BOOST ? Math.max(OwnGauges.fullBoost(), OwnGauges.most(what)) : what == OwnGauges.POWER ? Math.max(OwnGauges.fullPower(), OwnGauges.most(what)) * power() : OwnGauges.most(what); float[] ends = what == OwnGauges.BOOST ? BARS : what == OwnGauges.RPM ? SPEEDS : MANY; for (int i = 0; i < ends.length; i++) if (v <= ends[i]) return ends[i]; return ends[ends.length - 1];
     }
     /** the curve's end for the boost, with -1 at the bottom: so that its lines lie at round numbers, one of them at 0 */
@@ -221,6 +221,19 @@ final class OwnGaugePage {
         }
         boolean draw(float ease, float dt) { boolean c = f.draw(ease, dt) | gear.draw(); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c; }
     }
+    /** what an OBD adapter tells */
+    private final class Engine extends Sheet {
+        private Ring ring; private Value[] v; private Words how;
+        void make() {
+            ring = new Ring(this, WIDE / 2f, 205f, 172f, OwnGauges.INTAKE, 1f, 0, word("Ansaugluft", "Intake air"), "\u00b0C");
+            v = new Value[] { new Value(this, OwnGauges.COOLANT, word("K\u00fchlmittel", "Coolant"), "\u00b0C", 1f, 0, 130f, LEFT, 52f, -1, true), new Value(this, OwnGauges.ENGINE_OIL, word("Motor\u00f6l", "Engine oil"), "\u00b0C", 1f, 0, 150f, LEFT, 212f, -1, true),
+                new Value(this, OwnGauges.TIMING, word("Z\u00fcndwinkel", "Ignition timing"), "\u00b0", 1f, 1, 0f, RIGHT, 52f, 1, false), new Value(this, OwnGauges.VOLTS, word("Bordspannung", "Voltage"), "V", 1f, 1, 0f, RIGHT, 212f, 1, false) };
+            how = new Words(in, LEFT, 433f, 15, -1, DIM, " ");
+        }
+        boolean draw(float ease, float dt) {
+            int s = OwnObd.state(); boolean c = how.set(s == OwnObd.ON ? " " : s == OwnObd.NO_CAR ? word("OBD: Auto antwortet nicht", "OBD: the car does not answer") : word("Kein OBD-Adapter gefunden", "No OBD adapter found")) | ring.draw(ring(OwnGauges.INTAKE), ease); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c;
+        }
+    }
     private final class Past extends Sheet {
         private Curve curve; private Number a, b; private Value[] v; private Gear gear;
         void make() {
@@ -237,7 +250,8 @@ final class OwnGaugePage {
     /** also when it turns out that the car does tell its boost */
     private void make() {
         clear(); boost = OwnGauges.boost(); IWrappedNode3DImage black = image(root, "white.png", 0, 0xff000000); OwnPage.size(black, WIDE, 480f);
-        sheets = boost ? new Sheet[] { new Big(), new Four(), new Round(), new Past() } : new Sheet[] { new Round(), new Past() }; item.pages = sheets.length; if (item.page() >= sheets.length) item.page(0);
+        sheets = boost ? new Sheet[] { new Big(), new Four(), new Round(), new Past() } : new Sheet[] { new Round(), new Past() }; if (OwnObd.there()) { Sheet[] s = new Sheet[sheets.length + 1]; int n = sheets.length - 1; System.arraycopy(sheets, 0, s, 0, n); s[n] = new Engine(); s[n + 1] = sheets[n]; sheets = s; } // the curve stays the last
+        item.pages = sheets.length; if (item.page() >= sheets.length) item.page(0);
         dots = new IWrappedNode3DImage[sheets.length]; for (int i = 0; i < dots.length; i++) { dots[i] = image(root, "gauge_ball.png", 9, 0xffffffff); dots[i].setScale(.34f, .34f, 1f); dots[i].setPosition(WIDE / 2f + (i - (dots.length - 1) / 2f) * 20f - 4f, 427f, 0f); }
         at = item.page(); OwnTheme.say("gauges made, boost " + boost);
     }
@@ -263,7 +277,7 @@ final class OwnGaugePage {
     private void begin(Sheet s) { s.in = node(root, 2, WIDE, 480f); s.in.setVisible(false); todo = s.todo; try { s.make(); } finally { todo = null; } }
     /** one picture; true: something has changed */
     private boolean step() {
-        long t = System.currentTimeMillis(); float dt = before == 0L ? 0f : Math.max(0f, Math.min(120f, t - before)); before = t; boolean c = false; float to = item.open() ? 1f : 0f;
+        long t = System.currentTimeMillis(); float dt = before == 0L ? 0f : Math.max(0f, Math.min(120f, t - before)); before = t; boolean c = false; float to = item.open() ? 1f : 0f; if (item.open()) OwnObd.look();
         if (in != to) { in = to > in ? Math.min(to, in + dt / 220f) : Math.max(to, in - dt / 180f); root.setOpacity(in * far); root.setVisible(in * far > 0f); c = true; }
         float want = item.page(), was = at; at += (want - at) * (1f - (float) Math.exp(-dt / 75f)); if (Math.abs(want - at) < .004f) at = want; c |= at != was;
         float ease = 1f - (float) Math.exp(-dt / 90f);

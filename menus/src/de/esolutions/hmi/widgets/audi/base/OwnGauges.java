@@ -11,15 +11,19 @@ public final class OwnGauges {
     private static final String[] NAMES = { "rpm", "boost%", "boostabs", "power", "torque", "along", "across", "pedal", "powermeter", "gear", "gearboxoil", "oil", "coolant" };
     private static final int GEAR = 9, GEARBOX = 10, OIL = 11, WATER = 12, EVERY = 5000;
     private static final float[] lo = new float[NAMES.length], hi = new float[NAMES.length], now = new float[NAMES.length]; private static final boolean[] has = new boolean[NAMES.length];
-    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, VALUES = 10;
+    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, /* from an OBD adapter (OwnObd), not a number while they are not known */ INTAKE = 10, COOLANT = 11, ENGINE_OIL = 12, TIMING = 13, VOLTS = 14, VALUES = 15;
     /** the curve: a value every EACH ms, the last KEEP of them */ public static final int EACH = 500, KEEP = 62; private static final float G = 9.81f;
     private static final float[] value = new float[VALUES], most = new float[VALUES]; private static final float[][] curve = new float[VALUES][KEEP]; private static int kept; private static long last, came; private static boolean boost; private static float fullBoost, fullPower;
     private static int n, state; private static long next; private static String before = "";
+    static { for (int i = INTAKE; i < VALUES; i++) value[i] = most[i] = Float.NaN; }
     private OwnGauges() { }
+    /** when it came: the adapter's values do not stay on the screen once they are old */
+    private static final long[] heard = new long[VALUES];
+    static synchronized void told(int i, float x) { value[i] = x; heard[i] = System.currentTimeMillis(); if (x == x && !(x <= most[i])) most[i] = x; }
 
     /** from now on the values are wanted */
     public static void open() { OwnLights.gauges(); }
-    public static synchronized float now(int i) { return value[i]; }
+    public static synchronized float now(int i) { return i >= INTAKE && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
     /** the highest one since the MMI's start or since forget() */
     public static synchronized float most(int i) { return most[i]; }
     public static synchronized void forget() { for (int i = 0; i < VALUES; i++) most[i] = i == FORCE ? 0f : i == BOOST ? Math.max(0f, value[i]) : value[i]; }

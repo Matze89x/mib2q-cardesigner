@@ -1,0 +1,77 @@
+package de.esolutions.hmi.widgets.audi.base;
+import java.io.*;
+import java.net.*;
+import java.util.StringTokenizer;
+/** Values that the MMI does not hear of (intake air, coolant, engine oil, ignition), from an OBD adapter in the MMI's Wi-Fi that understands the ELM327's commands over TCP.
+ *  Only with a file obd.txt beside the menus, "address port"; without it nothing here runs. It asks for standard values (service 01) and nothing else: it cannot code or clear anything.
+ *  It only asks while the page of gauges is looked at, and lets the adapter go half a minute later, so that another app can have it. */
+public final class OwnObd {
+    /** what the page can say about it */ public static final int OFF = 0, NO_ADAPTER = 1, NO_CAR = 2, ON = 3;
+    private static final int[] PID = { 0x0F, 0x05, 0x5C, 0x0E }, TO = { OwnGauges.INTAKE, OwnGauges.COOLANT, OwnGauges.ENGINE_OIL, OwnGauges.TIMING };
+    private static final int TIMING = 3, KEEP = 30000, PAUSE = Integer.getInteger("own.obd.pause", 5000).intValue();
+    private static String host; private static int port; private static volatile int state; private static volatile long looked; private static boolean read;
+    private Socket socket; private InputStream in; private OutputStream out;
+    private OwnObd() { }
+    public static int state() { return state; }
+    /** is there an adapter to look for? */
+    public static synchronized boolean there() {
+        if (read) return host != null; read = true; File f = new File(OwnTheme.DIR + "obd.txt"); if (!f.exists()) return false; BufferedReader r = null;
+        try { r = new BufferedReader(new FileReader(f)); StringTokenizer s = new StringTokenizer(String.valueOf(r.readLine()), " :\t"); String h = s.nextToken(); int p = Integer.parseInt(s.nextToken()); if (p < 1 || p > 65535) throw new IOException("port " + p); host = h; port = p; state = NO_ADAPTER; }
+        catch (Throwable t) { host = null; OwnTheme.say("obd.txt: " + t); } finally { if (r != null) try { r.close(); } catch (IOException e) { } }
+        if (host != null) { Thread t = new Thread("OwnObd") { public void run() { try { for (;;) new OwnObd().visit(); } catch (Throwable x) { state = NO_ADAPTER; none(); OwnTheme.say("obd stops: " + x); } } }; t.setDaemon(true); t.setPriority(Thread.NORM_PRIORITY); /* with less it may not get a turn for seconds: here only the priority counts */ t.start(); }
+        return host != null;
+    }
+    /** the page is being looked at */
+    public static void look() { looked = System.currentTimeMillis(); }
+    private static boolean wanted() { return looked != 0L && Math.abs(System.currentTimeMillis() - looked) < KEEP; }     // the MMI's clock can jump
+    private static void none() { for (int i = 0; i < TO.length; i++) OwnGauges.told(TO[i], Float.NaN); OwnGauges.told(OwnGauges.VOLTS, Float.NaN); }
+    private static String last = ""; private static void say(String s) { if (!s.equals(last)) { last = s; OwnTheme.say("obd " + s); OwnLights.always("obd " + s); } }
+
+    /** one connection, from the first look to half a minute after the last one or until it breaks */
+    private void visit() throws InterruptedException {
+        while (!wanted()) Thread.sleep(300L);
+        try {
+            socket = new Socket(); socket.connect(new InetSocketAddress(InetAddress.getByName(host), port), 3000); socket.setTcpNoDelay(true); in = socket.getInputStream(); out = socket.getOutputStream();
+            state = NO_CAR; say("adapter " + ask("ATZ", 4000)); String[] set = { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }; for (int i = 0; i < set.length; i++) ask(set[i], 2000);
+            while (wanted()) if (car()) values(); else { state = NO_CAR; none(); Thread.sleep(PAUSE); }
+        } catch (IOException e) { say("no adapter: " + e); state = NO_ADAPTER; }
+        finally { none(); if (state == ON) state = NO_CAR; if (socket != null) try { socket.close(); } catch (IOException e) { } }
+        Thread.sleep(PAUSE);
+    }
+    private final boolean[] can = new boolean[256];
+    /** finds the car's protocol and what its engine can tell; false: nobody answers, as with the ignition off */
+    private boolean car() throws IOException {
+        ask("ATSP0", 2000); String a = ask("0100", 15000); if (bytes(a, 0, 4) == null) { say("no car: " + a); return false; }
+        String p = ask("ATDPN", 2000); if (p.endsWith("6")) { ask("ATSH7E0", 2000); if (bytes(ask("0100", 3000), 0, 4) == null) ask("ATSH7DF", 2000); }       // only the engine is asked, else the gearbox answers too
+        for (int i = 0; i < 256; i++) can[i] = false; StringBuffer s = new StringBuffer();
+        for (int from = 0; from < 0xE0; from += 0x20) { int[] b = null; for (int k = 0; k < 3 && b == null; k++) b = bytes(ask("01" + hex(from), 3000), from, 4); if (b == null) { if (from == 0) { say("not understood"); return false; } break; } for (int i = 0; i < 32; i++) if ((b[i / 8] & 0x80 >> i % 8) != 0) { can[from + i + 1] = true; s.append(' ').append(hex(from + i + 1)); } if (!can[from + 0x20]) break; }
+        say("car, protocol " + p + ", can" + s); return true;
+    }
+    /** the ignition each time, of the slow ones one after the other */
+    private void values() throws IOException, InterruptedException {
+        int quiet = 0; state = ON;
+        for (int turn = 0; wanted(); turn++) {
+            long t = System.currentTimeMillis(); int slow = turn % 4; boolean asked = false, told = false;
+            if (can[PID[TIMING]]) { asked = true; told = one(TIMING); }
+            if (slow == 3) { String v = ask("ATRV", 2000); float x = Float.NaN; try { x = Float.parseFloat(v.endsWith("V") ? v.substring(0, v.length() - 1) : v); } catch (NumberFormatException e) { } OwnGauges.told(OwnGauges.VOLTS, x); }
+            else if (can[PID[slow]]) { asked = true; told |= one(slow); }
+            if (told) quiet = 0; else if (asked && ++quiet >= 6) { say("the car is silent"); return; }
+            long rest = 100L - (System.currentTimeMillis() - t); Thread.sleep(rest < 10L || rest > 100L ? 10L : rest);
+        }
+    }
+    private boolean one(int i) throws IOException { int[] b = bytes(ask("01" + hex(PID[i]), 3000), PID[i], 1); if (b != null) OwnGauges.told(TO[i], i == TIMING ? b[0] / 2f - 64f : b[0] - 40f); return b != null; }
+
+    /** the adapter ends what it says with ">"; without spaces, lines parted by \r */
+    private String ask(String s, int ms) throws IOException {
+        while (in.available() > 0) if (in.read() < 0) break; // left from before
+        out.write((s + "\r").getBytes("ISO-8859-1")); out.flush(); StringBuffer b = new StringBuffer(); long t = System.currentTimeMillis(); socket.setSoTimeout(ms);
+        for (;;) { int c = in.read(); if (c < 0) throw new IOException("closed"); if (c == '>') break; if (c == '\n') c = '\r'; if (c > ' ' || c == '\r' && b.length() > 0 && b.charAt(b.length() - 1) != '\r') b.append((char) c); if (b.length() > 1000 || Math.abs(System.currentTimeMillis() - t) > 2L * ms) throw new IOException("no end to " + s); }
+        String a = b.toString().trim(); return a.startsWith(s) ? a.substring(s.length()).trim() : a; // some repeat the question all the same
+    }
+    /** so many bytes of the first answer to this question, null if there is none (the MMI's String has no split) */
+    static int[] bytes(String a, int pid, int n) {
+        String head = "41" + hex(pid); for (StringTokenizer t = new StringTokenizer(a, "\r"); t.hasMoreTokens();) { String l = t.nextToken(); int at = l.startsWith("SEARCHING...") ? 12 : 0; if (!l.startsWith(head, at) || l.length() < at + 4 + 2 * n) continue; int[] b = new int[n];
+            try { for (int k = 0; k < n; k++) b[k] = Integer.parseInt(l.substring(at + 4 + 2 * k, at + 6 + 2 * k), 16); return b; } catch (NumberFormatException e) { } } return null;
+    }
+    private static String hex(int i) { String s = Integer.toHexString(i).toUpperCase(); return s.length() < 2 ? "0" + s : s; }
+}
