@@ -3,20 +3,20 @@ import java.io.*;
 import java.net.*;
 import java.util.StringTokenizer;
 /** Values that the MMI does not hear of (intake air, coolant, engine oil, ignition), from an OBD adapter in the MMI's Wi-Fi that understands the ELM327's commands over TCP.
- *  Only with a file obd.txt beside the menus, "address port"; without it nothing here runs. It asks for standard values (service 01) and nothing else: it cannot code or clear anything.
+ *  Only with a file obd.txt beside the menus, "address port", or "auto" for the app on a phone (app/), which says itself where it is; without it nothing here runs. It asks for standard values (service 01) and nothing else: it cannot code or clear anything.
  *  It only asks while the page of gauges is looked at, and lets the adapter go half a minute later, so that another app can have it. */
 public final class OwnObd {
     /** what the page can say about it */ public static final int OFF = 0, NO_ADAPTER = 1, NO_CAR = 2, ON = 3;
     private static final int[] PID = { 0x0F, 0x05, 0x5C, 0x0E }, TO = { OwnGauges.INTAKE, OwnGauges.COOLANT, OwnGauges.ENGINE_OIL, OwnGauges.TIMING };
     private static final int TIMING = 3, KEEP = 30000, PAUSE = Integer.getInteger("own.obd.pause", 5000).intValue();
-    private static String host; private static int port; private static volatile int state; private static volatile long looked; private static boolean read;
+    private static String host; private static int port; private static boolean auto; private static volatile int state; private static volatile long looked; private static boolean read;
     private Socket socket; private InputStream in; private OutputStream out;
     private OwnObd() { }
     public static int state() { return state; }
     /** is there an adapter to look for? */
     public static synchronized boolean there() {
         if (read) return host != null; read = true; File f = new File(OwnTheme.DIR + "obd.txt"); if (!f.exists()) return false; BufferedReader r = null;
-        try { r = new BufferedReader(new FileReader(f)); StringTokenizer s = new StringTokenizer(String.valueOf(r.readLine()), " :\t"); String h = s.nextToken(); int p = Integer.parseInt(s.nextToken()); if (p < 1 || p > 65535) throw new IOException("port " + p); host = h; port = p; state = NO_ADAPTER; }
+        try { r = new BufferedReader(new FileReader(f)); StringTokenizer s = new StringTokenizer(String.valueOf(r.readLine()), " :\t"); String h = s.nextToken(); auto = h.equals("auto"); int p = auto ? 1 : Integer.parseInt(s.nextToken()); if (p < 1 || p > 65535) throw new IOException("port " + p); host = h; port = p; state = NO_ADAPTER; }
         catch (Throwable t) { host = null; OwnTheme.say("obd.txt: " + t); } finally { if (r != null) try { r.close(); } catch (IOException e) { } }
         if (host != null) { Thread t = new Thread("OwnObd") { public void run() { try { for (;;) new OwnObd().visit(); } catch (Throwable x) { state = NO_ADAPTER; none(); OwnTheme.say("obd stops: " + x); } } }; t.setDaemon(true); t.setPriority(Thread.NORM_PRIORITY); /* with less it may not get a turn for seconds: here only the priority counts */ t.start(); }
         return host != null;
@@ -31,12 +31,19 @@ public final class OwnObd {
     private void visit() throws InterruptedException {
         while (!wanted()) Thread.sleep(300L);
         try {
-            socket = new Socket(); socket.connect(new InetSocketAddress(InetAddress.getByName(host), port), 3000); socket.setTcpNoDelay(true); in = socket.getInputStream(); out = socket.getOutputStream();
+            InetAddress at = auto ? called() : InetAddress.getByName(host); if (at == null) return; socket = new Socket(); socket.connect(new InetSocketAddress(at, port), 3000); socket.setTcpNoDelay(true); in = socket.getInputStream(); out = socket.getOutputStream();
             state = NO_CAR; say("adapter " + ask("ATZ", 4000)); String[] set = { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }; for (int i = 0; i < set.length; i++) ask(set[i], 2000);
             while (wanted()) if (car()) values(); else { state = NO_CAR; none(); Thread.sleep(PAUSE); }
         } catch (IOException e) { say("no adapter: " + e); state = NO_ADAPTER; }
         finally { none(); if (state == ON) state = NO_CAR; if (socket != null) try { socket.close(); } catch (IOException e) { } }
         Thread.sleep(PAUSE);
+    }
+    /** The app calls every two seconds, on the UDP ports that the MMI's firewall lets in from its Wi-Fi; the first of them that is free here. Null: nobody is looking any more */
+    private static InetAddress called() throws IOException {
+        DatagramSocket u = null; for (int p = 49162; p >= 49153 && u == null; p--) try { u = new DatagramSocket(p); } catch (SocketException e) { } if (u == null) throw new IOException("no free port");
+        try { u.setSoTimeout(1000); byte[] b = new byte[64]; while (wanted()) { DatagramPacket d = new DatagramPacket(b, b.length); try { u.receive(d); } catch (InterruptedIOException e) { continue; }
+            String s = new String(b, 0, d.getLength(), "ISO-8859-1").trim(); if (!s.startsWith("a4obd ")) continue; try { int p = Integer.parseInt(s.substring(6)); if (p > 1023 && p < 65536) { port = p; return d.getAddress(); } } catch (NumberFormatException e) { } } return null; }
+        finally { u.close(); }
     }
     private final boolean[] can = new boolean[256];
     /** finds the car's protocol and what its engine can tell; false: nobody answers, as with the ignition off */

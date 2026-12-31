@@ -1,0 +1,25 @@
+# The Xcode project is made from this: xcodegen generate
+name: Obd
+options: { bundleIdPrefix: io.github.wrngwrld, deploymentTarget: { iOS: "17.0" }, createIntermediateGroups: true }
+packages: { ObdCore: { path: Core } }
+targets:
+  Obd:
+    type: application
+    platform: iOS
+    sources: [Sources, Assets.xcassets]
+    dependencies: [{ package: ObdCore }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: io.github.wrngwrld.mmiobd, MARKETING_VERSION: "0.1", CURRENT_PROJECT_VERSION: "1", SWIFT_VERSION: "5.0", CODE_SIGN_STYLE: Automatic, TARGETED_DEVICE_FAMILY: "1", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: MMI OBD
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, de]
+        UILaunchScreen: { UIColorName: "" }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [bluetooth-central]
+        ITSAppUsesNonExemptEncryption: false
+        NSBluetoothAlwaysUsageDescription: "To read the engine's values from the OBD adapter. / Um die Motorwerte vom OBD-Adapter zu lesen."
+        NSLocalNetworkUsageDescription: "To send the engine's values to the MMI. / Um die Motorwerte an das MMI zu schicken."
