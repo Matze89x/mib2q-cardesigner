@@ -7,7 +7,7 @@ import java.util.StringTokenizer;
  *  It only asks while the page of gauges is looked at, and lets the adapter go half a minute later, so that another app can have it. */
 public final class OwnObd {
     /** what the page can say about it */ public static final int OFF = 0, NO_ADAPTER = 1, NO_CAR = 2, ON = 3;
-    private static final int[] PID = { 0x0F, 0x05, 0x5C, 0x0E }, TO = { OwnGauges.INTAKE, OwnGauges.COOLANT, OwnGauges.ENGINE_OIL, OwnGauges.TIMING };
+    private static final int[] PID = { 0x0F, 0x05, 0x5C, 0x0E }, OF_CAR = { OwnGauges.BOOST, OwnGauges.TORQUE }, TO = { OwnGauges.INTAKE, OwnGauges.COOLANT, OwnGauges.ENGINE_OIL, OwnGauges.TIMING };
     private static final int TIMING = 3, KEEP = 30000, PAUSE = Integer.getInteger("own.obd.pause", 5000).intValue();
     private static String host; private static int port; private static boolean auto; private static volatile int state; private static volatile long looked; private static boolean read;
     private Socket socket; private InputStream in; private OutputStream out;
@@ -24,7 +24,7 @@ public final class OwnObd {
     /** the page is being looked at */
     public static void look() { looked = System.currentTimeMillis(); }
     private static boolean wanted() { return looked != 0L && Math.abs(System.currentTimeMillis() - looked) < KEEP; }     // the MMI's clock can jump
-    private static void none() { for (int i = 0; i < TO.length; i++) OwnGauges.told(TO[i], Float.NaN); OwnGauges.told(OwnGauges.VOLTS, Float.NaN); }
+    private static void none() { for (int i = 0; i < TO.length; i++) OwnGauges.told(TO[i], Float.NaN); OwnGauges.told(OwnGauges.VOLTS, Float.NaN); OwnGauges.told(OwnGauges.CHARGE_AIR, Float.NaN); OwnGauges.told(OwnGauges.BOOST, Float.NaN); OwnGauges.told(OwnGauges.TORQUE, Float.NaN); OwnGauges.told(OwnGauges.POWER, Float.NaN); }
     private static String last = ""; private static void say(String s) { if (!s.equals(last)) { last = s; OwnTheme.say("obd " + s); OwnLights.always("obd " + s); } }
 
     /** one connection, from the first look to half a minute after the last one or until it breaks */
@@ -54,12 +54,23 @@ public final class OwnObd {
         for (int from = 0; from < 0xE0; from += 0x20) { int[] b = null; for (int k = 0; k < 3 && b == null; k++) b = bytes(ask("01" + hex(from), 3000), from, 4); if (b == null) { if (from == 0) { say("not understood"); return false; } break; } for (int i = 0; i < 32; i++) if ((b[i / 8] & 0x80 >> i % 8) != 0) { can[from + i + 1] = true; s.append(' ').append(hex(from + i + 1)); } if (!can[from + 0x20]) break; }
         say("car, protocol " + p + ", can" + s); return true;
     }
+    /** a diesel does not tell its ignition: then its charge air is shown in that place */
+    private static volatile boolean air; public static boolean chargeAir() { return air; }
+    /** boost (in bar over the air outside) and torque, for cars whose MMI does not hear of them. 87 goes further than 0B, which ends at 2.55 bar */
+    private boolean ofCar(int what) throws IOException {
+        if (what == OwnGauges.BOOST) { int p = can[0x87] ? 0x87 : 0x0B; int[] b = bytes(ask("01" + hex(p), 3000), p, p == 0x87 ? 5 : 1); if (b != null) OwnGauges.told(what, (p == 0x87 ? (b[1] * 256 + b[2]) / 32f : b[0]) / 100f - 1f); return b != null; }
+        if (most <= 0) { int[] b = bytes(ask("0163", 3000), 0x63, 2); if (b == null) return false; most = b[0] * 256 + b[1]; }
+        int[] b = bytes(ask("0162", 3000), 0x62, 1); if (b != null) OwnGauges.told(what, (b[0] - 125) * most / 100f); return b != null;
+    }
+    private int most;
     /** the ignition each time, of the slow ones one after the other */
     private void values() throws IOException, InterruptedException {
-        int quiet = 0; state = ON;
+        int quiet = 0; state = ON; most = 0; air = can[0x77] && !can[PID[TIMING]];
         for (int turn = 0; wanted(); turn++) {
             long t = System.currentTimeMillis(); int slow = turn % 4; boolean asked = false, told = false;
             if (can[PID[TIMING]]) { asked = true; told = one(TIMING); }
+            int w = OF_CAR[turn % 2]; if (OwnGauges.wanted(w) && (w == OwnGauges.BOOST ? can[0x0B] || can[0x87] : can[0x62] && can[0x63])) { asked = true; told |= ofCar(w); }
+            if (air && turn % 8 == 7) { asked = true; int[] b = bytes(ask("0177", 3000), 0x77, 3); if (b != null) { told = true; OwnGauges.told(OwnGauges.CHARGE_AIR, b[(b[0] & 2) != 0 ? 2 : 1] - 40f); } }
             if (slow == 3) { String v = ask("ATRV", 2000); float x = Float.NaN; try { x = Float.parseFloat(v.endsWith("V") ? v.substring(0, v.length() - 1) : v); } catch (NumberFormatException e) { } OwnGauges.told(OwnGauges.VOLTS, x); }
             else if (can[PID[slow]]) { asked = true; told |= one(slow); }
             if (told) quiet = 0; else if (asked && ++quiet >= 6) { say("the car is silent"); return; }

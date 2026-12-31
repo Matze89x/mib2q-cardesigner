@@ -2,13 +2,13 @@ import Foundation
 
 /// What the app can show. The same values and the same questions as the MMI's page (menus/src, OwnObd.java)
 public enum Reading: Int, CaseIterable, Sendable {
-    case intake, coolant, oil, timing, boost, rpm, voltage
+    case intake, coolant, oil, timing, boost, rpm, voltage, torque, chargeAir
     /// the number of the standard value (service 01), nil: the adapter tells it by itself
-    public var pid: Int? { switch self { case .intake: 0x0F; case .coolant: 0x05; case .oil: 0x5C; case .timing: 0x0E; case .boost: 0x0B; case .rpm: 0x0C; case .voltage: nil } }
-    var length: Int { self == .rpm ? 2 : 1 }
-    /// the bytes as a number: °C, °, bar absolute, 1/min
+    public var pid: Int? { switch self { case .intake: 0x0F; case .coolant: 0x05; case .oil: 0x5C; case .timing: 0x0E; case .boost: 0x0B; case .rpm: 0x0C; case .voltage: nil; case .torque: 0x62; case .chargeAir: 0x77 } }
+    var length: Int { self == .rpm ? 2 : self == .chargeAir ? 3 : 1 }
+    /// the bytes as a number: °C, °, bar absolute, 1/min; the torque in % of what the engine says is its most. Charge air: behind the cooler, if that is told
     func number(_ b: [Int]) -> Double {
-        switch self { case .intake, .coolant, .oil: Double(b[0]) - 40; case .timing: Double(b[0]) / 2 - 64; case .boost: Double(b[0]) / 100; case .rpm: Double(b[0] * 256 + b[1]) / 4; case .voltage: 0 }
+        switch self { case .intake, .coolant, .oil: Double(b[0]) - 40; case .timing: Double(b[0]) / 2 - 64; case .boost: Double(b[0]) / 100; case .rpm: Double(b[0] * 256 + b[1]) / 4; case .voltage: 0; case .torque: Double(b[0]) - 125; case .chargeAir: Double(b[b[0] & 2 != 0 ? 2 : 1]) - 40 }
     }
     public var question: String { pid.map { "01" + Elm.hex($0) } ?? "ATRV" }
 }

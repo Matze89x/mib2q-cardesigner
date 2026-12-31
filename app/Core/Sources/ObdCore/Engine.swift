@@ -42,15 +42,18 @@ import Observation
         case "ATRV": return values[.voltage].map { String(format: "%.1fV\r", $0) } ?? "?\r"
         default: if q.hasPrefix("AT") { return "OK\r" }
         }
-        let p = Int(q.dropFirst(2), radix: 16) ?? 0
+        let p = Int(q.dropFirst(2), radix: 16) ?? 0; wanted[p] = Date()
         if p % 0x20 == 0 {
             let until = Date() + 12                          // the MMI waits 15 seconds for the first list; meanwhile the app may still be looking for the car
             while !ready, car != .silent, link != nil, Date() < until { try? await Task.sleep(for: .milliseconds(100)) }
             guard ready else { return p == 0 ? "UNABLE TO CONNECT\r" : "NO DATA\r" }
-            var b = [0, 0, 0, 0]; for x in Reading.allCases.compactMap(\.pid) where can.contains(x) { if x > p + 0x20 { b[3] |= 1 } else if x > p { b[(x - p - 1) / 8] |= 0x80 >> ((x - p - 1) % 8) } }
+            var b = [0, 0, 0, 0]; for x in Reading.allCases.compactMap(\.pid) + [0x63, 0x87] where can.contains(x) || x == 0x63 && can.contains(0x62) || x == 0x87 && boostBy != nil { if x > p + 0x20 { b[3] |= 1 } else if x > p { b[(x - p - 1) / 8] |= 0x80 >> ((x - p - 1) % 8) } }
             return b == [0, 0, 0, 0] && p > 0 ? "NO DATA\r" : "41" + Elm.hex(p) + b.map(Elm.hex).joined() + "\r"
         }
-        old(); return Reading.allCases.first { $0.pid == p }.flatMap { raw[$0] }.map { "41" + Elm.hex(p) + $0 + "\r" } ?? "NO DATA\r"
+        old()
+        if p == 0x63, can.contains(0x62) { return "416301F4\r" }      // the torque goes to the MMI in % of 500 Nm, whatever the car's own measure is
+        if p == 0x87, boostBy != nil { return values[.boost].map { let n = Int($0 * 3200); return "418701" + Elm.hex(n / 256) + Elm.hex(n % 256) + "0000\r" } ?? "NO DATA\r" }
+        return Reading.allCases.first { $0.pid == p }.flatMap { raw[$0] }.map { "41" + Elm.hex(p) + $0 + "\r" } ?? "NO DATA\r"
     }
 
     private func turn() async {
@@ -78,8 +81,10 @@ import Observation
         guard Elm.bytes(first, pid: 0, count: 4) != nil else { car = .silent; forget(); note("no car: " + first); try await Task.sleep(for: .seconds(4)); return }
         // Only the engine is asked, else the gearbox answers too, and maybe first. If the engine does not answer to its own address, everybody is asked, and everything they can counts
         let p = try await own("ATDPN"), everybody = can; note("protocol \(p): " + first.replacingOccurrences(of: "\r", with: " | ")); can = []
-        if let (engine, all) = p.hasSuffix("6") ? ("7E0", "7DF") : p.hasSuffix("7") ? ("DA10F1", "DB33F1") : nil { _ = try await own("ATSH" + engine); if try await !tells(0) { note("the engine does not answer to \(engine)"); _ = try await own("ATSH" + all); can = everybody } }
+        var direct = true
+        if let (engine, all) = p.hasSuffix("6") ? ("7E0", "7DF") : p.hasSuffix("7") ? ("DA10F1", "DB33F1") : nil { _ = try await own("ATSH" + engine); if try await !tells(0) { direct = false; note("the engine does not answer to \(engine)"); _ = try await own("ATSH" + all); can = everybody } }
         for from in stride(from: 0, to: 0xE0, by: 0x20) { guard try await tells(from), can.contains(from + 0x20) else { break } }
+        try await more(engine: p.hasSuffix("6") && direct)
         dash = false; if !can.contains(Reading.oil.pid!) && p.hasSuffix("6") { dash = try await instruments(); note(dash ? "oil from the instruments" : "no oil from the instruments"); if dash { can.insert(Reading.oil.pid!) } }
         note("car can " + can.sorted().map(Elm.hex).joined(separator: " ")); ready = !can.isEmpty
     }
@@ -92,13 +97,45 @@ import Observation
         if b > 18 && b < 255 { raw[.oil] = Elm.hex(b - 18); set(.oil, Double(b) - 58) }   // 0: not known yet. raw is what the standard value would be: °C + 40
         return true
     }
+    /// When the MMI last asked for a value: boost and torque only cars need whose MMI does not hear of them
+    @ObservationIgnored private var wanted: [Int: Date] = [:]
+    /// Audi's own questions to the engine, which only read: boost beyond the 2.55 bar at which the standard value ends, and torque where there is no standard value. Which of them an engine knows differs; a boost
+    /// is believed only if it agrees with the standard value. What the numbers and measures are is from the open collection OBDb
+    @ObservationIgnored private var boostBy: (did: String, times: Double)?
+    @ObservationIgnored private var torqueBy: String?
+    @ObservationIgnored private var most63 = 0.0
+    private func word(_ did: String) async throws -> Int? {
+        let a = try await own("22" + did); guard let l = a.split(separator: "\r").first(where: { $0.hasPrefix("62" + did) && $0.count >= 10 }) else { return nil }; return Int(l.dropFirst(6).prefix(4), radix: 16)
+    }
+    private func more(engine: Bool) async throws {
+        boostBy = nil; torqueBy = nil; most63 = 0
+        if engine, can.contains(0x0B), let kpa = Elm.bytes(try await own("010B"), pid: 0x0B, count: 1)?.first {
+            for (did, times) in [("202A", 0.08), ("103C", 1.0)] { let v = try await word(did); note("boost \(did): \(v.map(String.init) ?? "-"), standard \(kpa) kPa"); if let v, abs(Double(v) * times / 10 - Double(kpa)) < 12 { boostBy = (did, times); break } }
+        }
+        if can.contains(0x62), let b = Elm.bytes(try await own("0163"), pid: 0x63, count: 2) { most63 = Double(b[0] * 256 + b[1]); note("torque: standard, of \(Int(most63)) Nm") }
+        if most63 <= 0 { can.remove(0x62); if engine { for did in ["1047", "437C", "2002", "1010"] { let v = try await word(did); note("torque \(did): \(v.map(String.init) ?? "-")"); if let v, abs(Self.signed(v)) < 12000 { torqueBy = did; can.insert(0x62); break } } } }
+    }
+    private static func signed(_ v: Int) -> Int { v > 0x7FFF ? v - 0x10000 : v }
+    /// the two that have their own way; false: ask as for any other
+    private func special(_ r: Reading) async throws -> Bool {
+        if r == .boost, let b = boostBy { if let v = try await word(b.did) { let bar = Double(v) * b.times / 1000; raw[.boost] = Elm.hex(max(0, min(255, Int(bar * 100)))); set(.boost, bar); quiet = 0 }; return true }
+        guard r == .torque else { return false }
+        var nm: Double?
+        if let t = torqueBy { nm = try await word(t).map { Double(Self.signed($0)) / 10 } }
+        else if let p = Elm.bytes(try await own("0162"), pid: 0x62, count: 1)?.first { nm = Double(p - 125) * most63 / 100 }
+        if let nm { raw[.torque] = Elm.hex(max(0, min(255, Int((nm / 5).rounded()) + 125))); set(.torque, nm); quiet = 0 }
+        return true
+    }
     @ObservationIgnored private var round = 0
     @ObservationIgnored private var quiet = 0
     private func ask() async throws {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
-        let all = Reading.allCases.filter { $0 != .timing && ($0.pid.map(can.contains) ?? true) && !(mmi && ($0 == .boost || $0 == .rpm)) }; round += 1
-        let r = can.contains(0x0E) && round % 2 == 0 ? .timing : all[round / (can.contains(0x0E) ? 2 : 1) % all.count]
+        func asks(_ p: Int) -> Bool { Date().timeIntervalSince(wanted[p] ?? .distantPast) < 10 }
+        let fast = Reading.allCases.filter { r in guard let p = r.pid, can.contains(p) else { return false }; return r == .timing || mmi && (r == .boost && (asks(0x0B) || asks(0x87)) || r == .torque && asks(0x62)) }
+        let all = Reading.allCases.filter { !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
+        let r = !fast.isEmpty && round % 2 == 0 ? fast[round / 2 % fast.count] : all[round / (fast.isEmpty ? 1 : 2) % all.count]
         if r == .oil && dash { if Date().timeIntervalSince(asked) > 3 { _ = try await instruments() }; return }
+        if try await special(r) { try await Task.sleep(for: .milliseconds(30)); return }
         let a = try await own(r.question)
         if let p = r.pid { if Elm.bytes(a, pid: p, count: r.length) != nil { quiet = 0 } else { quiet += 1; if quiet >= 12 { quiet = 0; ready = false; car = .silent; forget(); note("car silent: " + a) } } }
         try await Task.sleep(for: .milliseconds(30))
@@ -108,7 +145,7 @@ import Observation
         if q == "ATRV" { if let v = Double(a.hasSuffix("V") ? String(a.dropLast()) : a) { set(.voltage, v) }; return }
         guard q.hasPrefix("01"), let p = Int(q.dropFirst(2), radix: 16) else { return }
         if p % 0x20 == 0 { for b in Elm.every(a, pid: p, count: 4) { car = .answers; for i in 0..<32 where b[i / 8] & 0x80 >> (i % 8) != 0 { can.insert(p + i + 1) } } }
-        if let r = Reading.allCases.first(where: { $0.pid == p }), let b = Elm.bytes(a, pid: p, count: r.length) { car = .answers; raw[r] = b.map(Elm.hex).joined(); set(r, r.number(b)) }
+        if p != 0x62, let r = Reading.allCases.first(where: { $0.pid == p }), let b = Elm.bytes(a, pid: p, count: r.length) { car = .answers; raw[r] = b.map(Elm.hex).joined(); set(r, r.number(b)) }
     }
     private func set(_ r: Reading, _ v: Double) { values[r] = v; heard[r] = Date(); most[r] = max(most[r] ?? v, v) }
     /// nothing old stays on the screen

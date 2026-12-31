@@ -11,7 +11,7 @@ public final class OwnGauges {
     private static final String[] NAMES = { "rpm", "boost%", "boostabs", "power", "torque", "along", "across", "pedal", "powermeter", "gear", "gearboxoil", "oil", "coolant" };
     private static final int GEAR = 9, GEARBOX = 10, OIL = 11, WATER = 12, EVERY = 5000;
     private static final float[] lo = new float[NAMES.length], hi = new float[NAMES.length], now = new float[NAMES.length]; private static final boolean[] has = new boolean[NAMES.length];
-    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, /* from an OBD adapter (OwnObd), not a number while they are not known */ INTAKE = 10, COOLANT = 11, ENGINE_OIL = 12, TIMING = 13, VOLTS = 14, VALUES = 15;
+    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, /* from an OBD adapter (OwnObd), not a number while they are not known */ INTAKE = 10, COOLANT = 11, ENGINE_OIL = 12, TIMING = 13, VOLTS = 14, CHARGE_AIR = 15, VALUES = 16;
     /** the curve: a value every EACH ms, the last KEEP of them */ public static final int EACH = 500, KEEP = 62; private static final float G = 9.81f;
     private static final float[] value = new float[VALUES], most = new float[VALUES]; private static final float[][] curve = new float[VALUES][KEEP]; private static int kept; private static long last, came; private static boolean boost; private static float fullBoost, fullPower;
     private static int n, state; private static long next; private static String before = "";
@@ -19,14 +19,25 @@ public final class OwnGauges {
     private OwnGauges() { }
     /** when it came: the adapter's values do not stay on the screen once they are old */
     private static final long[] heard = new long[VALUES];
-    static synchronized void told(int i, float x) { value[i] = x; heard[i] = System.currentTimeMillis(); if (x == x && !(x <= most[i])) most[i] = x; }
+    static synchronized void told(int i, float x) {
+        if (i < INTAKE) { if (own[i]) return; if (x == x) { lent[i] = true; if (i == BOOST) boost = true; if (i == TORQUE) told(POWER, x * value[RPM] / 9549.3f); } else if (!lent[i]) return; }
+        value[i] = x; heard[i] = System.currentTimeMillis(); if (x == x && !(x <= most[i])) most[i] = x;
+    }
+    /** Boost, power and torque come from the car itself (own) or, where it does not tell them, from the adapter (lent). What the car tells counts */
+    private static final boolean[] own = new boolean[VALUES], lent = new boolean[VALUES];
+    static synchronized boolean wanted(int i) { return !own[i] && !(i == BOOST && fullBoost > 0f) && !(i == TORQUE && fullPower > 0f); }
+    /** a boost from the adapter, but nobody tells the torque: the pages show other values in its place */
+    public static synchronized boolean weak() { return lent[BOOST] && !own[BOOST] && !own[TORQUE] && !lent[TORQUE]; }
+    /** what of the car itself is 0 all the time leaves the adapter's value alone */
+    private static void car(int i, float x, boolean tells) { if (tells) own[i] = true; if (own[i] || !lent[i]) set(i, x); }
+    private static float fresh(int i) { return i != RPM && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
 
     /** from now on the values are wanted */
     public static void open() { OwnLights.gauges(); }
-    public static synchronized float now(int i) { return i >= INTAKE && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
+    public static synchronized float now(int i) { return i >= INTAKE || lent[i] && !own[i] ? fresh(i) : value[i]; }
     /** the highest one since the MMI's start or since forget() */
     public static synchronized float most(int i) { return most[i]; }
-    public static synchronized void forget() { for (int i = 0; i < VALUES; i++) most[i] = i == FORCE ? 0f : i == BOOST ? Math.max(0f, value[i]) : value[i]; }
+    public static synchronized void forget() { for (int i = 0; i < VALUES; i++) most[i] = i == FORCE ? 0f : i == BOOST ? value[i] > 0f ? value[i] : 0f : i < INTAKE && value[i] != value[i] ? 0f : value[i]; }
     /** does this car tell its boost? Many send 0 all the time, also for power and torque */
     public static synchronized boolean boost() { return boost; }
     /** what the engine can do at most, in bar over the air outside and in kW; 0: not told */
@@ -45,10 +56,10 @@ public final class OwnGauges {
     /** In kW. A tuned S3 (by a dynamometer 282 kW) never tells more than 233, a little over what its engine had when new: from there on it is worked out of torque and speed, which below that give the same as the car tells */
     private static float power(DynamicVehicleInfoHighFrequent v) { float p = v.currentOutputPower; return fullPower > 0f && p > fullPower ? Math.max(p, v.currentTorque * v.engineSpeed / 9549.3f) : p; }
     private static void keep(DynamicVehicleInfoHighFrequent v) {
-        set(RPM, v.engineSpeed); set(POWER, power(v)); set(TORQUE, v.currentTorque); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
-        if (v.absChargingAirPressure > .05f) boost = true; set(BOOST, v.absChargingAirPressure > .05f ? v.absChargingAirPressure - 1f : 0f); // comes as absolute pressure, 0 while the engine is off. Below 0 most of the time: the engine draws its air in
+        set(RPM, v.engineSpeed); car(POWER, power(v), v.currentOutputPower != 0f); car(TORQUE, v.currentTorque, v.currentTorque != 0); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
+        if (v.absChargingAirPressure > .05f) boost = true; car(BOOST, v.absChargingAirPressure > .05f ? v.absChargingAirPressure - 1f : 0f, v.absChargingAirPressure > .05f); // comes as absolute pressure, 0 while the engine is off. Below 0 most of the time: the engine draws its air in
         came = System.currentTimeMillis(); if (kept > 0 && came - last < EACH && came >= last) return; last = kept > 0 && came - last < 2 * EACH && came > last ? last + EACH : came;
-        for (int i = 0; i < VALUES; i++) curve[i][kept % KEEP] = value[i]; kept++;
+        for (int i = 0; i < VALUES; i++) { float x = now(i); curve[i][kept % KEEP] = x == x ? x : 0f; } kept++;
     }
 
     static synchronized void high(DynamicVehicleInfoHighFrequent v, int ok) {

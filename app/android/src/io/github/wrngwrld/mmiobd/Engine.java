@@ -12,7 +12,7 @@ import java.util.TreeSet;
 final class Engine {
     enum Car { UNKNOWN, SILENT, ANSWERS }
     /** what the screen shows, as it is just now */
-    static final class Now { Car car; boolean mmi; int can; final EnumMap<Reading, Double> values = new EnumMap<>(Reading.class), most = new EnumMap<>(Reading.class); }
+    static final class Now { boolean diesel, torque; Car car; boolean mmi; int can; final EnumMap<Reading, Double> values = new EnumMap<>(Reading.class), most = new EnumMap<>(Reading.class); }
     private static long now() { return System.nanoTime() / 1000000L; }
 
     private Car car = Car.UNKNOWN; private boolean mmi, ready; private volatile boolean front = true; private Link link; private Thread work;
@@ -31,7 +31,7 @@ final class Engine {
     /** is the app on the screen? If not, a parked car is left in peace: see rest() */
     void front(boolean f) { front = f; }
     synchronized void mmi(boolean there) { if (there == mmi) return; mmi = there; note(there ? "MMI connected" : "MMI gone"); }
-    synchronized Now look() { old(); Now n = new Now(); n.car = car; n.mmi = mmi; n.can = can.size(); n.values.putAll(values); n.most.putAll(most); return n; }
+    synchronized Now look() { old(); Now n = new Now(); n.car = car; n.mmi = mmi; n.can = can.size(); n.diesel = can.contains(0x77) && !can.contains(0x0E); n.torque = can.contains(0x62); n.values.putAll(values); n.most.putAll(most); return n; }
 
     /** a question of the MMI's: answered as the adapter would, from what the app knows. Nothing of it goes to the car */
     String pass(String q) throws IOException, InterruptedException {
@@ -40,12 +40,16 @@ final class Engine {
             if (link == null) throw new Link.Gone();
             switch (q) { case "ATZ": case "ATI": return "ELM327 v1.5\r"; case "ATDPN": return "A6\r"; case "ATRV": { Double v = values.get(Reading.VOLTAGE); return v == null ? "?\r" : String.format(Locale.ROOT, "%.1fV\r", v); } default: if (q.startsWith("AT")) return "OK\r"; }
         }
-        int p = Integer.parseInt(q.substring(2), 16);
-        if (p % 0x20 != 0) synchronized (this) { old(); for (Reading r : Reading.values()) if (r.pid == p && raw.containsKey(r)) return "41" + Elm.hex(p) + raw.get(r) + "\r"; return "NO DATA\r"; }
+        int p = Integer.parseInt(q.substring(2), 16); synchronized (this) { wanted.put(p, now()); }
+        if (p % 0x20 != 0) synchronized (this) { old();
+            if (p == 0x63 && can.contains(0x62)) return "416301F4\r";      // the torque goes to the MMI in % of 500 Nm, whatever the car's own measure is
+            if (p == 0x87 && boostBy != null) { Double v = values.get(Reading.BOOST); if (v == null) return "NO DATA\r"; int n = (int) (v * 3200); return "418701" + Elm.hex(n / 256) + Elm.hex(n % 256) + "0000\r"; }
+            for (Reading r : Reading.values()) if (r.pid == p && raw.containsKey(r)) return "41" + Elm.hex(p) + raw.get(r) + "\r"; return "NO DATA\r"; }
         for (long until = now() + 12000L; now() < until; Thread.sleep(100)) synchronized (this) { if (ready || car == Car.SILENT || link == null) break; }          // the MMI waits 15 seconds for the first list; meanwhile the app may still be looking for the car
         synchronized (this) {
             if (!ready) return p == 0 ? "UNABLE TO CONNECT\r" : "NO DATA\r"; int[] b = new int[4]; boolean any = p == 0;
-            for (Reading r : Reading.values()) { int x = r.pid - p - 1; if (r.pid < 0 || x < 0 || !can.contains(r.pid)) continue; any = true; if (x >= 32) b[3] |= 1; else b[x / 8] |= 0x80 >> x % 8; }
+            java.util.List<Integer> l = new java.util.ArrayList<>(); for (Reading r : Reading.values()) if (can.contains(r.pid)) l.add(r.pid); if (can.contains(0x62)) l.add(0x63); if (boostBy != null) l.add(0x87);
+            for (int pid : l) { int x = pid - p - 1; if (x < 0) continue; any = true; if (x >= 32) b[3] |= 1; else b[x / 8] |= 0x80 >> x % 8; }
             return any ? "41" + Elm.hex(p) + Elm.hex(b[0]) + Elm.hex(b[1]) + Elm.hex(b[2]) + Elm.hex(b[3]) + "\r" : "NO DATA\r";
         }
     }
@@ -78,8 +82,9 @@ final class Engine {
         // Only the engine is asked, else the gearbox answers too, and maybe first. If the engine does not answer to its own address, everybody is asked, and everything they can counts
         String p = own("ATDPN"); note("protocol " + p + ": " + first.replace("\r", " | ")); TreeSet<Integer> everybody; synchronized (this) { everybody = new TreeSet<>(can); can.clear(); }
         String[] to = p.endsWith("6") ? new String[] { "7E0", "7DF" } : p.endsWith("7") ? new String[] { "DA10F1", "DB33F1" } : null;
-        if (to != null) { own("ATSH" + to[0]); if (!tells(0)) { note("the engine does not answer to " + to[0]); own("ATSH" + to[1]); synchronized (this) { can.addAll(everybody); } } }
+        boolean direct = true; if (to != null) { own("ATSH" + to[0]); if (!tells(0)) { direct = false; note("the engine does not answer to " + to[0]); own("ATSH" + to[1]); synchronized (this) { can.addAll(everybody); } } }
         for (int from = 0; from < 0xE0; from += 0x20) { if (!tells(from)) break; synchronized (this) { if (!can.contains(from + 0x20)) break; } }
+        more(p.endsWith("6") && direct);
         boolean oil; synchronized (this) { oil = can.contains(Reading.OIL.pid); } dash = !oil && p.endsWith("6") && instruments();
         if (!oil) synchronized (this) { note(dash ? "oil from the instruments" : "no oil from the instruments"); if (dash) can.add(Reading.OIL.pid); }
         synchronized (this) { note("car can " + list()); ready = !can.isEmpty(); }
@@ -91,10 +96,35 @@ final class Engine {
         for (String l : a.split("\r")) if (l.matches("62202F[0-9A-F]{2}.*")) { int b = Integer.parseInt(l.substring(6, 8), 16); if (b > 18 && b < 255) synchronized (this) { raw.put(Reading.OIL, Elm.hex(b - 18)); set(Reading.OIL, b - 58); } return true; }   // 0: not known yet. raw is what the standard value would be: °C + 40
         return false;
     }
+    /** When the MMI last asked for a value: boost and torque only cars need whose MMI does not hear of them */
+    private final java.util.Map<Integer, Long> wanted = new java.util.HashMap<>();
+    /** Audi's own questions to the engine, which only read: boost beyond the 2.55 bar at which the standard value ends, and torque where there is no standard value. Which of them an engine knows differs; a boost
+     *  is believed only if it agrees with the standard value. What the numbers and measures are is from the open collection OBDb */
+    private String boostBy, torqueBy; private double boostTimes, most63;
+    private Integer word(String did) throws IOException, InterruptedException { for (String l : own("22" + did).split("\r")) if (l.matches("62" + did + "[0-9A-F]{4}.*")) return Integer.parseInt(l.substring(6, 10), 16); return null; }
+    private void more(boolean engine) throws IOException, InterruptedException {
+        boolean b, t; synchronized (this) { boostBy = torqueBy = null; most63 = 0; b = can.contains(0x0B); t = can.contains(0x62); }
+        if (engine && b) { int[] k = Elm.bytes(own("010B"), 0x0B, 1); String[] did = { "202A", "103C" }; double[] times = { .08, 1 };
+            if (k != null) for (int i = 0; i < 2; i++) { Integer v = word(did[i]); note("boost " + did[i] + ": " + (v == null ? "-" : v) + ", standard " + k[0] + " kPa"); if (v != null && Math.abs(v * times[i] / 10 - k[0]) < 12) { synchronized (this) { boostBy = did[i]; boostTimes = times[i]; } break; } } }
+        if (t) { int[] m = Elm.bytes(own("0163"), 0x63, 2); if (m != null) { most63 = m[0] * 256 + m[1]; note("torque: standard, of " + (int) most63 + " Nm"); } }
+        if (most63 <= 0) { synchronized (this) { can.remove(0x62); } if (engine) for (String did : new String[] { "1047", "437C", "2002", "1010" }) { Integer v = word(did); note("torque " + did + ": " + (v == null ? "-" : v)); if (v != null && Math.abs((short) (int) v) < 12000) { synchronized (this) { torqueBy = did; can.add(0x62); } break; } } }
+    }
+    /** the two that have their own way; false: ask as for any other */
+    private boolean special(Reading r) throws IOException, InterruptedException {
+        if (r == Reading.BOOST && boostBy != null) { Integer v = word(boostBy); if (v != null) synchronized (this) { double bar = v * boostTimes / 1000; raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) (bar * 100))))); set(r, bar); quiet = 0; } return true; }
+        if (r != Reading.TORQUE) return false; Double nm = null;
+        if (torqueBy != null) { Integer v = word(torqueBy); if (v != null) nm = (short) (int) v / 10.0; } else { int[] b = Elm.bytes(own("0162"), 0x62, 1); if (b != null) nm = (b[0] - 125) * most63 / 100; }
+        if (nm != null) synchronized (this) { raw.put(r, Elm.hex(Math.max(0, Math.min(255, (int) Math.round(nm / 5) + 125)))); set(r, nm); quiet = 0; } return true;
+    }
+    private boolean asks(int p) { Long t = wanted.get(p); return t != null && now() - t < 10000L; }
     private void ask() throws IOException, InterruptedException {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
-        Reading r; synchronized (this) { boolean t = can.contains(Reading.TIMING.pid); Reading[] all = Arrays.stream(Reading.values()).filter(x -> x != Reading.TIMING && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM))).toArray(Reading[]::new); round++; r = t && round % 2 == 0 ? Reading.TIMING : all[round / (t ? 2 : 1) % all.length]; }
+        Reading r; synchronized (this) { 
+            Reading[] fast = Arrays.stream(Reading.values()).filter(x -> can.contains(x.pid) && (x == Reading.TIMING || mmi && (x == Reading.BOOST && (asks(0x0B) || asks(0x87)) || x == Reading.TORQUE && asks(0x62)))).toArray(Reading[]::new);
+            Reading[] all = Arrays.stream(Reading.values()).filter(x -> !Arrays.asList(fast).contains(x) && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM || x == Reading.TORQUE))).toArray(Reading[]::new);
+            round++; r = fast.length > 0 && round % 2 == 0 ? fast[round / 2 % fast.length] : all[round / (fast.length > 0 ? 2 : 1) % all.length]; }
         if (r == Reading.OIL && dash) { if (now() - asked > 3000L) instruments(); return; }
+        if (special(r)) { Thread.sleep(30); return; }
         String a = own(r.question());
         if (r.pid >= 0) { if (Elm.bytes(a, r.pid, r.length) != null) quiet = 0; else if (++quiet >= 12) { quiet = 0; synchronized (this) { ready = false; car = Car.SILENT; forget(); } note("car silent: " + a); } }
         Thread.sleep(30);
@@ -104,7 +134,7 @@ final class Engine {
         if (q.equals("ATRV")) { try { set(Reading.VOLTAGE, Double.parseDouble(a.replaceAll("V$", ""))); } catch (NumberFormatException e) { /* not a number */ } return; }
         if (!q.startsWith("01")) return; int p = Integer.parseInt(q.substring(2), 16);
         if (p % 0x20 == 0) { for (int[] b : Elm.every(a, p, 4)) { car = Car.ANSWERS; for (int i = 0; i < 32; i++) if ((b[i / 8] & 0x80 >> i % 8) != 0) can.add(p + i + 1); } return; }
-        for (Reading r : Reading.values()) if (r.pid == p) { int[] b = Elm.bytes(a, p, r.length); if (b != null) { car = Car.ANSWERS; StringBuilder s = new StringBuilder(); for (int x : b) s.append(Elm.hex(x)); raw.put(r, s.toString()); set(r, r.number(b)); return; } }
+        if (p != 0x62) for (Reading r : Reading.values()) if (r.pid == p) { int[] b = Elm.bytes(a, p, r.length); if (b != null) { car = Car.ANSWERS; StringBuilder s = new StringBuilder(); for (int x : b) s.append(Elm.hex(x)); raw.put(r, s.toString()); set(r, r.number(b)); return; } }
     }
     private void set(Reading r, double v) { values.put(r, v); heard.put(r, now()); Double m = most.get(r); most.put(r, m == null ? v : Math.max(m, v)); }
     /** nothing old stays on the screen */

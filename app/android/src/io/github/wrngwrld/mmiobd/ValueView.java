@@ -8,7 +8,7 @@ import android.view.View;
 
 /** as on the MMI: the name, the number, a bar and the highest so far */
 final class ValueView extends View {
-    final Reading what; private final double to; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private Double value, most;
+    Reading what; private final double to; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private Double value, most;
     ValueView(Context c, Reading what, double to) { super(c); this.what = what; this.to = to; }
     void show(Double v, Double m) { value = v; most = m; setContentDescription(Text.name(what) + " " + Text.number(what, v) + " " + Text.unit(what)); invalidate(); }
     private float sp(float x) { return android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, x, getResources().getDisplayMetrics()); }

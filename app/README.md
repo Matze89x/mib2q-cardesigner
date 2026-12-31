@@ -20,7 +20,8 @@ Android's web view does not hand over what a page sends, so there the app has a 
 
     adapter in the car  --Bluetooth-->  phone  --the MMI's Wi-Fi-->  Performance
 
-- It only reads: standard questions (service 01), one of Audi's own (`22 202F`, the oil temperature, from the instruments, if the engine does not tell it), and what sets the adapter up. Nothing else.
+- It only reads: standard questions (service 01), a few of Audi's own that read too (service 22: the oil temperature from the
+  instruments, boost and torque from the engine, where the standard values lack them; numbers from the open collection OBDb), and what sets the adapter up. Nothing else.
 - Only the app asks the adapter. The MMI believes it speaks with an ELM327, but is answered by the app (`Engine.pass`). Before, both asked: finding the car can take longer than the MMI waits, and
   they kept starting each other anew (seen in an A4 B9 with an iCar Pro).
 - Gearbox and engine may both answer. The engine is asked at its own address (11 and 29 bit); if it does not answer there, what everybody says is put together.

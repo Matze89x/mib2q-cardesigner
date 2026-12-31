@@ -8,8 +8,8 @@ struct Values: View {
 }
 
 extension Reading {
-    var name: String { switch self { case .intake: word("Ansaugluft", "Intake air"); case .coolant: word("Kühlmittel", "Coolant"); case .oil: word("Motoröl", "Engine oil"); case .timing: word("Zündwinkel", "Ignition timing"); case .boost: word("Saugrohrdruck", "Manifold pressure"); case .rpm: word("Drehzahl", "Engine speed"); case .voltage: word("Bordspannung", "Voltage") } }
-    var unit: String { switch self { case .intake, .coolant, .oil: "°C"; case .timing: "°"; case .boost: word("bar abs.", "bar abs."); case .rpm: word("/min", "rpm"); case .voltage: "V" } }
+    var name: String { switch self { case .intake: word("Ansaugluft", "Intake air"); case .coolant: word("Kühlmittel", "Coolant"); case .oil: word("Motoröl", "Engine oil"); case .timing: word("Zündwinkel", "Ignition timing"); case .boost: word("Saugrohrdruck", "Manifold pressure"); case .rpm: word("Drehzahl", "Engine speed"); case .voltage: word("Bordspannung", "Voltage"); case .torque: word("Drehmoment", "Torque"); case .chargeAir: word("Ladeluft", "Charge air") } }
+    var unit: String { switch self { case .intake, .coolant, .oil, .chargeAir: "°C"; case .torque: "Nm"; case .timing: "°"; case .boost: word("bar abs.", "bar abs."); case .rpm: word("/min", "rpm"); case .voltage: "V" } }
     func text(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(self == .boost ? 2 : self == .timing || self == .voltage ? 1 : 0)).grouping(.never).locale(Locale(identifier: word("de", "en")))) }
 }
 
@@ -42,8 +42,8 @@ struct MainView: View {
                     Dial(value: e.values[.intake], most: e.most[.intake]).frame(maxWidth: 290)
                     Grid(horizontalSpacing: 24, verticalSpacing: 22) {
                         GridRow { ValueView(.coolant, to: 130); ValueView(.oil, to: 150) }
-                        GridRow { ValueView(.timing); ValueView(.voltage) }
-                        if !e.mmi { GridRow { ValueView(.boost, to: 3); ValueView(.rpm, to: 8000) } }      // the MMI hears of these two by itself and does not ask
+                        GridRow { ValueView(e.can.contains(0x77) && !e.can.contains(0x0E) ? .chargeAir : .timing); ValueView(.voltage) }
+                        if !e.mmi { GridRow { ValueView(.boost, to: 3); ValueView(.rpm, to: 8000) }; if e.can.contains(0x62) { GridRow { ValueView(.torque, to: 500); Color.clear.frame(height: 1) } } }      // the MMI hears of these two by itself and does not ask
                     }
                 }.padding(.horizontal, 24).padding(.bottom, 24).frame(maxWidth: 560).frame(maxWidth: .infinity)
             }.background(Color.black.ignoresSafeArea())
