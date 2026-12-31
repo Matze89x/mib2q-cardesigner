@@ -58,9 +58,17 @@ public final class OwnGauges {
     private static float power(DynamicVehicleInfoHighFrequent v) { return own[TORQUE] || v.currentTorque != 0 || fullPower > 0f && v.currentOutputPower > 0f ? Math.max(0f, v.currentTorque * v.engineSpeed / 9549.3f) : v.currentOutputPower; }
     private static void keep(DynamicVehicleInfoHighFrequent v) {
         set(RPM, v.engineSpeed); car(POWER, power(v), v.currentOutputPower != 0f); car(TORQUE, v.currentTorque, v.currentTorque != 0); set(PEDAL, v.acceleratorPosition); value[ALONG] = v.longitudinalAcceleration / G; value[ACROSS] = v.lateralAcceleration / G; set(FORCE, (float) Math.sqrt(value[ALONG] * value[ALONG] + value[ACROSS] * value[ACROSS]));
-        if (v.absChargingAirPressure > .05f) boost = true; car(BOOST, v.absChargingAirPressure > .05f ? v.absChargingAirPressure - 1f : 0f, v.absChargingAirPressure > .05f); // comes as absolute pressure, 0 while the engine is off. Below 0 most of the time: the engine draws its air in
+        air(v.absChargingAirPressure, v.engineSpeed);
         came = System.currentTimeMillis(); if (kept > 0 && came - last < EACH && came >= last) return; last = kept > 0 && came - last < 2 * EACH && came > last ? last + EACH : came;
         for (int i = 0; i < VALUES; i++) { float x = now(i); curve[i][kept % KEEP] = x == x ? x : 0f; } kept++;
+    }
+
+    /** The boost comes as absolute pressure, 0 while the engine is off: less than 1 most of the time, as the engine draws its air in. An RS3 engine from the US tells what is over the air outside instead,
+     *  twice as much as it is (5.08 at full throttle, and half of each value fits its torque), and 0 with the engine idling, which an absolute one never does */
+    private static boolean over; private static int none; private static final int SURE = 100;
+    private static void air(float p, float rpm) {
+        if (p > .05f) none = 0; else if (rpm > 500f && !over && ++none >= SURE) { over = true; most[BOOST] = 0f; OwnLights.engine("engine boost over the air outside"); }
+        boolean tells = p > .05f; if (tells) boost = true; car(BOOST, !tells ? 0f : over ? p / 2f : p - 1f, tells);
     }
 
     static synchronized void high(DynamicVehicleInfoHighFrequent v, int ok) {
@@ -98,12 +106,14 @@ public final class OwnGauges {
     private static final int KM = 0, MILES = 1, PER_100 = 0, KM_L = 1, PER_HOUR = 2, MPG_UK = 3, MPG_US = 4; private static final int[] unit = new int[VALUES]; private static boolean trip; private static final int[] was = { -1, -1, -1 };
     /** has the car told any of them? */
     public static synchronized boolean trip() { return trip; }
+    /** the instruments count in US gallons: then the engine's values come in psi and lb-ft */
+    private static boolean us; public static synchronized boolean us() { return us; }
     public static synchronized String unit(int i) { int u = unit[i]; return i == RANGE ? u == MILES ? "mi" : "km" : u == KM_L ? "km/l" : u == PER_HOUR ? "l/h" : u == MPG_UK || u == MPG_US ? "mpg" : "l/100"; }
     /** the end of its bar */
     public static synchronized float end(int i) { int u = unit[i]; return u == KM_L ? 30f : u == PER_HOUR ? 10f : u == MPG_UK || u == MPG_US ? 80f : 20f; }
     static synchronized void trip(int i, int state, float x, int u) {
         boolean ok = state == 1 && x >= 0f && x < 5000f && (i == RANGE ? u == KM || u == MILES : u >= PER_100 && u <= MPG_US); int k = i - USE, now = state * 100 + u; if (was[k] != now) { was[k] = now; OwnLights.engine("engine " + (i == USE ? "use" : i == AVERAGE ? "average" : "range") + " state " + state + " unit " + u + " " + text(x)); }
-        value[i] = ok ? x : Float.NaN; if (ok) { trip = true; if (unit[i] != u || !(x <= most[i])) most[i] = x; unit[i] = u; }
+        value[i] = ok ? x : Float.NaN; if (ok && i != RANGE && u != PER_HOUR) us = u == MPG_US; if (ok) { trip = true; if (unit[i] != u || !(x <= most[i])) most[i] = x; unit[i] = u; }
     }
 
     /** the instruments: fuel, range and temperatures. Their listener has more than a hundred methods, five of them matter */

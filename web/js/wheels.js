@@ -314,6 +314,17 @@ function discs({ positions: p, uvs }, centre, rim, { front }, px, room, S) {
   return out.length <= room ? out : [];
 }
 
+/** the parts of the wheels' mesh that the design Wheel turns and does not turn: {Wheel: without the calipers, Calipers}, or {} if it has none. mesh: from withRoundDiscs */
+export function wheelParts(car, mesh) {
+  const S = car.widthOf('ATLAS'), front = car.model.front || FRONT, z = S / 2048, [bx, by] = spotAt(front, z, 262), used = new Set(), cut = { Wheel: [], Calipers: [] }, rim = mesh.subs.find((s) => s.mat === MAT.RIM);
+  const at = (i) => square((mesh.uvs[2 * i] * S - bx) / z, ((1 - mesh.uvs[2 * i + 1]) * S - by) / z);
+  for (let t = 0; t < rim.indices.length; t += 3) { const v = rim.indices.slice(t, t + 3), q = Math.min(...Array.from(v, at)); if (q >= 0) used.add(q); cut[q < 0 ? 'Wheel' : 'Calipers'].push(...v); }
+  if (!Object.values(SHADE).every((q) => q === SHADE.side || used.has(q))) return {};
+  return { Wheel: { ...mesh, subs: mesh.subs.map((s) => (s === rim ? { ...s, indices: Uint32Array.from(cut.Wheel) } : s)) }, Calipers: { ...mesh, subs: [{ ...rim, indices: Uint32Array.from(cut.Calipers) }] } };
+}
+/** the meshes that stand on the road: the body is lowered, they are not */
+export const onRoad = (name) => ['Tires', 'Wheel', 'Calipers'].includes(name);
+
 /** the body texture's texels that the rims show, for their paint: without the brake discs, the cap in the middle and what the tyre shows. car: with its wheels in it */
 export function rimTexels(car) {
   const S = car.widthOf('ATLAS'), m = car.mesh(TIRES), centre = wheelCentres(m, MAT.RUBBER), front = car.model.front || FRONT, z = S / 2048, P = m.positions, out = [];

@@ -3,6 +3,7 @@
 // Reflections are looked up from the scene's ReflectionAdjustment point (REFL).
 import { fully, viewMaterials, viewScene } from './carpics.js';
 import { isGlass, MAT } from './kzb.js';
+import { onRoad } from './wheels.js';
 
 const UNLIT = { [MAT.INTERIOR_BW]: 2, [MAT.INTERIOR_RGB]: 3 };
 // ------------------------------------------------------------------ small matrix helpers (column-major)
@@ -296,7 +297,7 @@ export class Preview {
       return { mat: s.mat, ibo, count: s.indices.length };
     });
     gl.bindVertexArray(null);
-    const part = { name, vao, vbo, subs, lowered: name !== 'Tires' && name !== 'Reflection' }, i = this.parts.findIndex((p) => p.name === name);
+    const part = { name, vao, vbo, subs, lowered: !onRoad(name) && name !== 'Reflection' }, i = this.parts.findIndex((p) => p.name === name);
     if (i < 0) { this.parts.push(part); return; }
     const old = this.parts[i];
     gl.deleteVertexArray(old.vao);
@@ -494,9 +495,9 @@ export class Preview {
   }
 
   /** a free view, as cpuCamera's */
-  free({ eye, C, F, cx, cy, materials, knee, cube, lights, only, near, far }, w, h, mark = MAT.HEADLIGHT_GLASS) {
+  free({ eye, C, F, cx, cy, materials, knee, cube, lights, only, bare, near, far }, w, h, mark = MAT.HEADLIGHT_GLASS) {
     const { look, tex, parts } = this;
-    if (only) this.parts = parts.filter((p) => p.name === only);
+    this.parts = parts.filter((p) => (only ? p.name === only : p.name !== 'Calipers' && p.name !== (bare ? 'Tires' : 'Wheel')));       // those two are the wheels once more, in parts
     if (cube) { this.cube('own', cube, 256); this.tex = { ...tex, own: this.tex.own, cube: this.tex.own, cubeWin: this.tex.own }; tex.own = this.tex.own; }
     this.look = { ...look, knee, materials: materials || look.materials };
     try { return this.photo({ R: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], C, eye, F, cx, cy, near, far, lights: lights || look.lights.carMenu, body: eye, glass: eye }, w, h, mark); } finally { this.look = look; this.tex = tex; this.parts = parts; }

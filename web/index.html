@@ -140,8 +140,8 @@
       <label class="toggle" id="rimPolishField" hidden><input type="checkbox" id="rimPolish"><span class="label"><span>Polished faces stay bright</span></span></label></div>
 
     <div class="field" id="calipersField"><div class="label"><span>Brake calipers</span></div>
-      <div class="seg two" id="calipers"><button data-v="none">None</button><button data-v="grey">Grey</button><button data-v="red">Red</button><button data-v="black">Black</button><button data-v="blue">Blue</button><button data-v="yellow">Yellow</button></div>
-      <p class="hint">Behind the rims made for this project. Audi's model has none.</p></div>
+      <div class="seg two" id="calipers"><button data-v="none">None</button><button data-v="silver">Silver</button><button data-v="grey">Grey</button><button data-v="red">Red</button><button data-v="black">Black</button><button data-v="blue">Blue</button><button data-v="yellow">Yellow</button></div>
+      <p class="hint">Behind the rims made for this project. Audi's model has none. The menu design <em>Wheel</em> shows them in detail, with S or RS bumpers those of the S and RS models with their logo.</p></div>
 
     <label class="field"><span class="label"><span>Rim size</span><output id="rimOut"></output></span>
       <input type="range" id="rimSize" min="17" max="23" step="1">
@@ -228,7 +228,7 @@
 <script type="module">
   // GitHub Pages lets browsers keep files for ten minutes: ask for the current ones first, so that the page (and the
   // worker that builds the package) never runs a mix of old and new code.
-  const files = ['app', 'boot', 'build', 'bumpers', 'car', 'carpics', 'gaugepage', 'glassroof', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'reflectors', 'render', 'rims', 'sha256', 'sport', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
+  const files = ['app', 'boot', 'build', 'bumpers', 'caliper', 'car', 'carpics', 'gaugepage', 'glassroof', 'clean', 'draw', 'guides', 'jpeg', 'kzb', 'menus', 'models', 'pack', 'pages', 'png', 'pool', 'progress', 'raster', 'reflectors', 'render', 'rims', 'sha256', 'sport', 'store', 'versions', 'wheels', 'worker'].map((f) => `js/${f}.js`);
   if (!new URLSearchParams(location.search).has('car')) await Promise.all([...files, 'vendor/fflate.js', 'data/menus.pack', 'data/wheels.json', 'data/sline.json', 'data/rs4.json'].map((f) => fetch(f, { cache: 'no-cache' }).then((r) => r.blob()).catch(() => {})));
   await import('./js/app.js');
 </script>

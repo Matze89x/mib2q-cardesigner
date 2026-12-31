@@ -18,7 +18,7 @@ import { guideOf } from './guides.js';
 import { DESIGNS, menuPart, PAGES, menuPictures, menusFile } from './menus.js';
 import { MODELS } from './models.js';
 import { RIMS } from './rims.js';
-import { CALIPER, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, rimTexels, swapWheels, toHalf, UNIT, withRoundDiscs } from './wheels.js';
+import { CALIPER, isPut, lean, lowest, OWN, ownWheels, resize, rimSize, rimTexels, swapWheels, toHalf, UNIT, wheelParts, withRoundDiscs } from './wheels.js';
 
 export const DEFAULTS = {
   paint: '#000000',        // body colour
@@ -214,7 +214,9 @@ const rimPaint = (opts) => (opts.rimColour === 'own' ? { colour: opts.rimOwn, de
 /** the own rims with polished faces; in their pictures these are the only bright ones */
 export const TWO_TONE = ['yspoke', 'rotor', 'blade', 'arm', 'star'];
 /** the brake calipers' colours */
-export const CALIPERS = { grey: { label: 'Grey', colour: '#4a4d51' }, red: { label: 'Red', colour: '#a80b10' }, black: { label: 'Black', colour: '#0e0f10' }, blue: { label: 'Blue', colour: '#143a80' }, yellow: { label: 'Yellow', colour: '#b48a00' } };
+export const CALIPERS = { silver: { label: 'Silver', colour: '#9a9da1' }, grey: { label: 'Grey', colour: '#4a4d51' }, red: { label: 'Red', colour: '#a80b10' }, black: { label: 'Black', colour: '#0e0f10' }, blue: { label: 'Blue', colour: '#143a80' }, yellow: { label: 'Yellow', colour: '#b48a00' } };
+/** what the design Wheel paints in their place: those of the S and RS models with those bumpers, else the A4's without a word */
+const brakeLook = (opts, there) => (there ? { word: { s: 'S', rs: 'RS', rs4: 'RS' }[opts.bumpers] || '', colour: hexToRgb(CALIPERS[opts.calipers].colour) } : null);
 export const hasCalipers = (opts) => !!OWN[opts.wheels] && !!CALIPERS[opts.calipers];
 /** the colours of the rims' texels, as paintTable; null: as they are */
 export function rimTable(opts, step = 1) {
@@ -719,8 +721,8 @@ function pageCameras(car, model, opts) {
 }
 
 /** what the pictures are drawn with, see carpics.js: once for all of them. base: from baseCar */
-export const pictureCamera = ({ car, atlas: px }, model, opts) => ({ ...cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
-  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model), guide: guideOf(model.id) }, opts.blackOptic), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024 });
+export const pictureCamera = ({ car, atlas: px }, model, opts) => { const c = cpuCamera(car, viewsFor(model, opts.bumpers), { paint: opts.paint, materials: materials(car, opts),
+  atlasBW: atlas(car, px || car.image('ATLAS').img, opts), ...reflections(car, opts), dy: -lowerUnits(opts, model), guide: guideOf(model.id) }, opts.blackOptic); return { ...c, calipers: brakeLook(opts, hasCalipers(opts) && c.calipers), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024 }; };
 
 /**
  * The same for the own menus' free views, but on the graphics chip: 28 drawings in 7 seconds instead of 5 minutes on a phone in the car
@@ -731,13 +733,14 @@ export function chipCamera({ car, atlas: px }, model, opts) {
   let p;
   try { p = new Preview(new OffscreenCanvas(16, 16)); } catch { return null; }
   const meshes = Object.fromEntries(['Exterior', 'Glas', 'Interior', 'Tires'].map((n) => [n, n === 'Tires' ? withRoundDiscs(car.mesh(n)) : car.mesh(n)])), own = materials(car, opts), rgb = car.image('ATLAS_RGB').img, dy = -lowerUnits(opts, model);
-  p.setMeshes(meshes);
+  const apart = wheelParts(car, meshes.Tires);
+  p.setMeshes({ ...meshes, ...apart });
   p.setLook({ ...reflections(car, opts), atlasRGB: { w: rgb.width, h: rgb.height, data: rgb.data }, dy: dy + car.rideHeight(), lights: lamps(car, opts) });
   p.setBody('look', bodyTexture(car, px || undefined), paintRegions(car));
   p.paint('look', paintTable(opts), opts.blackOptic ? FRAME : 1, capTable(opts), rimTable(opts));
   if (guideOf(model.id)) p.setGuide(guideOf(model.id));
   p.look.materials = own;                    // last: nothing is drawn before the paint is there
-  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, menu: menuView(car, viewsFor(model, opts.bumpers), dy), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024, free: (...view) => p.free(...view) };
+  return { dy, small: model.small, meshes, paint: opts.paint, materials: own, menu: menuView(car, viewsFor(model, opts.bumpers), dy), pages: pageCameras(car, model, opts), wide: model.screen?.w || 1024, calipers: brakeLook(opts, hasCalipers(opts) && !!apart.Calipers), free: (...view) => p.free(...view) };
 }
 
 /** one file's pictures, drawn anew. camera: from pictureCamera */

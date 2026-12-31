@@ -1079,6 +1079,19 @@ for (const m of Object.values(MODELS)) if (part('calipers-' + m.id)) {
   }
 }
 
+// the design Wheel: the caliper stands still while the wheel turns, and is the S or RS one with those bumpers
+if (part('calipers-AU371') && existsSync(root + 'files/CARMENU_AU371.orig.kzb')) {
+  const m = MODELS.AU371, bytes = new Uint8Array(readFileSync(root + 'files/CARMENU_AU371.orig.kzb')), sport = Object.fromEntries(['s', 'rs'].map((b) => [`AU371-${b}`, JSON.parse(readFileSync(root + `web/data/sport/AU371-${b}.json`))])), { menuPictures } = await import('../web/js/menus.js'), seen = {};
+  const reds = (p) => { let n = 0; for (let i = 0; i < p.width * p.height; i++) { const [r, g] = p.data.subarray(p.channels * i, p.channels * i + 2); if ((p.channels < 4 || p.data[4 * i + 3] > 128) && r > 60 && r > 3 * g) n++; } return n; };
+  for (const [bumpers, calipers] of [['a4', 'red'], ['s', 'red'], ['rs', 'red'], ['rs', 'none']]) {
+    const o = optionsFor(m, { ...DEFAULTS, wheels: 'star', calipers, bumpers, paint: '#0b0b0d' }), { pictures: p } = menuPictures(pictureCamera(baseCar(bytes, m, o, null, { ...wheels, sport }), m, o), null, 'd'), n = Object.fromEntries(Object.entries(p).map(([k, q]) => [k.slice(2), reds(q)]));
+    if (calipers === 'none') { check('Wheel: no caliper without', !n.behind && !n.menu && !n.page_11, JSON.stringify(n)); continue; }
+    check(`Wheel, ${bumpers}: the caliper is behind the wheel`, n.behind > 2000 && n.menu > 1000 && n.page_11 > 1000, JSON.stringify(n)); check(`Wheel, ${bumpers}: nothing of it turns`, n.wheel === 0 && n.blur === 0 && n.over === 0, JSON.stringify(n)); seen[bumpers] = p.d_behind.data;
+  }
+  const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) > 40; return n; };
+  check('Wheel: S and RS have calipers and letters of their own', differ(seen.a4, seen.s) > 500 && differ(seen.s, seen.rs) > 500, `${differ(seen.a4, seen.s)} ${differ(seen.s, seen.rs)}`);
+}
+
 // the rear reflectors: two in every car with every bumper; without them the bumper is smooth, all else stays and the file is as long as before
 if (part('basics')) for (const m of Object.values(MODELS)) {
   const file = root + `files/CARMENU_${m.id}.orig.kzb`;

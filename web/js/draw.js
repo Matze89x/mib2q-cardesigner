@@ -1,6 +1,7 @@
 // Draws the car from the MMI's 3D model into a picture, without a graphics card (the build runs in a worker, the tests
 // in Node). The same calculation as the preview's shaders (render.js): light per vertex, reflection per pixel.
 import { isGlass, MAT } from './kzb.js';
+import { onRoad } from './wheels.js';
 
 const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
@@ -50,7 +51,7 @@ export function drawCar({ meshes, look, scene, w, h, ss = 4, mark = MAT.HEADLIGH
   const { eye, lights } = scene, t3 = [0, 0, 0], shine = [0, 0, 0], drawn = [W, H, 0, 0];           // drawn: the part of the picture with something in it
   const pass = (glass) => {
     for (const [name, mesh] of Object.entries(meshes)) {
-      const own = name !== 'Tires', n = mesh.count, dy = own ? look.dy : 0;
+      const own = !onRoad(name), n = mesh.count, dy = own ? look.dy : 0;
       if (!mesh.subs.some((s) => isGlass(s.mat) === glass)) continue;
       const pos = new Float32Array(3 * n), nrm = new Float32Array(3 * n), at = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) {

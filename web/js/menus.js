@@ -1,6 +1,7 @@
 // The own menus (Front, Silhouette, Horizon and the others in DESIGNS): the pictures that show the car, drawn from its 3D model in the chosen look, and the file
 // that carries them onto the card together with the MMI's part and the small pictures (data/menus.pack, made from menus/ by menus/build.sh).
 // Two of them stand on Audi's floor: that one comes from the user's own copy (menu_background.png), it is not part of this project. Without it (A3) one is drawn.
+import { caliperPicture } from './caliper.js';
 import { project } from './carpics.js';
 import { isGlass, MAT } from './kzb.js';
 import { decodePng, encodePng, NATIVE, ownHeader } from './png.js';
@@ -193,10 +194,19 @@ function scale(to, cx, r) {
     if (seen) paint(to, (x, y) => { const t = clamp(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / (long * long)); return [1, 1, 1, seen * clamp(1.25 - Math.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)))]; }, [Math.min(x0, x1) - 2, Math.min(y0, y1) - 2, Math.max(x0, x1) + 2, Math.max(y0, y1) + 2]);
   }
 }
+/** the calipers alone, seen by the camera `at` onto the front wheel, w x h: painted, as the 3D car's are only plain ones */
+function brakes(camera, size, at, w, h) {
+  const { positions: p, subs } = camera.meshes.Tires, [x, y, z] = size.wheel, deep = discDepth(camera.meshes, size.wheel, size.tyre); let R = 0; for (const i of subs.find((s) => s.mat === MAT.RIM).indices) if (p[3 * i] < 0 && p[3 * i + 2] > 0) R = Math.max(R, Math.hypot(p[3 * i] - x, p[3 * i + 1] - y));
+  const hub = project([x, y, z - deep], at.eye, at.C, at.F, at.cx, at.cy); return caliperPicture(w, h, hub, (R * at.F) / hub[2], camera.calipers);
+}
+/** b over a, both with their colours times alpha; into a new one */
+const onto = (a, b) => { const o = Float32Array.from(a); for (let i = 0; i < o.length; i += 4) for (let q = 0; q < 4; q++) o[i + q] = b[i + q] + a[i + q] * (1 - b[i + 3]); return o; };
 /** Wheel: the front wheel round `cx`, its tyre `d` high, dark up to `from` where the words are */
 function rim(camera, size, yaw, cx, d, r, from) {
   const out = blank(), cam = lookAt(yaw, yaw ? 2 : 0, 9 * (size.tyre / 0.987), [size.wheel[0], 0.5, 0]), z = project(size.wheel, cam.eye, cam.C, 1, 0, 0)[2];
-  put(out, camera.free(pinned(cam, (d * z) / size.tyre, size.wheel, cx, 240), W, H).data, 1.15);
+  const at = pinned(cam, (d * z) / size.tyre, size.wheel, cx, 240), cut = z + discDepth(camera.meshes, size.wheel, size.tyre);
+  // a painted caliper lies between what is behind the wheel's spokes and the wheel
+  put(out, camera.calipers ? onto(onto(camera.free({ ...at, bare: true, near: cut }, W, H).data, brakes(camera, size, at, W, H)), camera.free({ ...at, bare: true, far: cut }, W, H).data) : camera.free(at, W, H).data, 1.15);
   paint(out, (x) => { const t = x / W; return [0, 0, 0, t < from ? 1 : t < from + 0.16 ? 1 - (t - from) / 0.16 : t > 0.86 ? 5 * (t - 0.86) : 0]; });
   if (r) scale(out, cx, r);
   return image(out);
@@ -215,13 +225,14 @@ function discDepth({ Tires: { positions: p, subs } }, [cx, cy, side], tyre) {
 }
 /**
  * Wheel, the parts that turn: {pictures: {wheel: tyre and rim without the light's direction, blur: the same turning fast, behind: what one sees between the spokes and
- * does not turn (the brake disc, not the wheel on the car's other side), over: what stays before them (the light from above, the wing before the tyre, the dark at the words' side)}, places}. All lie round
+ * does not turn (the brake disc and its caliper, not the wheel on the car's other side), over: what stays before them (the light from above, the wing before the tyre, the dark at the words' side)}, places}. All lie round
  * `cx`, 240 on the still picture, and at rest look like it
  */
 function turning(camera, size, cx, d, from) {
   const D = 2 * Math.ceil(0.515 * d) + 4, m = D / 2, n = D * D, cam = lookAt(0, 0, 9 * (size.tyre / 0.987), [size.wheel[0], 0.5, 0]), F = (d * project(size.wheel, cam.eye, cam.C, 1, 0, 0)[2]) / size.tyre, mark = [MAT.RIM, MAT.RUBBER];
   const at0 = pinned(cam, F, size.wheel, m, m), cut = cam.eye[2] - size.wheel[2] + discDepth(camera.meshes, size.wheel, size.tyre);
-  const alone = camera.free({ ...at0, only: 'Tires', far: cut }, D, D, mark).data, still = camera.free({ ...at0, near: cut, far: cut + size.tyre }, D, D, mark).data, { data: car, lamps: seen } = camera.free(at0, D, D, mark);
+  const alone = camera.free({ ...at0, only: camera.calipers ? 'Wheel' : 'Tires', far: cut }, D, D, mark).data, still = camera.free({ ...at0, bare: !!camera.calipers, near: cut, far: cut + size.tyre }, D, D, mark).data, { data: car, lamps: seen } = camera.free(at0, D, D, mark);
+  const rest = camera.calipers ? onto(still, brakes(camera, size, at0, D, D)) : still;
   // round the hub: each ring's mean, and how much brighter one side of it is (a rim's spokes even out, the light does not)
   const R = Math.floor(m), N = 1440, polar = (x, y) => [Math.hypot(x, y), Math.floor(((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * N)];
   // from outside up to the first bit of the wheel something stands before it
@@ -242,7 +253,7 @@ function turning(camera, size, cx, d, from) {
   for (let i = 0; i < n; i++) {
     const x = (i % D) + 0.5 - m, y = Math.floor(i / D) + 0.5 - m, r = Math.hypot(x, y), a = alone[4 * i + 3], g = light(x, y), k = Math.max(0, Math.min(R - 2, Math.floor(r - 0.5))), f = clamp(r - 0.5 - k), away = clamp(R - r);
     for (let q = 0; q < 3; q++) { wheel[4 * i + q] = Math.min(a, (1.15 * alone[4 * i + q]) / g); const v = mean[4 * k + q] * (1 - f) + mean[4 * k + 4 + q] * f, [l, p, z] = soft.map((u) => u[k]); blur[4 * i + q] = away * Math.min(1, (1.15 * v * (l + Math.hypot(p, z))) / Math.max(1e-4, l)); }
-    back[4 * i + 3] = clamp(d / 2 - 3 - r); for (let q = 0; q < 3; q++) back[4 * i + q] = back[4 * i + 3] * Math.min(1, (1.15 * still[4 * i + q]) / g);
+    back[4 * i + 3] = clamp(d / 2 - 3 - r); for (let q = 0; q < 3; q++) back[4 * i + q] = back[4 * i + 3] * Math.min(1, (1.15 * rest[4 * i + q]) / g);
     wheel[4 * i + 3] = a; blur[4 * i + 3] = away * (mean[4 * k + 3] * (1 - f) + mean[4 * k + 7] * f);
   }
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {

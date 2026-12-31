@@ -1,5 +1,5 @@
 {
- "version": "v1.10-beta12",
+ "version": "v1.10-beta13",
  "files": [
   [
    "data/wheels.json",
@@ -148,6 +148,10 @@
   [
    "js/menus.js",
    "a4carmenu/web/js/menus.js"
+  ],
+  [
+   "js/caliper.js",
+   "a4carmenu/web/js/caliper.js"
   ],
   [
    "js/carpics.js",

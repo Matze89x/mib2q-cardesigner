@@ -48,7 +48,7 @@ An S3 Sportback with v1.8.3. Photos by its owner, Top_Chance4446 on Reddit. Than
 | **Mirror caps** | body colour, aluminium as on the S and RS models, black or any colour (from v1.9 on) |
 | **Rims** | eleven designs in every size from 17 to 23 inch (A3 to 21, Q2 to 22, Q5 and Q7 to 24) |
 | **Rim colour** | silver, anthracite, gloss black, bronze or any colour; polished faces can stay bright (from v1.10 on) |
-| **Brake calipers** | grey, red, black, blue or yellow behind the rims made for this project, or none (from v1.10 on) |
+| **Brake calipers** | silver, grey, red, black, blue or yellow behind the rims made for this project, or none (from v1.10 on). The menu design *Wheel* shows them in detail, with S or RS bumpers those of the S and RS models with their logo |
 | **Bumpers** | Audi's standard ones or the whole S and RS model: S3, RS3, S4, RS4, S5, RS5, SQ2, SQ5, SQ7 (from v1.9 on); S line for the A4 |
 | **Rear reflectors** | the red ones in the rear bumper as on the real car, or none and a smooth bumper (from v1.9 on) |
 | **Ride height** | from stock down to the ground, as with an air suspension |
