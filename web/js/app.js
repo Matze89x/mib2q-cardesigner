@@ -366,9 +366,9 @@ function gaugeCanvas(car = null) {
   const c = $('menusCanvas'); c.width = model.screen?.w || 1024; drawGauges(c.getContext('2d'), gauge, c.width, DESIGNS[design].letter, shine, car, opts.shift);
 }
 let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
-/** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
+/** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in Safari in the car minutes: there only the package gets it) */
 function showMenus() {
-  const on = opts.menus !== 'off' && floorHere(originals, model) && !IN_CAR && !!shown;
+  const on = opts.menus !== 'off' && floorHere(originals, model) && (!IN_CAR || APP) && !!shown;
   $('menusBox').hidden = !on;
   if (!on) return;
   $('menusGauges').textContent = gauge < 0 ? 'Performance' : 'Main menu'; $('menusPage').hidden = gauge < 0;
@@ -894,7 +894,7 @@ async function build() {
   model = MODELS[localStorage.getItem('a4carmenu.car')] || MODELS.AU492;
   const [own, sline, rs4] = await Promise.all(['wheels', 'sline', 'rs4'].map(async (n) => (await fetch(`data/${n}.json`)).json()));
   common = { wheels: { ...own, sline, rs4, sport: {} }, menus: new Uint8Array(await (await fetch('data/menus.pack')).arrayBuffer()) };
-  worker.postMessage(common); if (!IN_CAR) await typefaces(common.menus).catch(() => {});
+  worker.postMessage(common); if (!IN_CAR || APP) await typefaces(common.menus).catch(() => {});
   opts = loadOpts();
   controls();
   syncControls();
