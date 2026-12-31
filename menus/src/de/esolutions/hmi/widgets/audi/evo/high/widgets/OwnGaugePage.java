@@ -193,8 +193,8 @@ final class OwnGaugePage {
 
     // ---- the pages
     private abstract class Sheet { IWrappedNode3D in; final List tinted = new ArrayList(), todo = new ArrayList(); private float seen = -1f, there; abstract void make(); abstract boolean draw(float ease, float dt); }
-    private float ring(int what) { if (what >= OwnGauges.INTAKE) return OwnGauges.most(what) > 60f ? 100f : 60f; // the ends of the dials: round numbers above what the engine can do and what was seen
-        float v = what == OwnGauges.BOOST ? Math.max(OwnGauges.fullBoost(), OwnGauges.most(what)) : what == OwnGauges.POWER ? Math.max(OwnGauges.fullPower(), OwnGauges.most(what)) * power() : OwnGauges.most(what); float[] ends = what == OwnGauges.BOOST ? BARS : what == OwnGauges.RPM ? SPEEDS : MANY; for (int i = 0; i < ends.length; i++) if (v <= ends[i]) return ends[i]; return ends[ends.length - 1];
+    private float ring(int what) { if (what >= OwnGauges.INTAKE) return OwnGauges.most(what) > 60f ? 100f : 60f; // the ends of the dials: round numbers above what the engine can do and what was seen. Its torque no car has told so far: worked out of the power, so an S3 (228 kW) starts with 500 Nm
+        float v = what == OwnGauges.BOOST ? Math.max(OwnGauges.fullBoost(), OwnGauges.most(what)) : what == OwnGauges.POWER ? Math.max(OwnGauges.fullPower(), OwnGauges.most(what)) * power() : what == OwnGauges.TORQUE ? Math.max(OwnGauges.fullPower() * 1.8f, OwnGauges.most(what)) : OwnGauges.most(what); float[] ends = what == OwnGauges.BOOST ? BARS : what == OwnGauges.RPM ? SPEEDS : MANY; for (int i = 0; i < ends.length; i++) if (v <= ends[i]) return ends[i]; return ends[ends.length - 1];
     }
     /** the curve's end for the boost, with -1 at the bottom: so that its lines lie at round numbers, one of them at 0 */
     private static float end(float ring) { return ring <= 1f ? 1f : ring <= 3f ? 3f : 7f; }
