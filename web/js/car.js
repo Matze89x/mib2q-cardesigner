@@ -14,11 +14,16 @@ const ANDROID = typeof document !== 'undefined' && / MMI-App$/.test(navigator.us
 /** the page inside one of the apps: it has all of itself on the phone, and what else belongs on a card (data/card.json). ?app: for tests */
 export const APP = typeof location !== 'undefined' && (location.protocol === 'mmi:' || ANDROID || new URLSearchParams(location.search).has('app'));
 
-// an Android app gets no downloads out of a page's memory: it is given the file, and asks where to put it
-if (ANDROID) document.addEventListener('click', async (e) => {
-  const a = e.target.closest?.('a[download]'); if (!a?.href.startsWith('blob:')) return;
-  e.preventDefault();
-  await fetch('/app/save/' + encodeURIComponent(a.download), { method: 'POST', body: await (await fetch(a.href)).blob() });
+// The apps cannot download from the page's own address (a picture from the MMI, a log), and Android's not out of the page's memory either: so the page gets the file itself. The iPhone takes it out of
+// its memory, Android is given it and asks where to put it
+if (APP) document.addEventListener('click', async (e) => {
+  const a = e.target.closest?.('a[download]'); if (!a?.href || (!ANDROID && a.href.startsWith('blob:'))) return;
+  e.preventDefault(); const name = a.download, from = a.href;
+  try {
+    const got = await fetch(from); if (!got.ok) throw new Error(`The file did not arrive (${got.status})`); const body = await got.blob();
+    if (ANDROID) { await fetch('/app/save/' + encodeURIComponent(name), { method: 'POST', body }); return; }
+    const to = Object.assign(document.createElement('a'), { href: URL.createObjectURL(body), download: name }); document.body.append(to); to.click(); to.remove(); setTimeout(() => URL.revokeObjectURL(to.href), 60000);
+  } catch (x) { alert(x.message); }
 }, true);
 
 /** started again on the MMI, the script has a new PIN and does not know this page any more: back to where the PIN is entered.

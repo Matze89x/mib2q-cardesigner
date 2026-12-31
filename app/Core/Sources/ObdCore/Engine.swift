@@ -76,13 +76,17 @@ import Observation
     /// the car's list of what it can, from this number on; a broken answer is asked for again
     private func tells(_ from: Int) async throws -> Bool { for _ in 0..<3 where Elm.bytes(try await own("01" + Elm.hex(from)), pid: from, count: 4) != nil { return true }; return false }
     private func setUp() async throws {
-        note("adapter " + (try await own("ATZ"))); for q in ["ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0"] { _ = try await own(q) }
+        note("adapter " + (try await own("ATZ"))); for q in ["ATE0", "ATL0", "ATS0", "ATH0", "ATAT1"] { _ = try await own(q) }
+        // nearly every car since 2008 speaks protocol 6: looked for first it is found at once, else the adapter tries all of them. If that was in vain, the next time as usual
+        var usual = search; if !usual { usual = try await own("ATSPA6") != "OK" }
+        if usual { _ = try await own("ATSP0") }; search = true
         _ = try await own("ATRV"); can = []; let first = try await own("0100", 20)
         guard Elm.bytes(first, pid: 0, count: 4) != nil else { car = .silent; forget(); note("no car: " + first); try await Task.sleep(for: .seconds(4)); return }
         // Only the engine is asked, else the gearbox answers too, and maybe first. If the engine does not answer to its own address, everybody is asked, and everything they can counts
         let p = try await own("ATDPN"), everybody = can; note("protocol \(p): " + first.replacingOccurrences(of: "\r", with: " | ")); can = []
         var direct = true
         if let (engine, all) = p.hasSuffix("6") ? ("7E0", "7DF") : p.hasSuffix("7") ? ("DA10F1", "DB33F1") : nil { _ = try await own("ATSH" + engine); if try await !tells(0) { direct = false; note("the engine does not answer to \(engine)"); _ = try await own("ATSH" + all); can = everybody } }
+        search = false
         for from in stride(from: 0, to: 0xE0, by: 0x20) { guard try await tells(from), can.contains(from + 0x20) else { break } }
         try await more(engine: p.hasSuffix("6") && direct)
         dash = false; if !can.contains(Reading.oil.pid!) && p.hasSuffix("6") { dash = try await instruments(); note(dash ? "oil from the instruments" : "no oil from the instruments"); if dash { can.insert(Reading.oil.pid!) } }
@@ -126,6 +130,7 @@ import Observation
         if let nm { raw[.torque] = Elm.hex(max(0, min(255, Int((nm / 5).rounded()) + 125))); set(.torque, nm); quiet = 0 }
         return true
     }
+    @ObservationIgnored private var search = false
     @ObservationIgnored private var round = 0
     @ObservationIgnored private var quiet = 0
     private func ask() async throws {

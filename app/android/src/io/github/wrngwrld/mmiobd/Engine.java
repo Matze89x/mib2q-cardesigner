@@ -76,13 +76,16 @@ final class Engine {
     /** the car's list of what it can, from this number on; a broken answer is asked for again */
     private boolean tells(int from) throws IOException, InterruptedException { for (int i = 0; i < 3; i++) if (Elm.bytes(own("01" + Elm.hex(from)), from, 4) != null) return true; return false; }
     private void setUp() throws IOException, InterruptedException {
-        note("adapter " + own("ATZ")); for (String q : new String[] { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1", "ATSP0" }) own(q);
+        note("adapter " + own("ATZ")); for (String q : new String[] { "ATE0", "ATL0", "ATS0", "ATH0", "ATAT1" }) own(q);
+        // nearly every car since 2008 speaks protocol 6: looked for first it is found at once, else the adapter tries all of them. If that was in vain, the next time as usual
+        if (search || !own("ATSPA6").equals("OK")) own("ATSP0"); search = true;
         own("ATRV"); synchronized (this) { can.clear(); } String first = own("0100", 20000);
         if (Elm.bytes(first, 0, 4) == null) { synchronized (this) { car = Car.SILENT; forget(); } note("no car: " + first); Thread.sleep(4000); return; }
         // Only the engine is asked, else the gearbox answers too, and maybe first. If the engine does not answer to its own address, everybody is asked, and everything they can counts
         String p = own("ATDPN"); note("protocol " + p + ": " + first.replace("\r", " | ")); TreeSet<Integer> everybody; synchronized (this) { everybody = new TreeSet<>(can); can.clear(); }
         String[] to = p.endsWith("6") ? new String[] { "7E0", "7DF" } : p.endsWith("7") ? new String[] { "DA10F1", "DB33F1" } : null;
         boolean direct = true; if (to != null) { own("ATSH" + to[0]); if (!tells(0)) { direct = false; note("the engine does not answer to " + to[0]); own("ATSH" + to[1]); synchronized (this) { can.addAll(everybody); } } }
+        search = false;
         for (int from = 0; from < 0xE0; from += 0x20) { if (!tells(from)) break; synchronized (this) { if (!can.contains(from + 0x20)) break; } }
         more(p.endsWith("6") && direct);
         boolean oil; synchronized (this) { oil = can.contains(Reading.OIL.pid); } dash = !oil && p.endsWith("6") && instruments();
@@ -90,7 +93,7 @@ final class Engine {
         synchronized (this) { note("car can " + list()); ready = !can.isEmpty(); }
     }
     /** Few engines tell the oil by the standard value, but Audi's instruments know it (seen with other programs in an A4 and an S3): one question that only reads, to their own address, and back to the engine */
-    private boolean dash; private long asked;
+    private boolean search; private boolean dash; private long asked;
     private boolean instruments() throws IOException, InterruptedException {
         asked = now(); own("ATSH714"); own("ATCRA77E"); String a = own("22202F"); own("ATAR"); own("ATSH7E0");
         for (String l : a.split("\r")) if (l.matches("62202F[0-9A-F]{2}.*")) { int b = Integer.parseInt(l.substring(6, 8), 16); if (b > 18 && b < 255) synchronized (this) { raw.put(Reading.OIL, Elm.hex(b - 18)); set(Reading.OIL, b - 58); } return true; }   // 0: not known yet. raw is what the standard value would be: °C + 40
