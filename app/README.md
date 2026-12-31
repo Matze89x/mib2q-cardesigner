@@ -16,4 +16,4 @@ The customizer switches the page on: *OBD values in Performance*, below *Install
 
 **Android** (`android/`, Android 8 or newer): plain Java without libraries, the same behaviour. `android/build.sh` makes `build/MMI-OBD-VERSION.apk` with nothing but Android's SDK and
 a JDK. A service keeps it running while another app is on the screen; it ends by itself after ten minutes with the car parked or without an adapter. `android/test/` has a trial for a computer.
-Tried in Android's emulator with a made-up Bluetooth adapter.
+It also takes adapters with classic Bluetooth (a serial port). Tried in Android's emulator with made-up adapters of both kinds.

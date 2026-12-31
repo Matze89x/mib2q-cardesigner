@@ -107,6 +107,7 @@ public final class MainActivity extends Activity {
         }); m.show();
     }
     private void settings() {
+        if (may() && service != null && service.adapter.state != Adapter.State.OFF) { service.adapter.forget(); return; }
         if (!may()) { boolean again = false; for (String p : needed()) again |= shouldShowRequestPermissionRationale(p); if (again) ask(); else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))); }
         else startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
     }
@@ -114,19 +115,19 @@ public final class MainActivity extends Activity {
     private final Runnable draw = new Runnable() { @Override public void run() { if (!shown) return; if (service != null && dial != null) { try { state(); } finally { main.postDelayed(this, 200); } } else main.postDelayed(this, 200); } };
     /** the way of the values, one after the other, and what the first that is missing waits for */
     private void state() {
-        Engine.Now n = service.engine.look(); Adapter a = service.adapter; int[] is = new int[3]; String[] say = new String[3]; boolean open = false;
+        Engine.Now n = service.engine.look(); Adapter a = service.adapter; int[] is = new int[3]; String[] say = new String[3]; boolean open = false, other = false;
         if (service.demo) say[0] = Text.of("Beispielwerte", "Example values"); else if (!may()) { is[0] = 2; say[0] = Text.of("Ohne Bluetooth-Erlaubnis geht es nicht", "It does not work without the Bluetooth permission"); open = true; }
         else switch (a.state) {
             case OFF: is[0] = 2; say[0] = Text.of("Bluetooth ist aus", "Bluetooth is off"); open = true; break;
             case SEARCHING: say[0] = Text.of("Wird gesucht", "Looking for it") + (Build.VERSION.SDK_INT < 31 ? Text.of(". Dafür muss der Standort eingeschaltet sein", ". Location has to be switched on for that") : ""); break;
-            case AGAIN: say[0] = Text.of("Verbindet neu", "Connecting again"); break;
-            case CONNECTING: say[0] = Text.of("Wartet auf ", "Waiting for ") + a.name; break;
+            case AGAIN: other = a.waits(); say[0] = Text.of("Verbindet neu", "Connecting again"); break;
+            case CONNECTING: other = a.waits(); say[0] = Text.of("Wartet auf ", "Waiting for ") + a.name + (a.pairing() ? Text.of(". Die PIN ist meist 1234 oder 0000", ". The PIN is mostly 1234 or 0000") : ""); break;
             default: is[0] = 1; say[0] = a.name;
         }
         is[1] = n.car == Engine.Car.ANSWERS ? 1 : n.car == Engine.Car.SILENT ? 2 : 0; say[1] = n.car == Engine.Car.SILENT ? Text.of("Auto antwortet nicht. Zündung an?", "The car does not answer. Ignition on?") : Text.of("Auto wird gefragt", "Asking the car"); is[2] = n.mmi ? 1 : 0; say[2] = Text.of("Jetzt auf dem MMI „Performance“ öffnen", "Now open “Performance” on the MMI");
         String[] what = { "Adapter", Text.of("Auto", "Car"), "MMI" }; String first = Text.of("Das MMI zeigt die Werte an", "The MMI shows the values");
         for (int i = 2; i >= 0; i--) { set(steps[i], (is[i] == 1 ? "✓ " : is[i] == 2 ? "! " : "○ ") + what[i]); steps[i].setTextColor(is[i] == 1 ? GREEN : is[i] == 2 ? ORANGE : Color.WHITE); if (is[i] != 1) first = say[i]; }
-        set(how, first); settings.setVisibility(open ? View.VISIBLE : View.GONE); if (open) set(settings, may() ? Text.of("Bluetooth einschalten", "Switch Bluetooth on") : Text.of("Bluetooth erlauben", "Allow Bluetooth"));
+        set(how, first); settings.setVisibility(open || other ? View.VISIBLE : View.GONE); if (other) set(settings, Text.of("Anderen Adapter suchen", "Look for another adapter")); if (open) set(settings, may() ? Text.of("Bluetooth einschalten", "Switch Bluetooth on") : Text.of("Bluetooth erlauben", "Allow Bluetooth"));
         near(!service.demo && a.state == Adapter.State.SEARCHING ? a.found : Map.of()); dial.show(n.values.get(Reading.INTAKE), n.most.get(Reading.INTAKE)); for (ValueView v : values) v.show(n.values.get(v.what), n.most.get(v.what));
         own.setVisibility(n.mmi ? View.GONE : View.VISIBLE);                       // the MMI hears of these two by itself and does not ask
     }
