@@ -80,11 +80,21 @@ final class Engine {
         String[] to = p.endsWith("6") ? new String[] { "7E0", "7DF" } : p.endsWith("7") ? new String[] { "DA10F1", "DB33F1" } : null;
         if (to != null) { own("ATSH" + to[0]); if (!tells(0)) { note("the engine does not answer to " + to[0]); own("ATSH" + to[1]); synchronized (this) { can.addAll(everybody); } } }
         for (int from = 0; from < 0xE0; from += 0x20) { if (!tells(from)) break; synchronized (this) { if (!can.contains(from + 0x20)) break; } }
+        boolean oil; synchronized (this) { oil = can.contains(Reading.OIL.pid); } dash = !oil && p.endsWith("6") && instruments();
+        if (!oil) synchronized (this) { note(dash ? "oil from the instruments" : "no oil from the instruments"); if (dash) can.add(Reading.OIL.pid); }
         synchronized (this) { note("car can " + list()); ready = !can.isEmpty(); }
+    }
+    /** Few engines tell the oil by the standard value, but Audi's instruments know it (seen with other programs in an A4 and an S3): one question that only reads, to their own address, and back to the engine */
+    private boolean dash; private long asked;
+    private boolean instruments() throws IOException, InterruptedException {
+        asked = now(); own("ATSH714"); own("ATCRA77E"); String a = own("22202F"); own("ATAR"); own("ATSH7E0");
+        for (String l : a.split("\r")) if (l.matches("62202F[0-9A-F]{2}.*")) { int b = Integer.parseInt(l.substring(6, 8), 16); if (b > 18 && b < 255) synchronized (this) { raw.put(Reading.OIL, Elm.hex(b - 18)); set(Reading.OIL, b - 58); } return true; }   // 0: not known yet. raw is what the standard value would be: °C + 40
+        return false;
     }
     private void ask() throws IOException, InterruptedException {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
         Reading r; synchronized (this) { boolean t = can.contains(Reading.TIMING.pid); Reading[] all = Arrays.stream(Reading.values()).filter(x -> x != Reading.TIMING && (x.pid < 0 || can.contains(x.pid)) && !(mmi && (x == Reading.BOOST || x == Reading.RPM))).toArray(Reading[]::new); round++; r = t && round % 2 == 0 ? Reading.TIMING : all[round / (t ? 2 : 1) % all.length]; }
+        if (r == Reading.OIL && dash) { if (now() - asked > 3000L) instruments(); return; }
         String a = own(r.question());
         if (r.pid >= 0) { if (Elm.bytes(a, r.pid, r.length) != null) quiet = 0; else if (++quiet >= 12) { quiet = 0; synchronized (this) { ready = false; car = Car.SILENT; forget(); } note("car silent: " + a); } }
         Thread.sleep(30);

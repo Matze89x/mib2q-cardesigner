@@ -74,6 +74,7 @@ public final class OwnGaugeItem extends MenuItemController implements Placeholde
             boolean on = menu.getTerminal() == null || terminal.getLayout().getRotationalDirection(e.getDirection()) == (AbstractWidget.framework.getLanguageMgr().isLeftToRightOrientation() ? 1 : 2);
             int to = Math.max(0, Math.min(pages - 1, page + (on ? n : -n))); if (to != page) { page = to; again(); }
         }
-        public void keyMoved(JoystickEvent e) { if (open()) e.consume(); }
+        /** pushed down, the knob opens the list of stations or tracks everywhere: here, too. The other directions would open the hidden menu's drawers */
+        public void keyMoved(JoystickEvent e) { if (open() && e.getDirection() != JoystickEvent.JOYSTICK_S) e.consume(); }
     }
 }

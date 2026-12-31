@@ -80,14 +80,26 @@ import Observation
         let p = try await own("ATDPN"), everybody = can; note("protocol \(p): " + first.replacingOccurrences(of: "\r", with: " | ")); can = []
         if let (engine, all) = p.hasSuffix("6") ? ("7E0", "7DF") : p.hasSuffix("7") ? ("DA10F1", "DB33F1") : nil { _ = try await own("ATSH" + engine); if try await !tells(0) { note("the engine does not answer to \(engine)"); _ = try await own("ATSH" + all); can = everybody } }
         for from in stride(from: 0, to: 0xE0, by: 0x20) { guard try await tells(from), can.contains(from + 0x20) else { break } }
+        dash = false; if !can.contains(Reading.oil.pid!) && p.hasSuffix("6") { dash = try await instruments(); note(dash ? "oil from the instruments" : "no oil from the instruments"); if dash { can.insert(Reading.oil.pid!) } }
         note("car can " + can.sorted().map(Elm.hex).joined(separator: " ")); ready = !can.isEmpty
+    }
+    /// Few engines tell the oil by the standard value, but Audi's instruments know it (seen with other programs in an A4 and an S3): one question that only reads, to their own address, and back to the engine
+    @ObservationIgnored private var dash = false
+    @ObservationIgnored private var asked = Date.distantPast
+    private func instruments() async throws -> Bool {
+        asked = Date(); _ = try await own("ATSH714"); _ = try await own("ATCRA77E"); let a = try await own("22202F"); _ = try await own("ATAR"); _ = try await own("ATSH7E0")
+        guard let l = a.split(separator: "\r").first(where: { $0.hasPrefix("62202F") && $0.count >= 8 }), let b = Int(l.dropFirst(6).prefix(2), radix: 16) else { return false }
+        if b > 18 && b < 255 { raw[.oil] = Elm.hex(b - 18); set(.oil, Double(b) - 58) }   // 0: not known yet. raw is what the standard value would be: °C + 40
+        return true
     }
     @ObservationIgnored private var round = 0
     @ObservationIgnored private var quiet = 0
     private func ask() async throws {
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
         let all = Reading.allCases.filter { $0 != .timing && ($0.pid.map(can.contains) ?? true) && !(mmi && ($0 == .boost || $0 == .rpm)) }; round += 1
-        let r = can.contains(0x0E) && round % 2 == 0 ? .timing : all[round / (can.contains(0x0E) ? 2 : 1) % all.count], a = try await own(r.question)
+        let r = can.contains(0x0E) && round % 2 == 0 ? .timing : all[round / (can.contains(0x0E) ? 2 : 1) % all.count]
+        if r == .oil && dash { if Date().timeIntervalSince(asked) > 3 { _ = try await instruments() }; return }
+        let a = try await own(r.question)
         if let p = r.pid { if Elm.bytes(a, pid: p, count: r.length) != nil { quiet = 0 } else { quiet += 1; if quiet >= 12 { quiet = 0; ready = false; car = .silent; forget(); note("car silent: " + a) } } }
         try await Task.sleep(for: .milliseconds(30))
     }
