@@ -172,6 +172,11 @@
       <span><span class="label"><span>OBD values in Performance</span><output>experiment</output></span>
       <span class="hint">One more page: intake air, coolant, oil, ignition timing and voltage. A car that does not tell its boost, like an A4, gets the boost pages too. Needs an ELM327 OBD adapter with Bluetooth LE (on Android classic Bluetooth too) and the app MMI, which is with the release on GitHub, on an iPhone or an Android phone in the MMI's Wi-Fi.</span></span></label>
 
+    <div class="field" id="shiftField" hidden><div class="label"><span>Shift lights in Performance</span><output id="shiftOut"></output></div>
+      <div class="seg" id="shift"><button data-v="off">Off</button><button data-v="diesel">Diesel</button><button data-v="petrol">Petrol</button></div>
+      <label id="shiftRow" hidden><input type="range" id="shiftAt" min="2500" max="8500" step="100" aria-label="Engine speed to shift at"></label>
+      <p class="hint">Lights along the top of every Performance page. They fill up with the engine speed and flash blue at the one you choose. Stay below your engine's red line.</p></div>
+
     <button id="reset" class="button quiet small">Reset to the defaults</button>
 
     <div class="package">

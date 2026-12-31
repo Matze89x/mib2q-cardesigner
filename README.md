@@ -61,7 +61,8 @@ as you drive.
 
 **Performance** (from v1.10 on). An entry in the main menu of the own designs with boost, power, torque, g-forces and the last 30 seconds as a
 curve. Turn the knob for the next page, press it to reset the highest values, and *BACK* or *MENU* closes it. It shows what your car reports: an S3 tells
-everything, an A4 no boost, power or torque, so it gets the g-forces with engine speed, gearbox oil and gear.
+everything, an A4 no boost, power or torque, so it gets the g-forces with engine speed, gearbox oil and gear. One more page shows range and fuel consumption if the instruments
+tell them, and *Shift lights* in the customizer adds a row of lights that flash at the engine speed you choose.
 
 ![The four Performance pages of an S3: a large boost gauge, four gauges at a glance, the g-forces around the car, and boost and torque of the last 30 seconds](docs/img/performance.jpg)
 

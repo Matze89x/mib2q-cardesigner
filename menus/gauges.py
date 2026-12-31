@@ -32,6 +32,9 @@ m, d = layer(24, 24); d.rounded_rectangle([10 * Q, 3 * Q, 14 * Q, 21 * Q], 2 * Q
 m, d = layer(376, 376); c = 188 * Q
 for r, v, w in ((185, 74, 2), (123.3, 40, 1.3), (61.7, 40, 1.3)): d.ellipse([c - r * Q, c - r * Q, c + r * Q, c + r * Q], outline=v, width=int(w * Q))
 d.line([3 * Q, c, 373 * Q, c], fill=34, width=Q + 1); d.line([c, 3 * Q, c, 373 * Q], fill=34, width=Q + 1); save('gauge_forces', small(m))
+# the shift lights: one that is lit, with its light round it, and one that is not
+m, d = layer(58, 37); d.rounded_rectangle([14 * Q, 14 * Q, 44 * Q - 1, 23 * Q - 1], 4.5 * Q, fill=255); core = small(m); save('gauge_lamp', ImageChops.lighter(core, core.filter(ImageFilter.GaussianBlur(5)).point(lambda v: min(255, int(v * .9)))))
+m, d = layer(30, 9); d.rounded_rectangle([0, 0, 30 * Q - 1, 9 * Q - 1], 4.5 * Q, fill=255); save('gauge_off', small(m))
 m, d = layer(24, 24); d.ellipse([2 * Q, 2 * Q, 22 * Q, 22 * Q], fill=255); save('gauge_ball', small(m))
 # the curve: a piece of line with soft edges, and the light below it
 m = Image.new('L', (8, 8))

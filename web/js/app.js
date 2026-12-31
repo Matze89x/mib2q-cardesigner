@@ -352,6 +352,8 @@ let design = Object.keys(DESIGNS)[0];             // the one in the picture, onl
 function typefaces(pack) {
   const files = unpackFiles(pack), f = new FontFace('Own menus', files['fonts.ttf']); document.fonts.add(f); return Promise.all([f.load(), gaugePictures(files)]);
 }
+/** where the shift lights start from; the slider below them takes any other speed */
+const SHIFT_AT = { diesel: 4200, petrol: 6200 }; let shiftKind = 'petrol';
 let gauge = -1;                                   // -1: the picture is the main menu, else which page of Performance
 /** Performance: only the page with the car on it needs the worker, for the car */
 function showGauges() {
@@ -360,7 +362,7 @@ function showGauges() {
   gaugeCanvas(); $('menusBox').dataset.of = key; return true;
 }
 function gaugeCanvas(car = null) {
-  const c = $('menusCanvas'); c.width = model.screen?.w || 1024; drawGauges(c.getContext('2d'), gauge, c.width, DESIGNS[design].letter, shine, car);
+  const c = $('menusCanvas'); c.width = model.screen?.w || 1024; drawGauges(c.getContext('2d'), gauge, c.width, DESIGNS[design].letter, shine, car, opts.shift);
 }
 let designing = null, designNext = false;        // the look that the worker draws the main menu for; has it changed since?
 /** the main menu in one of the designs. Drawn as for the card, which takes a second or two (in the car minutes: there only the package gets it) */
@@ -627,7 +629,8 @@ function syncControls() {
   const ready = floorHere(originals, model);
   if (car && !ready && !loading) opts.menus = 'off';
   $('menus').checked = opts.menus !== 'off'; $('menus').disabled = !ready;
-  $('obd').checked = !!opts.obd; $('obdField').hidden = opts.menus === 'off';
+  $('obd').checked = !!opts.obd; $('obdField').hidden = $('shiftField').hidden = opts.menus === 'off';
+  const kind = Object.keys(SHIFT_AT).find((k) => SHIFT_AT[k] === opts.shift); markSeg('shift', opts.shift ? kind || shiftKind : 'off'); $('shiftRow').hidden = !opts.shift; $('shiftAt').value = opts.shift || SHIFT_AT.petrol; $('shiftOut').textContent = opts.shift ? `${opts.shift} rpm` : 'off';
   $('menusHint').textContent = !ready ? `Needs ${MENU.name}.png: backup mode copies it to a4carmenu_backup/. Add it above.`
     : 'Twelve designs with your car in them, for main menu, settings, drive select, radio and media. Choose one in the MMI: MENU, MMI settings, Design. It stays when you install another look.'
       + (opts.menus === 'off' ? '' : (model.screen ? ' Only for the firmwares MHI2_ER_AU37x_P5089 (MU1326) and MHI2_US_AU37X_K5512 (MU1484). They have been tried in a real S3 Sportback with MU1326.' : ' They have been tried in a real A4 Avant.') + ' Make the rescue card of this version first: older ones do not know these menus.');
@@ -672,6 +675,8 @@ function controls() {
   $('boot').onclick = (e) => { if (e.target.dataset.v && !e.target.disabled) { opts.boot = e.target.dataset.v; saveOpts(); syncControls(); showBoot(opts, true); } };
   $('menus').onchange = (e) => { opts.menus = e.target.checked ? DEFAULT_DESIGN : 'off'; saveOpts(); syncControls(); showMenus(); };
   $('obd').onchange = (e) => { opts.obd = e.target.checked; saveOpts(); syncControls(); };
+  $('shift').onclick = (e) => { const v = e.target.dataset.v; if (!v) return; shiftKind = v; opts.shift = SHIFT_AT[v] || 0; saveOpts(); syncControls(); showMenus(); };
+  $('shiftAt').oninput = (e) => { opts.shift = +e.target.value; saveOpts(); syncControls(); }; $('shiftAt').onchange = () => showMenus();
   $('menusGauges').onclick = () => { gauge = gauge < 0 ? 0 : -1; showMenus(); };
   $('menusPage').onclick = () => { gauge = (gauge + 1) % GAUGE_PAGES.length; showMenus(); };
   $('menusNext').onclick = () => { const all = Object.keys(DESIGNS); design = all[(all.indexOf(design) + 1) % all.length]; showMenus(); };
@@ -752,7 +757,7 @@ function summary(m, o) {
   return [m.label, `paint ${o.paint}`, `gloss ${o.gloss}`, `reflections ${o.shine ?? startShine(o.paint)}`, o.blackOptic ? 'black optic' : 'chrome trim',
     ...(o.mirrors === 'body' ? [] : [`mirror caps ${o.mirrors === 'own' ? o.mirrorColour : MIRRORS[o.mirrors]}`]),
     `${OWN[o.wheels] || RIMS[o.wheels]?.label || (o.wheels === 'a4' ? 'stock' : o.wheels.toUpperCase())} rims, ${rimSize(o, m.rims)} inch`, ...(o.rimColour === 'stock' ? [] : [`rim colour ${o.rimColour === 'own' ? o.rimOwn : RIM_COLOURS[o.rimColour].label.toLowerCase()}`]), ...(o.bumpers === 'a4' ? [] : [`${bumperName(m, o.bumpers)} bumpers`]), ...(o.reflectors ? [] : ['no rear reflectors']), ...(o.glassRoof ? ['panoramic roof'] : []),
-    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [o.obd ? 'own menus with OBD values' : 'own menus'] : [])].join(', ');
+    `${o.lowerCm} cm lower`, `windows ${o.windowTint}`, ...(BOOT[o.boot] ? [`boot animation ${m.bootLabels?.[o.boot] || BOOT[o.boot].label}`] : []), ...(DESIGNS[o.menus] ? [(o.obd ? 'own menus with OBD values' : 'own menus') + (o.shift ? `, shift lights ${o.shift} rpm` : '')] : [])].join(', ');
 }
 
 /** the MMI has its order and stops answering: nothing more to do here */
@@ -835,7 +840,7 @@ async function build() {
     const got = await makeParts({ files: screens, designs, first: worker, more: () => helper(m, o), count, kept, order: (name) => ({ task: { car: m.id, opts: o, name } }),
       news({ log: text, began, ended }) { if (text) say('  ' + text); if (began) pace.began(began); if (ended) pace.finished(ended); } });
     const built = Object.fromEntries(Object.entries(m.fileOf).filter(([f]) => got[f]).map(([f, n]) => [n, got[f]])), boot = got.boot || null, menu = got.background || null;
-    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w, test: isBeta(await pageVersion()), obd: o.obd }) : null, sum = async (b) => (b ? checksum(b) : '');
+    const own = designs.length ? await packed({ parts: [...LETTERS, PAGES].map((l) => got[l]), design: o.menus, screen: m.screen?.w, test: isBeta(await pageVersion()), obd: o.obd, shift: o.shift }) : null, sum = async (b) => (b ? checksum(b) : '');
     const shas = {};
     for (const n of Object.keys(built)) shas[n] = await sum(built[n]);
     const bootSha = await sum(boot), menuSha = await sum(menu), ownSha = await sum(own);

@@ -55,10 +55,12 @@ final class OwnGaugePage {
     }
     /** a number and its unit behind it; so many places. It is written anew ten times a second at most, else nobody can read it */
     private final class Number implements Part {
-        private final IWrappedNode3D in; private final float x, y; private final int size, side, places; private final String unit; private IWrappedNode3DText n, u; private String now; private float uw; private long next;
+        private final IWrappedNode3D in; private final float x, y; private final int size, side, places; private String unit; private IWrappedNode3DText n, u; private String now; private float uw; private long next;
         Number(IWrappedNode3D in, float x, float y, int size, int side, int places, String unit) { this.in = in; this.x = x; this.y = y; this.size = size; this.side = side; this.places = places; this.unit = unit; later(this, 1); }
         public void make() { set("0"); next = 0L; }
         boolean set(float v) { return set(text(v, places)); }
+        /** what is used by the hour while the car stands comes by the distance while it drives */
+        void unit(String s) { if (s.equals(unit) || unit == null) return; unit = s; now = null; next = 0L; if (u == null) return; IWrappedFont g = OwnFont.of(Math.max(17, size * 2 / 5), s, like); OwnFont.set(u, s, g); uw = OwnFont.width(m, s, g) + 7f; }
         boolean set(String s) {
             long t = System.currentTimeMillis(); if (s.equals(now) || t < next && next - t <= 100L) return false; next = t + 100L; now = s; IWrappedFont f = OwnFont.of(size, null, like);
             if (n == null) { n = OwnFont.text(m, in, "own_gauge_n", s, f, 6); if (n == null) throw new IllegalStateException("no number"); nodes.add(n); n.setColor(EALManager.createColorCode(WHITE));
@@ -193,7 +195,7 @@ final class OwnGaugePage {
 
     // ---- the pages
     private abstract class Sheet { IWrappedNode3D in; final List tinted = new ArrayList(), todo = new ArrayList(); private float seen = -1f, there; abstract void make(); abstract boolean draw(float ease, float dt); }
-    private float ring(int what) { if (what >= OwnGauges.INTAKE) return OwnGauges.most(what) > 60f ? 100f : 60f; // the ends of the dials: round numbers above what the engine can do and what was seen. Its torque no car has told so far: worked out of the power, so an S3 (228 kW) starts with 500 Nm
+    private float ring(int what) { if (what == OwnGauges.RANGE) { float v = OwnGauges.most(what); return v <= 400f ? 400f : v <= 600f ? 600f : v <= 800f ? 800f : v <= 1000f ? 1000f : v <= 1200f ? 1200f : 1600f; } if (what >= OwnGauges.USE) return OwnGauges.end(what); if (what >= OwnGauges.INTAKE) return OwnGauges.most(what) > 60f ? 100f : 60f; // the ends of the dials: round numbers above what the engine can do and what was seen. Its torque no car has told so far: worked out of the power, so an S3 (228 kW) starts with 500 Nm
         float v = what == OwnGauges.BOOST ? Math.max(OwnGauges.fullBoost(), OwnGauges.most(what)) : what == OwnGauges.POWER ? Math.max(OwnGauges.fullPower(), OwnGauges.most(what)) * power() : what == OwnGauges.TORQUE ? Math.max(OwnGauges.fullPower() * 1.8f, OwnGauges.most(what)) : OwnGauges.most(what); float[] ends = what == OwnGauges.BOOST ? BARS : what == OwnGauges.RPM ? SPEEDS : MANY; for (int i = 0; i < ends.length; i++) if (v <= ends[i]) return ends[i]; return ends[ends.length - 1];
     }
     /** the curve's end for the boost, with -1 at the bottom: so that its lines lie at round numbers, one of them at 0 */
@@ -201,25 +203,25 @@ final class OwnGaugePage {
     private static final float[] BARS = { 1f, 2f, 3f, 4f }, SPEEDS = { 6000f, 8000f, 10000f }, MANY = { 200f, 300f, 400f, 500f, 600f, 800f, 1000f, 1200f };
     private final class Big extends Sheet {
         private Ring ring; private Value[] v; private Gear gear;
-        void make() { ring = new Ring(this, WIDE / 2f, 205f, 172f, OwnGauges.BOOST, 1f, 2, word("Ladedruck", "Boost"), "bar"); v = new Value[] { weak ? coolant(this, 52f) : power(this, LEFT, 52f), weak ? oil(this, 212f) : torque(this, LEFT, 212f), speed(this, RIGHT, 52f, 1) }; gear = new Gear(this, RIGHT, 212f, 1); }
+        void make() { ring = new Ring(this, WIDE / 2f, below(205f), less(172f), OwnGauges.BOOST, 1f, 2, word("Ladedruck", "Boost"), "bar"); v = new Value[] { weak ? coolant(this, 52f) : power(this, LEFT, 52f), weak ? oil(this, 212f) : torque(this, LEFT, 212f), speed(this, RIGHT, 52f, 1) }; gear = new Gear(this, RIGHT, 212f, 1); }
         boolean draw(float ease, float dt) { boolean c = ring.draw(ring(OwnGauges.BOOST), ease) | gear.draw(); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c; }
     }
     private Value coolant(Sheet s, float y) { return new Value(s, OwnGauges.COOLANT, word("K\u00fchlmittel", "Coolant"), "\u00b0C", 1f, 0, 130f, LEFT, y, -1, true); }
     private Value oil(Sheet s, float y) { return new Value(s, OwnGauges.ENGINE_OIL, word("Motor\u00f6l", "Engine oil"), "\u00b0C", 1f, 0, 150f, LEFT, y, -1, true); }
-    private Value gearbox(Sheet s, float x, float y, float full) { return new Value(s, OwnGauges.GEARBOX_OIL, word("Getriebe\u00f6l", "Gearbox oil"), "\u00b0C", 1f, 0, full, x, y, -1, false); }
+    private Value gearbox(Sheet s, float x, float y, float full) { return new Value(s, OwnGauges.GEARBOX_OIL, word("Getriebe\u00f6l", "Gearbox oil"), "\u00b0C", 1f, 0, full, x, y, x < WIDE / 2f || full == 0f ? -1 : 1, false); }
     private Value power(Sheet s, float x, float y) { return new Value(s, OwnGauges.POWER, word("Leistung", "Power"), german ? "PS" : "hp", power(), 0, -1f, x, y, -1, true); }
     private Value torque(Sheet s, float x, float y) { return new Value(s, OwnGauges.TORQUE, word("Drehmoment", "Torque"), "Nm", 1f, 0, -1f, x, y, -1, true); }
     private Value speed(Sheet s, float x, float y, int side) { return new Value(s, OwnGauges.RPM, word("Drehzahl", "Engine speed"), word("/min", "rpm"), 1f, 0, -1f, x, y, side, true); }
     private final class Four extends Sheet {
         private Ring a, b, c; private Forces f;
-        void make() { float x = OwnScreen.of(300f, 236f), y = WIDE - x; a = new Ring(this, x, 112f, 92f, OwnGauges.BOOST, 1f, 2, word("Ladedruck", "Boost"), "bar"); b = new Ring(this, y, 112f, 92f, OwnGauges.POWER, power(), 0, word("Leistung", "Power"), german ? "PS" : "hp"); c = new Ring(this, x, 318f, 92f, OwnGauges.TORQUE, 1f, 0, word("Drehmoment", "Torque"), "Nm");
+        void make() { float x = OwnScreen.of(300f, 236f), y = WIDE - x; a = new Ring(this, x, below(112f), less(92f), OwnGauges.BOOST, 1f, 2, word("Ladedruck", "Boost"), "bar"); b = new Ring(this, y, below(112f), less(92f), OwnGauges.POWER, power(), 0, word("Leistung", "Power"), german ? "PS" : "hp"); c = new Ring(this, x, 318f, 92f, OwnGauges.TORQUE, 1f, 0, word("Drehmoment", "Torque"), "Nm");
             f = new Forces(this, y, 318f, 78f, false); }
         boolean draw(float ease, float dt) { return a.draw(ring(OwnGauges.BOOST), ease) | b.draw(ring(OwnGauges.POWER), ease) | c.draw(ring(OwnGauges.TORQUE), ease) | f.draw(ease, dt); }
     }
     private final class Round extends Sheet {
         private Forces f; private Value[] v; private Gear gear;
         void make() {
-            f = new Forces(this, WIDE / 2f, 212f, 168f, true); gear = new Gear(this, RIGHT, 212f, 1); Value g = new Value(this, OwnGauges.FORCE, word("g-Kraft", "G-force"), "g", 1f, 2, 0f, RIGHT, 52f, 1, true);
+            f = new Forces(this, WIDE / 2f, below(212f), less(168f), true); gear = new Gear(this, RIGHT, 212f, 1); Value g = new Value(this, OwnGauges.FORCE, word("g-Kraft", "G-force"), "g", 1f, 2, 0f, RIGHT, 52f, 1, true);
             v = boost ? new Value[] { g, new Value(this, OwnGauges.BOOST, word("Ladedruck", "Boost"), "bar", 1f, 2, -1f, LEFT, 52f, -1, true), weak ? gearbox(this, LEFT, 212f, 130f) : power(this, LEFT, 212f) } : new Value[] { g, speed(this, LEFT, 52f, -1), gearbox(this, LEFT, 212f, 130f) };
         }
         boolean draw(float ease, float dt) { boolean c = f.draw(ease, dt) | gear.draw(); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c; }
@@ -228,7 +230,7 @@ final class OwnGaugePage {
     private final class Engine extends Sheet {
         private Ring ring; private Value[] v; private Words how;
         void make() {
-            ring = new Ring(this, WIDE / 2f, 205f, 172f, OwnGauges.INTAKE, 1f, 0, word("Ansaugluft", "Intake air"), "\u00b0C");
+            ring = new Ring(this, WIDE / 2f, below(205f), less(172f), OwnGauges.INTAKE, 1f, 0, word("Ansaugluft", "Intake air"), "\u00b0C");
             v = new Value[] { coolant(this, 52f), oil(this, 212f),
                 air ? new Value(this, OwnGauges.CHARGE_AIR, word("Ladeluft", "Charge air"), "\u00b0C", 1f, 0, 0f, RIGHT, 52f, 1, false) : new Value(this, OwnGauges.TIMING, word("Z\u00fcndwinkel", "Ignition timing"), "\u00b0", 1f, 1, 0f, RIGHT, 52f, 1, false), new Value(this, OwnGauges.VOLTS, word("Bordspannung", "Voltage"), "V", 1f, 1, 0f, RIGHT, 212f, 1, false) };
             how = new Words(in, LEFT, 433f, 15, -1, DIM, " ");
@@ -237,6 +239,30 @@ final class OwnGaugePage {
             int s = OwnObd.state(); boolean c = how.set(s == OwnObd.ON ? " " : s == OwnObd.NO_CAR ? word("OBD: Auto antwortet nicht", "OBD: the car does not answer") : word("Kein OBD-Adapter gefunden", "No OBD adapter found")) | ring.draw(ring(OwnGauges.INTAKE), ease); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c;
         }
     }
+    /** how far the fuel goes, and what is used of it; the instruments tell it */
+    private final class Trip extends Sheet {
+        private Ring ring; private Value[] v; private Value use, mean; private Gear gear;
+        void make() {
+            ring = new Ring(this, WIDE / 2f, below(205f), less(172f), OwnGauges.RANGE, 1f, 0, word("Reichweite", "Range"), OwnGauges.unit(OwnGauges.RANGE)); use = new Value(this, OwnGauges.USE, word("Verbrauch", "Consumption"), OwnGauges.unit(OwnGauges.USE), 1f, 1, -1f, LEFT, 52f, -1, false); mean = new Value(this, OwnGauges.AVERAGE, word("Durchschnitt", "Average"), OwnGauges.unit(OwnGauges.AVERAGE), 1f, 1, -1f, LEFT, 212f, -1, false);
+            if (OwnObd.there()) v = new Value[] { use, mean, new Value(this, OwnGauges.ENGINE_OIL, word("Motor\u00f6l", "Engine oil"), "\u00b0C", 1f, 0, 150f, RIGHT, 52f, 1, true), gearbox(this, RIGHT, 212f, 130f) }; else { v = new Value[] { use, mean, gearbox(this, RIGHT, 52f, 130f) }; gear = new Gear(this, RIGHT, 212f, 1); }
+        }
+        boolean draw(float ease, float dt) { use.number.unit(OwnGauges.unit(OwnGauges.USE)); mean.number.unit(OwnGauges.unit(OwnGauges.AVERAGE)); boolean c = ring.draw(ring(OwnGauges.RANGE), ease); if (gear != null) c |= gear.draw(); for (int i = 0; i < v.length; i++) c |= v[i].draw(); return c; }
+    }
+    /** Lights along the upper edge of every page: more and more of them towards the speed to shift at, there all of them flash in blue. A few are made with each picture */
+    private final class Shift {
+        private static final int N = 12; private static final float W = 30f, STEP = 38f, FROM = .6f; private static final int GREEN = 0xff35d06a, AMBER = 0xffffb020, RED = 0xffff2038, BLUE = 0xff4aa3ff;
+        private final IWrappedNode3DImage[] off = new IWrappedNode3DImage[N], on = new IWrappedNode3DImage[N]; private final int at; private int made, lit = -1; Shift(int at) { this.at = at; }
+        boolean draw() {
+            if (made < N) { float x = WIDE / 2f - ((N - 1) * STEP + W) / 2f + made * STEP; off[made] = image(root, "gauge_off.png", 8, 0xff1c1f24); off[made].setPosition(x, 9f, 0f); on[made] = image(root, "gauge_lamp.png", 8, color(made)); on[made].setPosition(x - 14f, -5f, 0f); on[made].setVisible(false); if (++made < N) return true; lit = 0; }
+            float v = OwnGauges.now(OwnGauges.RPM) / at; int n = v >= 1f ? System.currentTimeMillis() % 200L < 120L ? N + 1 : 0 : Math.max(0, Math.min(N, (int) Math.ceil((v - FROM) / (1f - FROM) * N))); if (n == lit) return false; boolean blue = n > N, before = lit > N; lit = n;
+            for (int i = 0; i < N; i++) { if (blue != before) tint(on[i], blue ? BLUE : color(i)); on[i].setVisible(i < n); } return true;
+        }
+        private int color(int i) { return i < 6 ? GREEN : i < 10 ? AMBER : RED; }
+    }
+    private Shift shift;
+    /** with the shift lights on, what reaches up to the edge makes room for them: its middle further down and a little smaller */
+    private static float below(float y) { return OwnGauges.shift() > 0 ? y + 11f : y; }
+    private static float less(float r) { return OwnGauges.shift() > 0 ? r * .955f : r; }
     private final class Past extends Sheet {
         private final boolean strong = boost && !weak;
         private Curve curve; private Number a, b; private Value[] v; private Gear gear;
@@ -252,16 +278,18 @@ final class OwnGaugePage {
     }
 
     /** what the pages show depends on what the car and the adapter tell; when that turns out, they are made anew */
-    private static int kind() { return !OwnGauges.boost() ? OwnObd.chargeAir() ? 4 : 0 : 1 | (OwnGauges.weak() ? 2 : 0) | (OwnObd.chargeAir() ? 4 : 0); }
+    private static int kind() { return (OwnGauges.trip() ? 8 : 0) | engine(); }
+    private static int engine() { return !OwnGauges.boost() ? OwnObd.chargeAir() ? 4 : 0 : 1 | (OwnGauges.weak() ? 2 : 0) | (OwnObd.chargeAir() ? 4 : 0); }
     private int kind; private boolean weak, air;
     private void make() {
         clear(); kind = kind(); boost = (kind & 1) != 0; weak = (kind & 2) != 0; air = (kind & 4) != 0; IWrappedNode3DImage black = image(root, "white.png", 0, 0xff000000); OwnPage.size(black, WIDE, 480f);
-        sheets = weak ? new Sheet[] { new Big(), new Round(), new Past() } : boost ? new Sheet[] { new Big(), new Four(), new Round(), new Past() } : new Sheet[] { new Round(), new Past() }; if (OwnObd.there()) { Sheet[] s = new Sheet[sheets.length + 1]; int n = sheets.length - 1; System.arraycopy(sheets, 0, s, 0, n); s[n] = new Engine(); s[n + 1] = sheets[n]; sheets = s; } // the curve stays the last
+        sheets = weak ? new Sheet[] { new Big(), new Round(), new Past() } : boost ? new Sheet[] { new Big(), new Four(), new Round(), new Past() } : new Sheet[] { new Round(), new Past() }; if (OwnObd.there()) { Sheet[] s = new Sheet[sheets.length + 1]; int n = sheets.length - 1; System.arraycopy(sheets, 0, s, 0, n); s[n] = new Engine(); s[n + 1] = sheets[n]; sheets = s; }
+        if ((kind & 8) != 0) { Sheet[] s = new Sheet[sheets.length + 1]; int n = sheets.length - 1; System.arraycopy(sheets, 0, s, 0, n); s[n] = new Trip(); s[n + 1] = sheets[n]; sheets = s; } // the curve stays the last
         item.pages = sheets.length; if (item.page() >= sheets.length) item.page(0);
         dots = new IWrappedNode3DImage[sheets.length]; for (int i = 0; i < dots.length; i++) { dots[i] = image(root, "gauge_ball.png", 9, 0xffffffff); dots[i].setScale(.34f, .34f, 1f); dots[i].setPosition(WIDE / 2f + (i - (dots.length - 1) / 2f) * 20f - 4f, 427f, 0f); }
-        at = item.page(); OwnTheme.say("gauges made, boost " + boost);
+        shift = OwnGauges.shift() > 0 ? new Shift(OwnGauges.shift()) : null; at = item.page(); OwnTheme.say("gauges made, boost " + boost + ", trip " + ((kind & 8) != 0) + ", shift " + OwnGauges.shift());
     }
-    private void clear() { if (lamps != null) lamps.drop(); lamps = null; car = null; hint = null; for (int i = nodes.size() - 1; i >= 0; i--) { Object n = nodes.get(i); if (n instanceof IWrappedNode3DImage) m.destroy((IWrappedNode3DImage) n); else if (n instanceof IWrappedNode3DText) m.destroy((IWrappedNode3DText) n); else m.destroy((IWrappedNode3D) n); } nodes.clear(); lent.clear(); sheets = new Sheet[0]; }
+    private void clear() { if (lamps != null) lamps.drop(); lamps = null; car = null; hint = null; shift = null; for (int i = nodes.size() - 1; i >= 0; i--) { Object n = nodes.get(i); if (n instanceof IWrappedNode3DImage) m.destroy((IWrappedNode3DImage) n); else if (n instanceof IWrappedNode3DText) m.destroy((IWrappedNode3DText) n); else m.destroy((IWrappedNode3D) n); } nodes.clear(); lent.clear(); sheets = new Sheet[0]; }
 
     /** how much of it is seen, 0..1: the menu below goes as it comes */
     float seen() { return in; }
@@ -294,6 +322,7 @@ final class OwnGaugePage {
             if (s.seen != seen || comes) { s.seen = seen; s.in.setVisible(on && whole); s.in.setOpacity(seen * s.there); s.in.setPosition(d * WIDE * .5f, 0f, 0f); c = true; } if (on && whole) c |= s.draw(ease, dt); if (on && !whole) busy = true;
         }
         if (at == want && in == to && in == 1f && !busy) ahead();
+        if (shift != null && item.open()) c |= shift.draw();
         for (int i = 0; i < dots.length; i++) dots[i].setOpacity(.22f + .7f * Math.max(0f, 1f - Math.abs(i - at)));
         if (forgot != item.forgot()) { forgot = item.forgot(); hinted = 0f; }
         if (hinted > 0f) { if (hint == null) hint = new Words(root, RIGHT, 433f, 15, 1, DIM, word("Dr\u00fccken: max. zur\u00fccksetzen", "Press: reset max")); hinted -= dt; hint.n.setOpacity(Math.min(1f, hinted / 500f)); hint.n.setVisible(hinted > 0f); c = true; } else if (hint != null) hint.n.setVisible(false);

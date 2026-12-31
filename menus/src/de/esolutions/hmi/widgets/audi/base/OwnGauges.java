@@ -1,4 +1,5 @@
 package de.esolutions.hmi.widgets.audi.base;
+import java.io.*;
 import java.lang.reflect.*;
 import org.dsi.ifc.base.*;
 import org.dsi.ifc.carkombi.*;
@@ -11,7 +12,7 @@ public final class OwnGauges {
     private static final String[] NAMES = { "rpm", "boost%", "boostabs", "power", "torque", "along", "across", "pedal", "powermeter", "gear", "gearboxoil", "oil", "coolant" };
     private static final int GEAR = 9, GEARBOX = 10, OIL = 11, WATER = 12, EVERY = 5000;
     private static final float[] lo = new float[NAMES.length], hi = new float[NAMES.length], now = new float[NAMES.length]; private static final boolean[] has = new boolean[NAMES.length];
-    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, /* from an OBD adapter (OwnObd), not a number while they are not known */ INTAKE = 10, COOLANT = 11, ENGINE_OIL = 12, TIMING = 13, VOLTS = 14, CHARGE_AIR = 15, VALUES = 16;
+    /** places in now() and most() */ public static final int RPM = 0, BOOST = 1, POWER = 2, TORQUE = 3, ALONG = 4, ACROSS = 5, PEDAL = 6, GEARBOX_OIL = 7, IN_GEAR = 8, FORCE = 9, /* from an OBD adapter (OwnObd), not a number while they are not known */ INTAKE = 10, COOLANT = 11, ENGINE_OIL = 12, TIMING = 13, VOLTS = 14, CHARGE_AIR = 15, /* from the instruments, in the units chosen in the car; not a number while not known */ USE = 16, AVERAGE = 17, RANGE = 18, VALUES = 19;
     /** the curve: a value every EACH ms, the last KEEP of them */ public static final int EACH = 500, KEEP = 62; private static final float G = 9.81f;
     private static final float[] value = new float[VALUES], most = new float[VALUES]; private static final float[][] curve = new float[VALUES][KEEP]; private static int kept; private static long last, came; private static boolean boost; private static float fullBoost, fullPower;
     private static int n, state; private static long next; private static String before = "";
@@ -30,7 +31,7 @@ public final class OwnGauges {
     public static synchronized boolean weak() { return lent[BOOST] && !own[BOOST] && !own[TORQUE] && !lent[TORQUE]; }
     /** what of the car itself is 0 all the time leaves the adapter's value alone */
     private static void car(int i, float x, boolean tells) { if (tells) own[i] = true; if (own[i] || !lent[i]) set(i, x); }
-    private static float fresh(int i) { return i != RPM && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
+    private static float fresh(int i) { return i != RPM && i < USE && Math.abs(System.currentTimeMillis() - heard[i]) > 5000L ? Float.NaN : value[i]; }
 
     /** from now on the values are wanted */
     public static void open() { OwnLights.gauges(); }
@@ -86,13 +87,36 @@ public final class OwnGauges {
     static void most(SemiStaticVehicleData v, int ok) { if (v != null && ok == 1) synchronized (OwnGauges.class) { fullBoost = Math.max(0f, v.maxChargingAirPressure - 1f); fullPower = v.maxOutputPower; if (fullBoost > 0f) boost = true; } OwnLights.engine("engine most " + ok + (v == null ? " none" : " boost " + v.maxChargingAirPressure + " power " + v.maxOutputPower + " torque " + v.maxTorque + " size " + v.engineDisplacement)); }
     private static String s(CarViewOption o) { return o == null ? "-" : o.state + "/" + o.reason; }
 
-    /** the instruments' temperatures. Their listener has more than a hundred methods, two of them matter */
-    static final int[] KOMBI = { 63, 64 }; static final String KOMBI_NAME = "org.dsi.ifc.carkombi.DSICarKombi";
+    /** the engine speed at which the shift lights say so, chosen in the customizer (shift.txt); 0: no lights */
+    private static int shift = -1;
+    public static synchronized int shift() {
+        if (shift >= 0) return shift; shift = 0; File f = new File(OwnTheme.DIR + "shift.txt"); if (!f.exists()) return 0; BufferedReader r = null;
+        try { r = new BufferedReader(new FileReader(f)); int n = Integer.parseInt(String.valueOf(r.readLine()).trim()); if (n >= 2000 && n <= 9500) shift = n; } catch (Throwable t) { OwnTheme.say("shift.txt: " + t); } finally { if (r != null) try { r.close(); } catch (IOException e) { } } return shift;
+    }
+
+    /** Fuel and range. They come only when they change, so they do not get old. The unit of what is used can change while driving: by the hour while the car stands */
+    private static final int KM = 0, MILES = 1, PER_100 = 0, KM_L = 1, PER_HOUR = 2, MPG_UK = 3, MPG_US = 4; private static final int[] unit = new int[VALUES]; private static boolean trip; private static final int[] was = { -1, -1, -1 };
+    /** has the car told any of them? */
+    public static synchronized boolean trip() { return trip; }
+    public static synchronized String unit(int i) { int u = unit[i]; return i == RANGE ? u == MILES ? "mi" : "km" : u == KM_L ? "km/l" : u == PER_HOUR ? "l/h" : u == MPG_UK || u == MPG_US ? "mpg" : "l/100"; }
+    /** the end of its bar */
+    public static synchronized float end(int i) { int u = unit[i]; return u == KM_L ? 30f : u == PER_HOUR ? 10f : u == MPG_UK || u == MPG_US ? 80f : 20f; }
+    static synchronized void trip(int i, int state, float x, int u) {
+        boolean ok = state == 1 && x >= 0f && x < 5000f && (i == RANGE ? u == KM || u == MILES : u >= PER_100 && u <= MPG_US); int k = i - USE, now = state * 100 + u; if (was[k] != now) { was[k] = now; OwnLights.engine("engine " + (i == USE ? "use" : i == AVERAGE ? "average" : "range") + " state " + state + " unit " + u + " " + text(x)); }
+        value[i] = ok ? x : Float.NaN; if (ok) { trip = true; if (unit[i] != u || !(x <= most[i])) most[i] = x; unit[i] = u; }
+    }
+
+    /** the instruments: fuel, range and temperatures. Their listener has more than a hundred methods, five of them matter */
+    static final int[] KOMBI = { 6, 8, 11, 63, 64 }; static final String KOMBI_NAME = "org.dsi.ifc.carkombi.DSICarKombi";
     static DSIListener kombi() {
         return (DSIListener) Proxy.newProxyInstance(DSICarKombiListener.class.getClassLoader(), new Class[] { DSICarKombiListener.class }, new InvocationHandler() {
             public Object invoke(Object me, Method m, Object[] a) {
                 String w = m.getName(); if (w.equals("equals")) return me == a[0] ? Boolean.TRUE : Boolean.FALSE; if (w.equals("hashCode")) return new Integer(System.identityHashCode(me)); if (w.equals("toString")) return "OwnGauges";
-                try { int i = w.equals("updateBCOilTemperatureValue") ? OIL : w.equals("updateBCCoolantTemperature") ? WATER : -1;
+                try {
+                    if (w.equals("updateBCCurrentRange1")) { CarBCCurrentRange r = (CarBCCurrentRange) a[0]; if (r != null) trip(RANGE, r.state, r.currentRangeValue, r.currentRangeUnit); return null; }
+                    if (w.equals("updateBCCurrentConsumption1") || w.equals("updateBCShortTermAverageConsumption1")) { CarBCConsumption c = (CarBCConsumption) a[0]; if (c != null) trip(w.equals("updateBCCurrentConsumption1") ? USE : AVERAGE, c.state, c.consumptionValue, c.consumptionUnit); return null; }
+                    if (w.equals("asyncException")) { OwnLights.engine("engine instruments: error " + a[0] + " " + a[1] + " " + a[2]); return null; }
+                    int i = w.equals("updateBCOilTemperatureValue") ? OIL : w.equals("updateBCCoolantTemperature") ? WATER : -1;
                     if (i >= 0) { CarBCTemperature t = (CarBCTemperature) a[0]; if (t != null) synchronized (OwnGauges.class) { if (!has[i]) OwnLights.engine("engine " + NAMES[i] + " comes, " + a[1] + " " + t); put(i, t.temperatureValue); } } }
                 catch (Throwable t) { OwnTheme.say("gauges: " + t); } return null;
             }

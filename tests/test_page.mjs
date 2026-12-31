@@ -133,14 +133,14 @@ async function page() {
   await p.click('#build'); await built(); info = await p.text('zipInfo');
   check('own menus in the package', /, own menus/.test(info) && /[0-9a-f]{64}  own_menus.pack/.test(await p.text('log')), info || await p.text('log'));
   const inside = await p.evaluate(async () => { const { unzipSync } = await import('./vendor/fflate.js'), all = unzipSync(new Uint8Array(await (await fetch(document.getElementById('download').href)).arrayBuffer())); return new TextDecoder('latin1').decode(all[Object.keys(all).find((n) => n.endsWith('own_menus.pack'))]).split('\n\n')[0]; });
-  check('a finished version does not keep what the lamps say', /^own\.txt \d+$/m.test(inside) && !inside.includes('record.txt') && !inside.includes('obd.txt'), inside.slice(0, 300));
+  check('a finished version does not keep what the lamps say', /^own\.txt \d+$/m.test(inside) && !inside.includes('record.txt') && !inside.includes('obd.txt') && !inside.includes('shift.txt'), inside.slice(0, 300));
   await p.select('#model', 'AU373'); await p.ready(); await drawn(); check('the A3: a menu in its width', await p.$eval('#menusCanvas', (c) => c.width) === 800);
   if (process.env.SHOTS) for (let k = 0; k < 12; k++) { writeFileSync(`${process.env.SHOTS}/a3_${k}.png`, Buffer.from((await p.$eval('#menusCanvas', (c) => c.toDataURL())).split(',')[1], 'base64')); await p.tap('#menusNext'); await drawn(); }
   await p.select('#model', 'AU492'); await p.ready(); await drawn();
   // the pages of gauges in place of the main menu, and back
-  const gauges = {}, shown = (i) => p.waitForFunction((k) => new RegExp(`^Performance: .*\\(${k} of 4\\)$`).test(document.getElementById('menusCaption').textContent), {}, i + 1), canvas = () => p.$eval('#menusCanvas', (c) => c.toDataURL()), menu = await canvas();
-  await p.tap('#menusGauges'); for (let i = 0; i < 4; i++) { await shown(i); gauges[i] = await canvas(); await p.tap('#menusPage'); }
-  check('four pages of gauges, each another picture', new Set([menu, ...Object.values(gauges)]).size === 5); await shown(0);
+  const gauges = {}, shown = (i) => p.waitForFunction((k) => new RegExp(`^Performance: .*\\(${k} of 5\\)$`).test(document.getElementById('menusCaption').textContent), {}, i + 1), canvas = () => p.$eval('#menusCanvas', (c) => c.toDataURL()), menu = await canvas();
+  await p.tap('#menusGauges'); for (let i = 0; i < 5; i++) { await shown(i); gauges[i] = await canvas(); await p.tap('#menusPage'); }
+  check('five pages of gauges, each another picture', new Set([menu, ...Object.values(gauges)]).size === 6); await shown(0);
   await p.select('#model', 'AU373'); await p.ready(); await p.waitForFunction(() => document.getElementById('menusCanvas').width === 800); check('the gauges in the A3\'s width, still the first page', /^Performance: Boost/.test(await p.text('menusCaption')));
   await p.select('#model', 'AU492'); await p.ready(); await p.tap('#menusGauges'); await drawn(); check('and back in the main menu', await canvas() === menu);
   await p.tap('#menus'); check('no own menus: no picture', await p.$eval('#menusBox', (e) => e.hidden));
@@ -324,7 +324,7 @@ async function car() {
   await p.waitForFunction(() => window.a4); await p.select('#model', 'AU276'); await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('nothing half copied is left', !readdirSync(dirs.backup).some((f) => f.endsWith('.new')), readdirSync(dirs.backup).join());
   await p.tap('#otherRims [data-v=rQ7]'); await p.waitForFunction(() => /Q7 on your car/.test(document.getElementById('wheelsHint').textContent)); await p.ready();
-  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]'); await p.tap('#menus'); await p.tap('#obd');
+  await p.tap('#swatches [data-v="#f6f6f4"]'); await p.tap('#boot [data-v=quattro]'); await p.tap('#menus'); await p.tap('#obd'); await p.tap('#shift [data-v=diesel]'); check('shift lights: the diesel\'s speed, and a slider for another', await p.$eval('#shiftRow', (e) => !e.hidden) && await p.text('shiftOut') === '4200 rpm');
   check('no choice of light', await p.$('#lights') === null);
   await p.click('#build'); await p.waitForFunction(() => !document.getElementById('sent').hidden || document.getElementById('logBox').open);
   check('sent', !await p.$eval('#sent', (e) => e.hidden), await p.text('log'));
@@ -333,6 +333,7 @@ async function car() {
   check('the order', order[0] === 'CAR AU276' && order.at(-1) === 'DO install end' && sums.length === 4, order.join(' | '));
   check('the files are those of the order', sums.every(([n, h]) => sha(readFileSync(join(dirs.look, n + '.mod.kzb'))) === h) && order.includes('BSHA boot ' + sha(readFileSync(join(dirs.look, 'boot.canim')))));
   check('the own menus', order.includes('OWNSHA own ' + sha(readFileSync(join(dirs.look, 'own_menus.pack')))), order.join(' | '));
+  check('the shift lights go along', /^shift\.txt 5$/m.test(readFileSync(join(dirs.look, 'own_menus.pack')).toString('latin1').split('\n\n')[0]));
   check('OBD values switched on: the menus wait for the app', /^obd\.txt 5$/m.test(readFileSync(join(dirs.look, 'own_menus.pack')).toString('latin1').split('\n\n')[0]));
   check('a test version on the card: the MMI keeps what the lamps say', /^record\.txt 2$/m.test(readFileSync(join(dirs.look, 'own_menus.pack')).toString('latin1').split('\n\n')[0]));
   check('a light kept from v1.5-beta5 is dropped', !order.some((l) => l.startsWith('MENUSHA')) && !readdirSync(dirs.look).includes('menu_background.mod.png'), order.join(' | '));

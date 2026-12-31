@@ -24,10 +24,13 @@ public final class OwnLights {
         try {
             BundleContext c = AbstractWidget.framework.getBundleCxt();
             new Finder(c, "org.dsi.ifc.carvehiclestates.DSICarVehicleStates", new int[] { 12, 13, 15 }, new Vehicle()); new Finder(c, "org.dsi.ifc.generalvehiclestates.DSIGeneralVehicleStates", new int[] { 5, 16, 20, 22 }, new General());
-            if (RECORD) try { new Finder(c, OwnGauges.KOMBI_NAME, OwnGauges.KOMBI, OwnGauges.kombi()); } catch (Throwable t) { note("no temperatures: " + t); }
+            if (RECORD) instruments();
             note("start"); Thread t = new Thread("OwnLights") { public void run() { try { for (;;) { sleep(10000); write(); } } catch (InterruptedException e) { } } }; t.setDaemon(true); t.start();
         } catch (Throwable t) { OwnTheme.say("lamps: not listening, " + t); }
     }
+    /** fuel and range from the instruments: once, for the page of gauges */
+    private static boolean asked;
+    private static void instruments() { if (asked) return; asked = true; try { new Finder(AbstractWidget.framework.getBundleCxt(), OwnGauges.KOMBI_NAME, OwnGauges.KOMBI, OwnGauges.kombi()); } catch (Throwable t) { note("no instruments: " + t); } }
     /** the service can come late and can come again after a break. (addServiceListener with a filter does nothing in this MMI.) */
     private static final class Finder implements ServiceTrackerCustomizer {
         private final BundleContext c; private final String name; private final int[] what; private final DSIListener to;
@@ -115,7 +118,7 @@ public final class OwnLights {
     public interface Driver { void drive(); }
     private static final int SPEED = 14; private static final int[] ENGINES = { SPEED, 17 }; private static final Vehicle ear = new Vehicle(), /* the engine's values, for OwnGauges */ gauges = new Vehicle(); private static boolean wanted;
     /** the page of gauges was opened: from now on its values come (in the test versions they always do) */
-    static synchronized void gauges() { if (wanted) return; wanted = true; if (!RECORD && vehicle != null) try { vehicle.setNotification(ENGINES, gauges); } catch (RuntimeException t) { OwnTheme.say("gauges: " + t); } }
+    static synchronized void gauges() { if (wanted) return; wanted = true; instruments(); if (!RECORD && vehicle != null) try { vehicle.setNotification(ENGINES, gauges); } catch (RuntimeException t) { OwnTheme.say("gauges: " + t); } }
     private static DSIBase vehicle; private static Driver driver; private static float kmh; private static boolean fast, rolls, back, heardSpeed, going;
     public static void listen(Driver d) { synchronized (OwnLights.class) { if (driver == d) return; boolean was = driver != null; driver = d; if (!was && vehicle != null) try { vehicle.setNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }
     public static void deaf(Driver d) { synchronized (OwnLights.class) { if (driver != d) return; driver = null; fast = false; if (vehicle != null) try { vehicle.clearNotification(SPEED, ear); } catch (RuntimeException t) { OwnTheme.say("speed: " + t); } } }

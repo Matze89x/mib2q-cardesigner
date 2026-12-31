@@ -40,6 +40,7 @@ export const DEFAULTS = {
   lightStrength: 0.4,      // how much of that colour the car's reflections take: 0 (white light) to 1 (the full colour)
   menus: 'off',            // the MMI's menus: 'off' (Audi's) or a key of DESIGNS in menus.js: own ones, all designs; the MMI starts with this one the first time
   obd: false,              // with own menus: the page Performance takes values from an OBD adapter too, through the app on a phone (app/)
+  shift: 0,                // with own menus: lights over the pages of Performance that tell when to shift; the engine speed at which they do, 0: none
   boot: 'off',             // boot animation: 'off' (left as it is) | 'a4' | 'quattro' (the lettering), see boot.js
 };
 

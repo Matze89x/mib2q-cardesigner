@@ -28,8 +28,10 @@ async function task({ car, opts, name }) {
 const TEST = { 'record.txt': new TextEncoder().encode('1\n') };
 /** values from an OBD adapter: the menus wait for the app on a phone (OwnObd) */
 const OBD = { 'obd.txt': new TextEncoder().encode('auto\n') };
+/** the engine speed at which the shift lights flash (OwnGauges) */
+const lights = (rpm) => (rpm >= 2000 && rpm <= 9500 ? { 'shift.txt': new TextEncoder().encode(`${Math.round(rpm)}\n`) } : {});
 /** the finished parts of the own menus as one file */
-const pack = ({ parts, design, screen, test, obd }) => menusPack(parts, design, { ...unpackFiles(fixed), ...(test ? TEST : {}), ...(obd ? OBD : {}) }, screen);
+const pack = ({ parts, design, screen, test, obd, shift }) => menusPack(parts, design, { ...unpackFiles(fixed), ...(test ? TEST : {}), ...(obd ? OBD : {}), ...lights(shift) }, screen);
 
 self.onmessage = async ({ data: m }) => {
   try {
