@@ -64,11 +64,11 @@ public final class OwnGauges {
     }
 
     /** The boost comes as absolute pressure, 0 while the engine is off: less than 1 most of the time, as the engine draws its air in. An RS3 engine from the US tells what is over the air outside instead,
-     *  twice as much as it is (5.08 at full throttle, and half of each value fits its torque), and 0 with the engine idling, which an absolute one never does */
+     *  and 0 with the engine idling, which an absolute one never does. Shown as it comes: 5.08 at full throttle is probably twice as much as there is, but nobody has compared it with a real gauge */
     private static boolean over; private static int none; private static final int SURE = 100;
     private static void air(float p, float rpm) {
         if (p > .05f) none = 0; else if (rpm > 500f && !over && ++none >= SURE) { over = true; most[BOOST] = 0f; OwnLights.engine("engine boost over the air outside"); }
-        boolean tells = p > .05f; if (tells) boost = true; car(BOOST, !tells ? 0f : over ? p / 2f : p - 1f, tells);
+        boolean tells = p > .05f; if (tells) boost = true; car(BOOST, !tells ? 0f : over ? p : p - 1f, tells);
     }
 
     static synchronized void high(DynamicVehicleInfoHighFrequent v, int ok) {
