@@ -8,9 +8,9 @@ struct Values: View {
 }
 
 extension Reading {
-    var name: String { switch self { case .intake: word("Ansaugluft", "Intake air"); case .coolant: word("Kühlmittel", "Coolant"); case .oil: word("Motoröl", "Engine oil"); case .timing: word("Zündwinkel", "Ignition timing"); case .boost: word("Saugrohrdruck", "Manifold pressure"); case .rpm: word("Drehzahl", "Engine speed"); case .voltage: word("Bordspannung", "Voltage"); case .torque: word("Drehmoment", "Torque"); case .chargeAir: word("Ladeluft", "Charge air") } }
-    var unit: String { switch self { case .intake, .coolant, .oil, .chargeAir: "°C"; case .torque: "Nm"; case .timing: "°"; case .boost: word("bar abs.", "bar abs."); case .rpm: word("/min", "rpm"); case .voltage: "V" } }
-    func text(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(self == .boost ? 2 : self == .timing || self == .voltage ? 1 : 0)).grouping(.never).locale(Locale(identifier: word("de", "en")))) }
+    var name: String { switch self { case .intake: word("Ansaugluft", "Intake air"); case .coolant: word("Kühlmittel", "Coolant"); case .oil: word("Motoröl", "Engine oil"); case .timing: word("Zündwinkel", "Ignition timing"); case .boost: word("Saugrohrdruck", "Manifold pressure"); case .rpm: word("Drehzahl", "Engine speed"); case .voltage: word("Bordspannung", "Voltage"); case .torque: word("Drehmoment", "Torque"); case .chargeAir: word("Ladeluft", "Charge air"); case .speed: word("Geschwindigkeit", "Speed"); case .air: word("Luftmasse", "Air mass"); case .fill: word("Zylinderfüllung", "Cylinder filling") } }
+    var unit: String { switch self { case .intake, .coolant, .oil, .chargeAir: "°C"; case .torque: "Nm"; case .speed: "km/h"; case .air: "g/s"; case .fill: "%"; case .timing: "°"; case .boost: word("bar abs.", "bar abs."); case .rpm: word("/min", "rpm"); case .voltage: "V" } }
+    func text(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(digits)).grouping(.never).locale(Locale(identifier: word("de", "en")))) }
 }
 
 struct WelcomeView: View {
@@ -40,6 +40,7 @@ struct MainView: View {
                 VStack(spacing: 24) {
                     status
                     Dial(value: e.values[.intake], most: e.most[.intake]).frame(maxWidth: 290)
+                    Tape()
                     Grid(horizontalSpacing: 24, verticalSpacing: 22) {
                         GridRow { ValueView(.coolant, to: 130); ValueView(.oil, to: 150) }
                         GridRow { ValueView(e.can.contains(0x77) && !e.can.contains(0x0E) ? .chargeAir : .timing); ValueView(.voltage) }
@@ -84,6 +85,27 @@ struct MainView: View {
             Text(word("Nicht dabei? In der Nähe sind:", "Not found? Nearby are:")).font(.subheadline).foregroundStyle(Color.faint)
             ForEach(model.adapter.found.prefix(12)) { f in Button { model.adapter.choose(f) } label: { Text(f.name).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6) } }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// starts and stops a recording; the last one can be shared
+struct Tape: View {
+    @Environment(Model.self) private var model
+    var body: some View {
+        let since = model.engine.records
+        VStack(spacing: 12) {
+            Button { if since == nil { model.record() } else { model.keep() } } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: since == nil ? "circle.fill" : "stop.fill").foregroundStyle(since == nil ? Color.accent : .white).accessibilityHidden(true)
+                    Text(since == nil ? word("Aufnahme starten", "Start recording") : word("Aufnahme beenden", "Stop recording"))
+                    if let since { Text(timerInterval: since...(since + Recording.most), countsDown: false).monospacedDigit().fixedSize() }
+                }.font(.headline).padding(.horizontal, 10).padding(.vertical, 7)
+            }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(since == nil ? Color(white: 0.18) : .accent).disabled(since == nil && model.engine.car != .answers).accessibilityIdentifier("record")
+            if since == nil {
+                if !model.trouble.isEmpty { Text(model.trouble).font(.subheadline).foregroundStyle(.orange) }
+                else if let f = model.last { ShareLink(item: f) { Text(word("Letzte Aufnahme teilen", "Share the last recording")).font(.subheadline).padding(.vertical, 6) }.tint(Color(red: 1, green: 0.42, blue: 0.47)) }
+            }
+        }
     }
 }
 

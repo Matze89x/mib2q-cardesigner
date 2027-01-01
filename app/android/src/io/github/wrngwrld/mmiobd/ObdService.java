@@ -37,14 +37,16 @@ public final class ObdService extends Service {
     }
     /** from the screen, which has the permissions by now */
     void begin(Context c, boolean bluetooth) { c.startForegroundService(new Intent(c, ObdService.class)); begun = true; bridge.start(); if (bluetooth && !demo) adapter.start(); }
-    private void end() { begun = false; demo = false; adapter.stop(); engine.end(); bridge.stop(); if (awake.isHeld()) awake.release(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
-    void demo(boolean d) { if (d == demo) return; demo = d; engine.end(); if (d) engine.begin(new Demo()); else if (adapter.state == Adapter.State.CONNECTED) engine.begin(adapter); }
+    private void end() { keep(); begun = false; demo = false; adapter.stop(); engine.end(); bridge.stop(); if (awake.isHeld()) awake.release(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); }
+    /** ends the recording and keeps it as the last one; "": kept or nothing there, else what went wrong */
+    String keep() { Recording t = engine.recorded(); if (t == null) return ""; if (t.empty()) return Text.of("Es kamen keine Werte", "No values came"); try { Files.keep(this, t.name(demo), t.table()); return ""; } catch (java.io.IOException e) { return String.valueOf(e.getMessage()); } }
+    void demo(boolean d) { if (d == demo) return; keep(); demo = d; engine.end(); if (d) engine.begin(new Demo()); else if (adapter.state == Adapter.State.CONNECTED) engine.begin(adapter); }
     void front(boolean f) { front = f; engine.front(f); alone = System.nanoTime(); }
     private final Runnable tick = new Runnable() { @Override public void run() {
-        Engine.Now n = engine.look(); if (n.mmi) { if (!awake.isHeld()) awake.acquire(4 * 3600000L); } else if (awake.isHeld()) awake.release();
+        Engine.Now n = engine.look(); if (n.records > Recording.MOST) keep(); if (n.mmi || n.records >= 0) { if (!awake.isHeld()) awake.acquire(4 * 3600000L); } else if (awake.isHeld()) awake.release();
         if (front || n.mmi || adapter.state == Adapter.State.CONNECTED) alone = System.nanoTime();
         if (begun && !front && (engine.rested() || System.nanoTime() - alone > IDLE * 1000000L)) end();
         main.postDelayed(this, 2000);
     } };
-    @Override public void onDestroy() { main.removeCallbacksAndMessages(null); adapter.stop(); engine.end(); bridge.stop(); wifi.stop(); if (awake.isHeld()) awake.release(); }
+    @Override public void onDestroy() { main.removeCallbacksAndMessages(null); keep(); adapter.stop(); engine.end(); bridge.stop(); wifi.stop(); if (awake.isHeld()) awake.release(); }
 }

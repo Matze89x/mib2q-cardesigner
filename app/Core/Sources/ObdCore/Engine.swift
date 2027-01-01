@@ -10,6 +10,9 @@ import Observation
     public private(set) var most: [Reading: Double] = [:]
     public private(set) var can: Set<Int> = []
     public private(set) var mmi = false
+    /// since when a recording runs
+    public private(set) var records: Date?
+    @ObservationIgnored private var tape: Recording?
     @ObservationIgnored public private(set) var log: [String] = []
     @ObservationIgnored public private(set) var refused = 0
     @ObservationIgnored private var heard: [Reading: Date] = [:]
@@ -30,6 +33,10 @@ import Observation
     public func forgetMost() { most = values }
     private func forget() { values = [:]; heard = [:]; raw = [:] }
 
+    public func record() { guard tape == nil else { return }; let t = Recording(); tape = t; records = t.began; note("recording") }
+    /// ends it; nil: none runs
+    public func recorded() -> Recording? { defer { tape = nil; records = nil }; if tape != nil { note("recording ended") }; return tape }
+
     /// the MMI is there or has gone
     public func mmi(_ there: Bool) { guard there != mmi else { return }; mmi = there; note(there ? "MMI connected" : "MMI gone") }
     /// a question of the MMI's: answered as the adapter would, from what the app knows. Nothing of it goes to the car
@@ -47,13 +54,13 @@ import Observation
             let until = Date() + 12                          // the MMI waits 15 seconds for the first list; meanwhile the app may still be looking for the car
             while !ready, car != .silent, link != nil, Date() < until { try? await Task.sleep(for: .milliseconds(100)) }
             guard ready else { return p == 0 ? "UNABLE TO CONNECT\r" : "NO DATA\r" }
-            var b = [0, 0, 0, 0]; for x in Reading.allCases.compactMap(\.pid) + [0x63, 0x87] where can.contains(x) || x == 0x63 && can.contains(0x62) || x == 0x87 && boostBy != nil { if x > p + 0x20 { b[3] |= 1 } else if x > p { b[(x - p - 1) / 8] |= 0x80 >> ((x - p - 1) % 8) } }
+            var b = [0, 0, 0, 0]; for x in Reading.allCases.filter({ !$0.recorded }).compactMap(\.pid) + [0x63, 0x87] where can.contains(x) || x == 0x63 && can.contains(0x62) || x == 0x87 && boostBy != nil { if x > p + 0x20 { b[3] |= 1 } else if x > p { b[(x - p - 1) / 8] |= 0x80 >> ((x - p - 1) % 8) } }
             return b == [0, 0, 0, 0] && p > 0 ? "NO DATA\r" : "41" + Elm.hex(p) + b.map(Elm.hex).joined() + "\r"
         }
         old()
         if p == 0x63, can.contains(0x62) { return "416301F4\r" }      // the torque goes to the MMI in % of 500 Nm, whatever the car's own measure is
         if p == 0x87, boostBy != nil { return values[.boost].map { let n = Int($0 * 3200); return "418701" + Elm.hex(n / 256) + Elm.hex(n % 256) + "0000\r" } ?? "NO DATA\r" }
-        return Reading.allCases.first { $0.pid == p }.flatMap { raw[$0] }.map { "41" + Elm.hex(p) + $0 + "\r" } ?? "NO DATA\r"
+        return Reading.allCases.first { $0.pid == p && !$0.recorded }.flatMap { raw[$0] }.map { "41" + Elm.hex(p) + $0 + "\r" } ?? "NO DATA\r"
     }
 
     private func turn() async {
@@ -130,6 +137,8 @@ import Observation
         if let nm { raw[.torque] = Elm.hex(max(0, min(255, Int((nm / 5).rounded()) + 125))); set(.torque, nm); quiet = 0 }
         return true
     }
+    /// the oil from the instruments takes five questions and is slow to change: a recording does not stop for it that often
+    private static let seldom = 15.0
     @ObservationIgnored private var search = false
     @ObservationIgnored private var round = 0
     @ObservationIgnored private var quiet = 0
@@ -137,9 +146,13 @@ import Observation
         // the ignition moves the quickest: every other question is for it. Manifold pressure and engine speed the MMI knows by itself
         func asks(_ p: Int) -> Bool { Date().timeIntervalSince(wanted[p] ?? .distantPast) < 10 }
         let fast = Reading.allCases.filter { r in guard let p = r.pid, can.contains(p) else { return false }; return r == .timing || mmi && (r == .boost && (asks(0x0B) || asks(0x87)) || r == .torque && asks(0x62)) }
-        let all = Reading.allCases.filter { !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
-        let r = !fast.isEmpty && round % 2 == 0 ? fast[round / 2 % fast.count] : all[round / (fast.isEmpty ? 1 : 2) % all.count]
-        if r == .oil && dash { if Date().timeIntervalSince(asked) > 3 { _ = try await instruments() }; return }
+        let all = Reading.allCases.filter { !$0.recorded && !fast.contains($0) && ($0.pid.map(can.contains) ?? true) && !(mmi && [.boost, .rpm, .torque].contains($0)) }; round += 1
+        var r = !fast.isEmpty && round % 2 == 0 ? fast[round / 2 % fast.count] : all[round / (fast.isEmpty ? 1 : 2) % all.count]
+        if tape != nil {                                     // while a recording runs, three of four questions are for what makes the power, whoever else knows it
+            let power: Set<Reading> = [.rpm, .torque, .boost, .air, .fill], has = Reading.allCases.filter { $0.pid.map(can.contains) ?? true }, first = has.filter { power.contains($0) && !($0 == .fill && can.contains(0x10)) }, rest = has.filter { !power.contains($0) }
+            r = !first.isEmpty && round % 4 != 0 ? first[(round - round / 4) % first.count] : rest[round / (first.isEmpty ? 1 : 4) % rest.count]
+        }
+        if r == .oil && dash { if Date().timeIntervalSince(asked) > (tape == nil ? 3 : Self.seldom) { _ = try await instruments() }; return }
         if try await special(r) { try await Task.sleep(for: .milliseconds(30)); return }
         let a = try await own(r.question)
         if let p = r.pid { if Elm.bytes(a, pid: p, count: r.length) != nil { quiet = 0 } else { quiet += 1; if quiet >= 12 { quiet = 0; ready = false; car = .silent; forget(); note("car silent: " + a) } } }
@@ -152,9 +165,9 @@ import Observation
         if p % 0x20 == 0 { for b in Elm.every(a, pid: p, count: 4) { car = .answers; for i in 0..<32 where b[i / 8] & 0x80 >> (i % 8) != 0 { can.insert(p + i + 1) } } }
         if p != 0x62, let r = Reading.allCases.first(where: { $0.pid == p }), let b = Elm.bytes(a, pid: p, count: r.length) { car = .answers; raw[r] = b.map(Elm.hex).joined(); set(r, r.number(b)) }
     }
-    private func set(_ r: Reading, _ v: Double) { values[r] = v; heard[r] = Date(); most[r] = max(most[r] ?? v, v) }
+    private func set(_ r: Reading, _ v: Double) { values[r] = v; heard[r] = Date(); most[r] = max(most[r] ?? v, v); if let t = tape, Date().timeIntervalSince(t.began) <= Recording.most { tape?.add(r, values) } }
     /// nothing old stays on the screen
-    private func old() { for (r, t) in heard where Date().timeIntervalSince(t) > 6 { heard[r] = nil; values[r] = nil; raw[r] = nil } }
+    private func old() { for (r, t) in heard where Date().timeIntervalSince(t) > (tape != nil && dash && r == .oil ? Self.seldom + 6 : 6) { heard[r] = nil; values[r] = nil; raw[r] = nil } }
 
     public var report: String { "MMI OBD\ncan: " + can.sorted().map(Elm.hex).joined(separator: " ") + "\n" + Reading.allCases.map { "\($0): \(values[$0].map { String(format: "%.2f", $0) } ?? "-"), max \(most[$0].map { String(format: "%.2f", $0) } ?? "-")" }.joined(separator: "\n") + "\n\n" + log.joined(separator: "\n") + "\n" }
 }

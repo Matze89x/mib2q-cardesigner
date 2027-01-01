@@ -32,6 +32,8 @@ Android's web view does not hand over what a page sends, so there the app has a 
   they kept starting each other anew (seen in an A4 B9 with an iCar Pro).
 - Gearbox and engine may both answer. The engine is asked at its own address (11 and 29 bit); if it does not answer there, what everybody says is put together.
 - The phone calls the MMI on UDP 49153 to 49162, only in the MMI's own Wi-Fi (10.173.189.x); the MMI then connects to the phone on TCP 35000.
+- A recording (`Recording.java`, `Core/…/Recording.swift`) keeps a row for every value that comes between start and stop, as CSV. While it runs, three of four questions are for engine speed, torque, boost and
+  air mass, or how full the cylinders are where there is no air mass (an S3). Speed, air mass and filling are asked for only then, and the MMI is not told of them.
 - With the car parked and the app in the background nothing is sent to the car, and after ten minutes nothing at all.
 - Adapters with Bluetooth LE, on Android those with classic Bluetooth too. Tried in a car so far: an iCar Pro BLE in an A4 B9 with an iPhone.
 

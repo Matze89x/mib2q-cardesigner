@@ -14,6 +14,7 @@ final class Demo implements Link {
             case "010F": return "41 0F " + one(71 + 9 * Math.sin(t / 7)) + "\r\r"; case "0105": return "41 05 " + one(40 + Math.min(92, 70 + t / 2)) + "\r\r"; case "015C": return "41 5C " + one(40 + Math.min(101, 64 + t / 2)) + "\r\r";
             case "010E": return "41 0E " + one(128 + 2 * (15 + 12 * Math.sin(t * 1.1))) + "\r\r"; case "010B": return "41 0B " + one(130 + 95 * Math.sin(t / 3)) + "\r\r";
             case "010C": int r = (int) (4 * (2600 + 1500 * Math.sin(t / 3))); return "41 0C " + Elm.hex(r / 256) + " " + Elm.hex(r % 256) + "\r\r";
+            case "010D": return "41 0D " + one(70 + 40 * Math.sin(t / 3)) + "\r\r"; case "0110": int g = (int) (100 * (90 + 70 * Math.sin(t / 3))); return "41 10 " + Elm.hex(g / 256) + " " + Elm.hex(g % 256) + "\r\r";
             default: return line.startsWith("AT") ? "OK\r\r" : "NO DATA\r\r";
         }
     }

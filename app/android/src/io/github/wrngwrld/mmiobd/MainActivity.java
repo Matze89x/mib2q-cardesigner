@@ -109,10 +109,19 @@ public final class MainActivity extends Activity {
         TextView more = text("⋮", 24, Color.WHITE); more.setGravity(Gravity.CENTER); more.setContentDescription(Text.of("Mehr", "More")); more.setOnClickListener(this::menu); top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48))); ((LinearLayout.LayoutParams) more.getLayoutParams()).rightMargin = dp(-16); l.addView(top);
         how = text("", 15, Dial.FAINT); l.addView(how, wide(dp(2))); settings = button("", this::settings); settings.setVisibility(View.GONE); l.addView(settings, wide(dp(12))); nearby = new LinearLayout(this); nearby.setOrientation(LinearLayout.VERTICAL); l.addView(nearby, wide(dp(8)));
         dial = new Dial(this); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); p.gravity = Gravity.CENTER_HORIZONTAL; p.topMargin = dp(16); l.addView(dial, p);
+        tape = Ui.button(this, "", 0xFF2C2C2E, this::record); tape.setCompoundDrawablePadding(dp(10)); LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT); q.gravity = Gravity.CENTER_HORIZONTAL; q.topMargin = dp(16); l.addView(tape, q);
+        taped = text("", 15, 0xFFFF6B78); taped.setGravity(Gravity.CENTER); taped.setMinHeight(dp(48)); taped.setPadding(dp(16), 0, dp(16), 0); taped.setOnClickListener(v -> { java.io.File f = Files.last(this); if (f != null) startActivity(Files.share(this, f)); }); l.addView(taped, new LinearLayout.LayoutParams(q)); ((LinearLayout.LayoutParams) taped.getLayoutParams()).topMargin = 0;
         l.addView(pair(new ValueView(this, Reading.COOLANT, 130), new ValueView(this, Reading.OIL, 150)), wide(dp(20))); l.addView(pair(fourth = new ValueView(this, Reading.TIMING, 0), new ValueView(this, Reading.VOLTAGE, 0)), wide(dp(16)));
         own = pair(new ValueView(this, Reading.BOOST, 3), new ValueView(this, Reading.RPM, 8000)); l.addView(own, wide(dp(12))); torque = pair(new ValueView(this, Reading.TORQUE, 500), null); l.addView(torque, wide(dp(12))); show(l);
     }
-    private ValueView fourth; private View torque;
+    private ValueView fourth; private View torque; private Button tape; private TextView taped; private boolean tapes; private String trouble = "";
+    private void record() { if (service == null) return; if (service.engine.look().records >= 0) trouble = service.keep(); else { trouble = ""; service.engine.record(); } state(); }
+    /** the button, and the last recording below it */
+    private void tape(Engine.Now n) {
+        boolean on = n.records >= 0, can = on || n.car == Engine.Car.ANSWERS; long s = n.records / 1000; set(tape, on ? Text.of("Aufnahme beenden", "Stop recording") + String.format(java.util.Locale.ROOT, "  %d:%02d", s / 60, s % 60) : Text.of("Aufnahme starten", "Start recording"));
+        if (on != tapes || tape.getCompoundDrawablesRelative()[0] == null) { tapes = on; GradientDrawable d = new GradientDrawable(); d.setShape(on ? GradientDrawable.RECTANGLE : GradientDrawable.OVAL); if (on) d.setCornerRadius(dp(2)); d.setColor(on ? Color.WHITE : 0xFFFF3B4E); d.setSize(dp(14), dp(14)); tape.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null); tape.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), capsule(on ? Dial.ACCENT : 0xFF2C2C2E), null)); }
+        tape.setEnabled(can); tape.setAlpha(can ? 1 : .45f); boolean there = !on && Files.last(this) != null; taped.setVisibility(there || !trouble.isEmpty() && !on ? View.VISIBLE : View.GONE); set(taped, !trouble.isEmpty() ? trouble : Text.of("Letzte Aufnahme teilen", "Share the last recording"));
+    }
     private View pair(ValueView a, ValueView b) { LinearLayout l = new LinearLayout(this); for (ValueView v : new ValueView[] { a, b }) { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1); if (v != a) p.leftMargin = dp(24); l.addView(v == null ? new View(this) : v, p); if (v != null) values.add(v); } return l; }
 
     private void menu(View at) {
@@ -151,7 +160,7 @@ public final class MainActivity extends Activity {
         for (int i = 2; i >= 0; i--) { set(steps[i], (is[i] == 1 ? "✓ " : is[i] == 2 ? "! " : "○ ") + what[i]); steps[i].setTextColor(is[i] == 1 ? GREEN : is[i] == 2 ? ORANGE : Color.WHITE); if (is[i] != 1) first = say[i]; }
         set(how, first); settings.setVisibility(open || other ? View.VISIBLE : View.GONE); if (other) set(settings, Text.of("Anderen Adapter suchen", "Look for another adapter")); if (open) set(settings, may() ? Text.of("Bluetooth einschalten", "Switch Bluetooth on") : Text.of("Bluetooth erlauben", "Allow Bluetooth"));
         near(!service.demo && a.state == Adapter.State.SEARCHING ? a.found : Map.of()); dial.show(n.values.get(Reading.INTAKE), n.most.get(Reading.INTAKE)); for (ValueView v : values) v.show(n.values.get(v.what), n.most.get(v.what));
-        fourth.what = n.diesel ? Reading.CHARGE_AIR : Reading.TIMING; torque.setVisibility(n.torque && !n.mmi ? View.VISIBLE : View.GONE);
+        tape(n); fourth.what = n.diesel ? Reading.CHARGE_AIR : Reading.TIMING; torque.setVisibility(n.torque && !n.mmi ? View.VISIBLE : View.GONE);
         own.setVisibility(n.mmi ? View.GONE : View.VISIBLE);                       // the MMI hears of these two by itself and does not ask
     }
     private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }

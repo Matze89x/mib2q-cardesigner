@@ -38,6 +38,16 @@ final class Touch: XCTestCase {
         app.buttons["Paket sichern"].tap(); sleep(3); picture("share")
     }
 
+    /// the recording of the engine's values, in the made-up car: start, stop, share
+    func testRecording() {
+        continueAfterFailure = false
+        app.launchArguments = ["-demo", "-values", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]; app.launch()
+        let b = app.buttons["record"]; XCTAssert(b.waitForExistence(timeout: 20)); let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: b); XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 20), .completed, "the car answers"); picture("record-before")
+        b.tap(); XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Aufnahme beenden")).firstMatch.waitForExistence(timeout: 5)); sleep(7); picture("record-runs")
+        b.tap(); let share = app.buttons["Letzte Aufnahme teilen"]; XCTAssert(share.waitForExistence(timeout: 5)); picture("record-done")
+        share.tap(); sleep(4); picture("record-share")
+    }
+
     /// a slider ends where the finger left it, and so does its number, also while the page is busy with new rims
     func testSlider() throws {
         guard let files = ProcessInfo.processInfo.environment["FILES"] else { throw XCTSkip("no original files: FILES") }

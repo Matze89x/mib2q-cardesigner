@@ -8,8 +8,8 @@ final class Text {
     static String of(String de, String en) { return de() ? de : en; }
     static String name(Reading r) {
         switch (r) { case INTAKE: return of("Ansaugluft", "Intake air"); case COOLANT: return of("Kühlmittel", "Coolant"); case OIL: return of("Motoröl", "Engine oil"); case TIMING: return of("Zündwinkel", "Ignition timing");
-            case BOOST: return of("Saugrohrdruck", "Manifold pressure"); case RPM: return of("Drehzahl", "Engine speed"); case TORQUE: return of("Drehmoment", "Torque"); case CHARGE_AIR: return of("Ladeluft", "Charge air"); default: return of("Bordspannung", "Voltage"); }
+            case BOOST: return of("Saugrohrdruck", "Manifold pressure"); case RPM: return of("Drehzahl", "Engine speed"); case TORQUE: return of("Drehmoment", "Torque"); case CHARGE_AIR: return of("Ladeluft", "Charge air"); case SPEED: return of("Geschwindigkeit", "Speed"); case AIR: return of("Luftmasse", "Air mass"); case FILL: return of("Zylinderfüllung", "Cylinder filling"); default: return of("Bordspannung", "Voltage"); }
     }
-    static String unit(Reading r) { switch (r) { case TIMING: return "°"; case BOOST: return "bar abs."; case RPM: return of("/min", "rpm"); case VOLTAGE: return "V"; case TORQUE: return "Nm"; default: return "°C"; } }
-    static String number(Reading r, Double v) { return v == null ? "–" : String.format(de() ? Locale.GERMAN : Locale.ENGLISH, r == Reading.BOOST ? "%.2f" : r == Reading.TIMING || r == Reading.VOLTAGE ? "%.1f" : "%.0f", v); }
+    static String unit(Reading r) { switch (r) { case TIMING: return "°"; case BOOST: return "bar abs."; case RPM: return of("/min", "rpm"); case VOLTAGE: return "V"; case TORQUE: return "Nm"; case SPEED: return "km/h"; case AIR: return "g/s"; case FILL: return "%"; default: return "°C"; } }
+    static String number(Reading r, Double v) { return v == null ? "–" : String.format(de() ? Locale.GERMAN : Locale.ENGLISH, "%." + r.digits() + "f", v); }
 }
