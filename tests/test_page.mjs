@@ -302,12 +302,16 @@ async function car() {
   await p.ready(); await p.waitForFunction(() => !document.getElementById('carState').textContent); await p.ready();
   check('its originals are in the backup', ['CARMENU', 'MAINWIZARD', 'MEKKA_COMPASS', 'OPS'].every((n) => sha(readFileSync(join(dirs.backup, n + '_AU276.kzb'))) === sha(readFileSync(`${ROOT}files/${n}_AU276.orig.kzb`))));
   // the same page inside the app, which is newer than the card: the card's update goes along with the look
-  const older = async (v) => { writeFileSync(join(dirs.card, 'mod/a4carmenu/VERSION'), v + '\n'); await p.reload(); await p.waitForFunction(() => window.a4 && !document.getElementById('update').hidden, { timeout: 60000 }); return p.text('updateText'); };
+  const older = async (v, id = 'update') => { writeFileSync(join(dirs.card, 'mod/a4carmenu/VERSION'), v + '\n'); await p.reload(); await p.waitForFunction((e) => window.a4 && !document.getElementById(e).hidden && /card/.test(document.getElementById(e).textContent), { timeout: 60000 }, id); return p.text(id === 'update' ? 'updateText' : id); };
   cpSync(ROOT + 'web/data/card.json', join(dirs.card, 'mod/a4carmenu/web/data/card.json'));                 // on the phone, not on the card
   const asApp = await p.evaluateOnNewDocument(() => { const get = window.fetch; window.fetch = async (u, o) => { const r = await get(u, o); return u === 'data/card.json' ? new Response(JSON.stringify({ ...await r.json(), version: 'v9.9' })) : r; }; });
   await p.goto(`http://mmi.test:${port}/web/index.html?car&app`);
   check('app: a card from before has to be updated once', /Update the card once/.test(await older('v1.9-beta22')) && await p.$eval('.betas', (e) => e.hidden));
-  check('app: a newer card gets it with the look', /by itself with the next look/.test(await older('v1.9-beta23')), await p.text('updateText'));
+  // the update is on its way: nothing is installed until the new PIN is there
+  await p.ready(); await p.evaluate(() => { const X = window.XMLHttpRequest; window.sentLooks = 0; window.XMLHttpRequest = class extends X { open(m, u) { if (/^\/look\//.test(u)) window.sentLooks++; this.held = /^\/update\//.test(u); super.open(m, u); } send(b) { if (!this.held) super.send(b); } }; });
+  await p.$eval('#updateGo', (e) => e.click()); await p.$eval('#build', (e) => e.click()); await wait(500);
+  check('app: no look while the card is being updated', /^FAILED: The card is being updated/.test(await p.text('log')) && await p.evaluate(() => window.sentLooks) === 0 && !await p.$eval('#build', (e) => e.disabled), await p.text('log'));
+  check('app: a newer card gets it with the look', /by itself with the next look/.test(await older('v1.9-beta23', 'online')) && await p.$eval('#update', (e) => e.hidden), await p.text('online'));
   // an A3 whose parking aid belongs to another mod: it stays, the other screens get the look
   writeFileSync(join(dirs.unit, 'OPS_AU373.kzb'), "another mod's");
   await p.select('#model', 'AU373'); await p.waitForFunction(() => /^Parking aid: changed by another mod/.test(document.getElementById('carState').textContent)); await p.ready();

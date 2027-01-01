@@ -771,6 +771,7 @@ function sentToMmi(title) {
   $('sent').scrollIntoView({ block: 'center' });
 }
 async function putBack() {
+  if (renewing) { alert(RENEWING); return; }
   if (!confirm(`Put Audi's original ${model.label} back on all screens? The MMI restarts by itself afterwards.`)) return;
   try { await restore(model.id); sentToMmi("Audi's originals are on their way back"); } catch (e) { alert(e.message); }
 }
@@ -797,21 +798,24 @@ async function offerOwn() {
   const { card, mine, latest, along } = await cardNews();
   $('online').textContent = !card ? '' : `Version on the card: ${card}. ` + (latest ? `The app brings ${latest} along.` : newer(card, mine) ? `This app has ${mine}: update it on its first screen.` : 'It is up to date.');
   if (!latest) return;
-  $('updateText').textContent = along ? `The card gets ${latest} by itself with the next look you install. It has ${card} now.`
-    : `This card has ${card}, the app brings ${latest} along. Update the card once: from then on it gets new versions by itself, together with a look.`;
+  if (along) { $('online').textContent = `The card gets ${latest} by itself with the next look you install. It has ${card} now.`; return; }      // a button of its own only misled: the script starts again after it
+  $('updateText').textContent = `This card has ${card}, the app brings ${latest} along. Update the card once: from then on it gets new versions by itself, together with a look.`;
   $('updateNotes').href = `https://github.com/wrngwrld/mmi-car-customizer/releases/tag/${latest}`;
-  $('updateGo').textContent = along ? 'Update it now' : 'Update the card'; $('update').hidden = false;
+  $('updateGo').textContent = 'Update the card'; $('update').hidden = false;
   updateButton(latest, updateFromApp);
 }
+/** the card has been sent its update: the script on the MMI starts again and takes nothing until the new PIN is entered, which loads this page anew */
+let renewing = false;
+const RENEWING = 'The card is being updated. Wait for the new PIN on the MMI, enter it, then try again.';
 function updateButton(latest, go) {
   $('updateGo').onclick = async () => {
-    $('updateGo').disabled = true;
+    $('updateGo').disabled = true; renewing = true;
     try {
       await go((s) => { $('updateGo').textContent = s; });
       $('updateGo').hidden = true;
       $('updateText').textContent = `${latest} is on its way to the card. The MMI then shows a new PIN, and this page asks for it.`;
     } catch (e) {
-      $('updateText').textContent = `No update: ${e.message}`;
+      renewing = false; $('updateText').textContent = `No update: ${e.message}`;
       $('updateGo').disabled = false; $('updateGo').textContent = 'Try again';
     }
   };
@@ -824,6 +828,7 @@ const packed = (what) => new Promise((ok, no) => {
 });
 
 async function build() {
+  if (renewing) { $('logBox').hidden = false; $('log').textContent = `FAILED: ${RENEWING}\n`; return; }
   if (IN_CAR && !confirm(`Install this look for the ${model.label}? Leave the ignition on until the MMI has restarted.`)) return;
   const log = $('log');
   $('logBox').hidden = false; $('logBox').open = false; log.textContent = '';

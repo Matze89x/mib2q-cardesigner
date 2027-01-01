@@ -53,8 +53,8 @@ function logo(word, x, y, px, red) {
   for (const [lines, at] of WORDS[word]) for (const l of lines) { const d = Math.max(near(u - at, v - FROM, l) - HALF, row); light = Math.max(light, on(d)); gap = Math.max(gap, on(d - 0.03)); }
   const frame = red * 0.8 * on(box) * (1 - on(box + 0.036)) * (1 - gap); return [Math.max(light, frame), on(box) * (1 - light) * (1 - frame)];
 }
-/** RGBA 0..1, w x h pixels, the colours times their alpha. [cx, cy]: the hub; R: the rim's radius in pixels; colour: [r, g, b] 0..1; word: S, RS or none; turn: how far below the axle its middle lies */
-export function caliperPicture(w, h, [cx, cy], R, { colour, word }, turn = 0.30) {
+/** RGBA 0..1, w x h pixels, the colours times their alpha. [cx, cy]: the hub; R: the rim's radius in pixels; colour: [r, g, b] 0..1; word: S, RS or none; turn: how far below the axle its middle lies, in radians: none, as in the 3D car */
+export function caliperPicture(w, h, [cx, cy], R, { colour, word }, turn = 0) {
   const out = new Float32Array(4 * w * h), K = 3, one = word === 'S', metal = !word && Math.max(...colour) - Math.min(...colour) < 0.05 && colour[0] > 0.2 ? 1 : 0, plain = colour[0] > 0.4 && colour[1] < 0.15 && colour[2] < 0.2 ? 1 : 0, base = colour.map((v) => v ** 2.2), e = 0.0025;
   for (let y = Math.max(0, Math.floor(cy - 0.7 * R)); y < Math.min(h, cy + 0.7 * R); y++) for (let x = Math.max(0, Math.floor(cx - 0.7 * R)); x < Math.min(w, cx); x++) {
     if (Math.abs(Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / R - 0.53) > 0.16) continue;
