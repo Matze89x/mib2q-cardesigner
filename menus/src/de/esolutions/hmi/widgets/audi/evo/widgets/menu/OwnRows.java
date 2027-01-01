@@ -2,6 +2,7 @@ package de.esolutions.hmi.widgets.audi.evo.widgets.menu;
 import de.esolutions.hmi.widgets.audi.base.*;
 import de.esolutions.hmi.widgets.audi.base.widgets.AbstractWidgetController;
 import de.esolutions.hmi.widgets.audi.evo.widgets.*;
+import de.esolutions.hmi.widgets.audi.evo.high.widgets.OwnCheckboxRendererHigh;
 import java.util.*;
 /** What one of the MMI's lists holds, as plain words: the lines round the chosen one, where the choice stands (between two lines while it moves), the chosen line's value. */
 public class OwnRows {
@@ -131,12 +132,12 @@ public class OwnRows {
         return best;
     }
     /** 1 is on; off is 0 or 2: the MMI's tick fades out from 1 to 2 and in from 0 to 1. Where it fades to: the picture after a press comes before it has got there */
-    private static int on(CheckboxController b) {
+    public static int on(CheckboxController b) {
         float to = b.getCheckMarkState(); try { to = OwnHook.field(CheckboxController.class, "targetCheckMarkState").getFloat(b); } catch (Exception e) { }
         return Math.abs(to - 1f) < .5f ? 1 : 0;
     }
     private static CheckboxController box(AbstractWidgetController w) {
-        if (w instanceof CheckboxController) return (CheckboxController) w; if (w instanceof ComboBoxController) return null;
+        if (w instanceof CheckboxController) { OwnCheckboxRendererHigh.tell((CheckboxController) w); return (CheckboxController) w; } if (w instanceof ComboBoxController) return null;
         for (Iterator i = w.getChildren().iterator(); i.hasNext();) { Object o = i.next(); CheckboxController b = o instanceof AbstractWidgetController ? box((AbstractWidgetController) o) : null; if (b != null) return b; }
         return null;
     }

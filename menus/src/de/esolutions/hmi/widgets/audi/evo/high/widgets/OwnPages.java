@@ -77,6 +77,7 @@ public final class OwnPages implements HMIBundle {
         if (k == MenuRendererHigh.class) return new OwnMenuRendererHigh((MenuController) w);
         if (k == FocusCursorRendererHigh.class) return new OwnFocusCursorRendererHigh((CursorController) w);
         if (k == SelectionCursorRendererHigh.class) return new OwnSelectionCursorRendererHigh((CursorController) w);
+        if (k == CheckboxRendererHigh.class) return new OwnCheckboxRendererHigh((CheckboxController) w);
         if (k == GlassplateRendererHigh.class) return new OwnGlassplateRendererHigh((GlassplateController) w);
         if (k == OptionDrawerGlassplateRendererHigh.class) return new OwnOptionPlateRendererHigh((GlassplateController) w);
         if (k == TitleBarRendererHigh.class) return new OwnTitleBarRendererHigh((TitleBarWidget) w);
