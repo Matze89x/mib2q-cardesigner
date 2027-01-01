@@ -15,6 +15,7 @@ driver's seat.
 **[Open the customizer](https://wrngwrld.github.io/mmi-car-customizer/)** ·
 **[Download](https://github.com/wrngwrld/mmi-car-customizer/releases)** ·
 **[Install it](#the-easy-way-from-your-phone)** ·
+**[The app](#the-app-for-iphone-and-android)** ·
 **[Which cars](#which-cars)** ·
 **[Undo it](#undo)**
 
@@ -62,7 +63,7 @@ as you drive.
 
 **Performance** (from v1.10 on). An entry in the main menu of the own designs with boost, power, torque, g-forces and the last 30 seconds as a
 curve. Turn the knob for the next page, press it to reset the highest values, and *BACK* or *MENU* closes it. It shows what your car reports: an S3 tells
-everything, an A4 no boost, power or torque, so it gets the g-forces with engine speed, gearbox oil and gear. One more page shows range and fuel consumption if the instruments
+everything, an A4 no boost, power or torque, so it gets the g-forces with engine speed, gearbox oil and gear, unless an [OBD adapter](#values-from-an-obd-adapter) tells the rest. One more page shows range and fuel consumption if the instruments
 tell them, and *Shift lights* in the customizer adds a row of lights that flash at the engine speed you choose.
 
 ![The four Performance pages of an S3: a large boost gauge, four gauges at a glance, the g-forces around the car, and boost and torque of the last 30 seconds](docs/img/performance.jpg)
@@ -72,7 +73,7 @@ lights, in the own menus, in Audi's main menu and on the 3D car in drive select 
 does not say which headlights are on: there the low beams follow the MMI's night display.
 
 The menus need the firmware `MHI2Q_ER_AUG22_P5092` (MU1329), or in an A3, S3 or RS3, whose smaller screen they are laid out for,
-`MHI2_ER_AU37x_P5089` (MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in two real cars, an A4 Avant and an S3 Sportback; in the other cars only in Audi's own MMI software on a computer. Make
+`MHI2_ER_AU37x_P5089` (MU1326) or, from v1.10 on, `MHI2_US_AU37X_K5512` (MU1484). They have run in three real cars, an A4 Avant, an S3 Sportback and an S3 from the US; in the other cars only in Audi's own MMI software on a computer. Make
 the [rescue card](rescue_card/README.md) of v1.9 or newer first: older ones do not remove them.
 
 ![Twelve main menus with a black A4 Avant in them: Halo, Scan, Tunnel, Above, Front, Silhouette, Horizon, Wheel, Night, Letters, Strips and Stage](docs/img/menus.jpg)
@@ -101,7 +102,8 @@ The virtual cockpit behind the steering wheel is a separate unit with its own so
 
 ## On your phone, over the car's own Wi-Fi
 
-You prepare the SD card once and leave it in the car. After that you need no computer and no app.
+You prepare the SD card once and leave it in the car. After that you need no computer, and no app either: the phone's browser is enough. If you
+prefer one, there is [an app](#the-app-for-iphone-and-android).
 
 ![Four phone screens: the car in 3D, the settings, "Your look is on its way", and the Tools page](docs/img/phone.webp)
 
@@ -120,6 +122,34 @@ Change it as often as you like, or tap *Put Audi's originals back*. The page can
 - **What is installed, logs and a report** in one file, for when something does not work.
 - **A picture to share:** saves the view of your car, large and with its name.
 
+## The app for iPhone and Android
+
+New in v1.10, in German and English. It does what the page in the browser does, as a real app, and can be tried at home too.
+
+- **The customizer:** your car stays on top and can be turned, below it are paint, wheels, body and MMI. It installs the look over the MMI's
+  Wi-Fi with the PIN, and brings the card's updates along.
+- **Tools:** screenshots, logs and the report.
+- **Engine values** from an OBD adapter, see below.
+
+| Phone | File in the [release](https://github.com/wrngwrld/mmi-car-customizer/releases) | How |
+|---|---|---|
+| Android 8 or newer | `MMI-App-….apk` | open it on the phone and allow the installation. Later updates come from inside the app |
+| iPhone, iOS 17 or newer | `MMI-App-…-unsigned.ipa` | not signed: sign it yourself, for example with Sideloadly or AltStore |
+
+The SD card in the car is needed for the app as well.
+
+### Values from an OBD adapter
+
+An experiment. With an ELM327 adapter in the car's OBD socket the app reads the engine's values and hands them to the *Performance* pages:
+intake air, coolant, oil, ignition timing and voltage, and boost, torque and power in cars whose MMI does not know them, such as an A4. Switch on
+*OBD values in Performance* in the customizer.
+
+- **Adapter:** Bluetooth LE for iPhone and Android, classic Bluetooth for Android only. Tried with an A4 diesel (iPhone) and an S3 (Android).
+- **Which values come** depends on the engine.
+- **Record a drive** and share it as a table for Excel or Numbers.
+- **It only reads.** It clears no fault codes and changes nothing in the car.
+- Power and torque are what the engine's computer says. In a tuned S3 that was 7 to 10 % less than on a dynamometer.
+
 ## Which cars
 
 ![Nine of the cars in different looks](docs/img/cars.jpg)
@@ -130,7 +160,7 @@ Change it as often as you like, or tap *Put Audi's originals back*. The page can
 | A4 sedan (B9) | 17 to 23 inch | 20 cm (RS4: 17) | built and checked on a computer |
 | A4 allroad (B9) | 17 to 23 inch | 19 cm | built and checked on a computer |
 | A5 Sportback, Coupé, Cabriolet (F5) | 17 to 23 inch | 17 cm | built and checked on a computer |
-| **A3 / S3 Sportback** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an S3, with v1.8.3 and v1.9's test versions) |
+| **A3 / S3 Sportback** (8V) | 17 to 21 inch | 16 cm | **tried in a car** (an S3, up to v1.10's test versions) |
 | A3 / S3 three-door, sedan, Cabriolet (8V) | 17 to 21 inch | 16 cm | new in v1.8, built and checked on a computer |
 | Q2 | 17 to 22 inch | 24 cm | built and checked on a computer |
 | Q5 (FY) | 18 to 24 inch | 25 cm | built and checked on a computer |
@@ -140,14 +170,14 @@ Left- and right-hand drive. Not the plug-in hybrids of the A3, Q5 and Q7 (e-tron
 
 ![Audi drive select with each of the nine cars, every one in its own paint and rims](docs/img/cars-mmi.jpg)
 
-*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant and an S3 Sportback have been tried in a real car so far.*
+*The nine cars without the A3s in Audi's own MMI software, running on a computer. The four A3s have run in theirs too. Only the A4 Avant and the S3 have been tried in a real car so far.*
 
 **What has been tried in a real car so far:** an A4 Avant with an iPhone, from the PIN to the restart, with several paints, black
 optic, S line and RS4 bumpers, the A5's rims, 5-Y-spoke, Rotor and 5-twin-spoke, lowered down to the ground, with the boot animation,
 screenshots from the Tools page, an update over the phone, and with v1.9's test versions the own menus, their list and the turning
-rim. The other rims and the other cars have not been in a car yet,
-except for an S3 Sportback with v1.8.3 and the test versions of v1.9 and v1.10: installed over the phone, with the S3 model, the own menus and
-their list, the lamps, the turning rim and the Performance pages on a drive.
+rim. An S3 Sportback with an Android phone, up to v1.10's test versions: installed
+over the phone, with the S3 model, the own menus and their list, the lamps, the turning rim, the Performance pages on a drive, the app and an OBD
+adapter. An S3 from the US: the own menus and the Performance pages. The other rims and the other cars have not been in a car yet.
 
 **You have one of the others? You can help.** Try it and [tell us how it went](https://github.com/wrngwrld/mmi-car-customizer/issues),
 best with a few screenshots from the Tools page. A different model or firmware? Run
